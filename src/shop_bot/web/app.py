@@ -39,7 +39,7 @@ def create_webhook_app(controller):
     security.register(app)
     admin.register(app, controller)
     dashboard.register(app, controller)
-    cabinet.register(app)
+    cabinet.register(app, csrf)
     commerce_admin.register(app, controller)
     messages.register(app, controller)
     settings.register(app, controller)
@@ -102,7 +102,12 @@ def create_webhook_app(controller):
     @app.after_request
     def headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
+        if request.path == cabinet.MINIAPP_PATH:
+            # Telegram Web opens the Mini App in an iframe; desktop and mobile clients use a webview.
+            response.headers["Content-Security-Policy"] = cabinet.MINIAPP_FRAME_POLICY
+        else:
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Cache-Control"] = "no-store"
         return response

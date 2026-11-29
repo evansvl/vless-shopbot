@@ -25,6 +25,47 @@ COOKIE_NAME = "cabinet_session"
 COOKIE_TTL = 8 * 60 * 60
 FLOW_COOKIE_NAME = "cabinet_login_flow"
 FLOW_TTL = 10 * 60
+MINIAPP_PATH = "/cabinet"
+TELEGRAM_WEB_ORIGINS = (
+    "https://web.telegram.org",
+    "https://webk.telegram.org",
+    "https://webz.telegram.org",
+)
+MINIAPP_FRAME_POLICY = "frame-ancestors " + " ".join(TELEGRAM_WEB_ORIGINS)
+
+
+def _cookie_options(secure):
+    # Inside the Telegram Web iframe the cabinet is a third-party context: Lax cookies are
+    # neither stored nor sent there. A partitioned cookie works in the frame and top level alike.
+    if secure:
+        return {
+            "secure": True,
+            "samesite": "None",
+            "partitioned": True,
+            "httponly": True,
+            "path": MINIAPP_PATH,
+        }
+    return {"secure": False, "samesite": "Lax", "httponly": True, "path": MINIAPP_PATH}
+
+
+def _delete_legacy_cookie(response, name):
+    # Cookies issued before partitioned cookies are a separate, unpartitioned cookie with the same
+    # name. The browser would send it first and hide the new one, so it is removed on every write.
+    response.delete_cookie(name, **_cookie_options(False) | {"secure": True})
+
+
+def _set_cookie(response, runtime, name, value, max_age):
+    secure = runtime.settings.cookie_secure
+    if secure:
+        _delete_legacy_cookie(response, name)
+    response.set_cookie(name, value, max_age=max_age, **_cookie_options(secure))
+
+
+def _delete_cookie(response, runtime, name):
+    secure = runtime.settings.cookie_secure
+    response.delete_cookie(name, **_cookie_options(secure))
+    if secure:
+        _delete_legacy_cookie(response, name)
 
 
 def _runtime():
@@ -190,7 +231,18 @@ def _valid_target(runtime, account_id, subscription_id):
     )
 
 
-def register(app):
+def register(app, csrf):
+    # The session-bound form token lives in the Lax Flask session cookie, which the Telegram Web
+    # iframe does not send. Cabinet API writes are JSON only: a cross-site page cannot send such a
+    # request without a CORS preflight, which this app never grants. Signed-in writes are also
+    # checked against X-Cabinet-CSRF.
+    @app.before_request
+    def cabinet_api_json_only():
+        if request.path.startswith("/cabinet/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
+            if not request.is_json:
+                return jsonify(error="Обновите кабинет и повторите действие."), 415
+        return None
+
     @app.get("/cabinet")
     def cabinet_page():
         username = (get_setting("telegram_bot_username") or "").lstrip("@")
@@ -233,15 +285,7 @@ def register(app):
             browser_label="Telegram Mini App",
         )
         response = make_response(jsonify(account=result["account"], csrf_token=result["csrf_token"]))
-        response.set_cookie(
-            COOKIE_NAME,
-            token,
-            max_age=COOKIE_TTL,
-            httponly=True,
-            secure=runtime.settings.cookie_secure,
-            samesite="Lax",
-            path="/cabinet",
-        )
+        _set_cookie(response, runtime, COOKIE_NAME, token, COOKIE_TTL)
         return response
 
     @app.get("/cabinet/api/session")
@@ -282,15 +326,7 @@ def register(app):
                 expires_at=flow["expires_at"],
             )
         )
-        response.set_cookie(
-            FLOW_COOKIE_NAME,
-            flow["browser"],
-            max_age=FLOW_TTL,
-            httponly=True,
-            secure=runtime.settings.cookie_secure,
-            samesite="Lax",
-            path="/cabinet",
-        )
+        _set_cookie(response, runtime, FLOW_COOKIE_NAME, flow["browser"], FLOW_TTL)
         return response
 
     @app.get("/cabinet/api/auth/deep-link/<token>")
@@ -319,22 +355,8 @@ def register(app):
             browser_label="Telegram Web",
         )
         response = make_response(jsonify(account=result["account"], csrf_token=result["csrf_token"]))
-        response.set_cookie(
-            COOKIE_NAME,
-            token,
-            max_age=COOKIE_TTL,
-            httponly=True,
-            secure=runtime.settings.cookie_secure,
-            samesite="Lax",
-            path="/cabinet",
-        )
-        response.delete_cookie(
-            FLOW_COOKIE_NAME,
-            path="/cabinet",
-            secure=runtime.settings.cookie_secure,
-            httponly=True,
-            samesite="Lax",
-        )
+        _set_cookie(response, runtime, COOKIE_NAME, token, COOKIE_TTL)
+        _delete_cookie(response, runtime, FLOW_COOKIE_NAME)
         return response
 
     @app.get("/cabinet/api/data")
@@ -348,7 +370,7 @@ def register(app):
         runtime = g.cabinet_runtime
         runtime.accounts.logout(g.cabinet_auth_session.id)
         response = make_response(jsonify(ok=True))
-        response.delete_cookie(COOKIE_NAME, path="/cabinet", secure=runtime.settings.cookie_secure, httponly=True, samesite="Lax")
+        _delete_cookie(response, runtime, COOKIE_NAME)
         return response
 
     @app.post("/cabinet/api/quote")
@@ -500,3 +522,6 @@ def register(app):
         )
         return jsonify(result)
 
+    for rule in app.url_map.iter_rules():
+        if rule.rule.startswith("/cabinet/api/"):
+            csrf.exempt(app.view_functions[rule.endpoint])
