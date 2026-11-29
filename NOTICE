@@ -21,3 +21,8 @@ Later upstream changes ported into this distribution:
 - 00705c1 (reminder part): renewal reminders reach inactive users. Per-subscription
   panel refresh, reminder without a price, stage dedupe, renewal button in the bot.
   Our schedule is a setting (72 and 24 hours by default) instead of discount tiers.
+- f5d6a2a: background jobs no longer stall. The generic job loop leaves contact
+  sync and connection help to their own handlers, a missing panel user goes to
+  review, archiving closes contact sync, an early renewal extends the panel term
+  at once. Our additions: the handlers run from Runtime.work, stale backlog
+  completes without messages, failed jobs back off.

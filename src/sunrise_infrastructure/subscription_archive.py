@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import re
 from datetime import timedelta
 from typing import Literal
@@ -37,6 +38,12 @@ from .panel import PanelReview, PanelUnavailable
 from .panel_crm import owner_account_in
 from .panel_v3 import instant
 from .retention import NumericBinding, ProductionNumericBinding, UUIDBinding
+
+log = logging.getLogger(__name__)
+# An archive older than this when its deferred owner notice is replayed is a backlog (for
+# example, from before the replay was wired into the application loop): no outdated notice.
+STALE_OWNER_NOTICE = timedelta(hours=24)
+STALE_OWNER_NOTICE_ID = "stale_skipped"
 
 
 class ArchiveState(BaseModel):
@@ -325,11 +332,17 @@ class DeferredArchiveOwnerNotices:
         if not candidates:
             self._cursor = None
             return 0
-        completed = 0
+        completed = skipped = 0
         for candidate in candidates:
             # Advance even on malformed/busy records; wrapping retries them after verification or recovery.
             self._cursor = candidate.key
-            completed += self._record(candidate, owner_hint)
+            result = self._record(candidate, owner_hint)
+            if result == STALE_OWNER_NOTICE_ID:
+                skipped += 1
+            else:
+                completed += result
+        if skipped:
+            log.info("operation=archive_owner_notice stale_skipped=%d", skipped)
         return completed
 
     def _record(self, candidate, owner_hint):
@@ -369,6 +382,10 @@ class DeferredArchiveOwnerNotices:
                 if owner is None or owner.id != owner_hint:
                     return 0
                 self.policy.require_current(session)
+                if instant(state.deleted_at) < now() - STALE_OWNER_NOTICE:
+                    row.value = state.model_copy(update={"owner_intent_id": STALE_OWNER_NOTICE_ID}).model_dump()
+                    session.flush()
+                    return STALE_OWNER_NOTICE_ID
                 state = owner_deletion_intent_in(session, self.notifications, owner, state)
                 row.value = state.model_dump()
                 session.flush()
@@ -381,8 +398,11 @@ class DeferredArchiveOwnerNotices:
             raise
 
 
-def archive_absence_in(session, commerce, sub, binding, *, reason, proof_id):
-    """Caller holds canonical Account then Subscription; exact GET404 already completed."""
+def archive_absence_in(session, commerce, sub, binding, *, reason, proof_id, notify=True):
+    """Caller holds canonical Account then Subscription; exact GET404 already completed.
+
+    ``notify=False`` archives an overdue backlog deletion without the user and owner notices.
+    """
     from .notifications import NotificationService
     from .panel_events import PanelEvents
 
@@ -480,26 +500,47 @@ def archive_absence_in(session, commerce, sub, binding, *, reason, proof_id):
         review_required=bool(paid or horizon),
     )
     service = NotificationService(commerce.db, settings)
-    user = service.emit_in(
-        session,
-        sub.account_id,
-        "subscription-deleted:" + sub.id,
-        "subscription_deleted",
-        "Подписка удалена",
-        "Подписка была удалена. Если это ошибка, обратитесь в поддержку",
-        channel="telegram",
-    )
-    state = state.model_copy(update={"user_intent_id": user.id})
-    owner = owner_account_in(session, settings)
-    if owner is not None:
-        state = owner_deletion_intent_in(session, service, owner, state)
+    if notify:
+        user = service.emit_in(
+            session,
+            sub.account_id,
+            "subscription-deleted:" + sub.id,
+            "subscription_deleted",
+            "Подписка удалена",
+            "Подписка была удалена. Если это ошибка, обратитесь в поддержку",
+            channel="telegram",
+        )
+        state = state.model_copy(update={"user_intent_id": user.id})
+        owner = owner_account_in(session, settings)
+        if owner is not None:
+            state = owner_deletion_intent_in(session, service, owner, state)
+    else:
+        # Marked as handled so the deferred owner-notice replay never sends it later.
+        state = state.model_copy(update={"owner_intent_id": STALE_OWNER_NOTICE_ID})
     session.add(Setting(key="archive:" + sub.id, value=state.model_dump()))
+    # The panel user is gone: an open contact sync for it can never apply and must not
+    # linger as an unresolved job of the account. Its history is kept, no panel call.
+    from .panel_contacts import contact_key
+
+    contact = session.scalar(select(Job).where(Job.key == contact_key(sub.id)).with_for_update())
+    contact_closed = bool(
+        contact is not None
+        and contact.kind == "panel_contact"
+        and contact.state in {"pending", "in_flight", "review"}
+    )
+    if contact_closed:
+        contact.state, contact.last_error = "canceled", "panel_contact_subscription_archived"
     session.add(
         Audit(
             action="subscription_archive",
             target=sub.id,
             reason="Подтверждено отсутствие собственного VPN-пользователя.",
-            details={"source": reason, "review_required": state.review_required},
+            details={
+                "source": reason,
+                "review_required": state.review_required,
+                "contact_job_closed": contact_closed,
+                "overdue_silent": not notify,
+            },
         )
     )
     return state

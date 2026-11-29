@@ -284,9 +284,21 @@ class Runtime:
     async def work(self):
         from shop_bot.core.asyncio import run_sync
         from sunrise_infrastructure.broadcasts import BroadcastService
+        from sunrise_infrastructure.panel_contacts import PanelContactSync
         from sunrise_infrastructure.scheduler import Scheduler
+        from sunrise_infrastructure.subscription_archive import DeferredArchiveOwnerNotices
+        from sunrise_infrastructure.subscription_engagement import SubscriptionEngagement
 
         async def repeat(name, interval):
+            kept = {}
+
+            def archive_notices():
+                # The owner-notice replay pages with a cursor, so it lives as long as its commerce.
+                if kept.get("commerce") is not self.commerce:
+                    kept["commerce"] = self.commerce
+                    kept["notices"] = DeferredArchiveOwnerNotices(self.commerce, self.notifications)
+                return kept["notices"].run_pending()
+
             def perform():
                 with self.lock.read():
                     if not self.commerce:
@@ -295,10 +307,18 @@ class Runtime:
                     broadcasts = BroadcastService(self.commerce, self.settings)
                     groups = {
                         "payments": (self.payments.recover,),
-                        "access": (self.refresh_mappings, self.commerce.run_jobs),
+                        "access": (
+                            self.refresh_mappings,
+                            self.commerce.run_jobs,
+                            lambda: PanelContactSync(self.commerce).run_pending(),
+                        ),
                         "events": (
                             lambda: self.events.reconcile_pending(limit=5),
                             scheduler.sync_panel_routes,
+                            lambda: SubscriptionEngagement(
+                                self.commerce, self.notifications
+                            ).run_due(),
+                            archive_notices,
                         ),
                         "notifications": (
                             scheduler.notify_ready,

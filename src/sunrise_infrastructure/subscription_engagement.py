@@ -1,5 +1,6 @@
 """Проверенное первое подключение и один устойчивый intent помощи для собственного пользователя."""
 
+import logging
 from datetime import timedelta
 from decimal import Decimal
 from typing import Literal
@@ -34,6 +35,11 @@ from .db import (
 )
 from .panel import PanelReview, PanelUnavailable
 from .panel_v3 import instant
+
+log = logging.getLogger(__name__)
+# A check due longer ago than this is a backlog (for example, jobs queued before this runner
+# was wired into the application loop): it completes without an outdated customer message.
+STALE_AFTER = timedelta(hours=24)
 
 
 class CreationIntent(BaseModel):
@@ -544,7 +550,7 @@ class SubscriptionEngagement:
                     .limit(limit)
                 )
             )
-        completed = 0
+        completed = skipped = 0
         for jid, owner, payload in candidates:
             sid, lease = payload.get("subscription_id"), uuid4().hex
             claimed = False
@@ -561,6 +567,10 @@ class SubscriptionEngagement:
                         or job.available_at > now()
                         or job.state not in {"pending", "in_flight"}
                     ):
+                        continue
+                    if self._due_at(session, sub, job) < now() - STALE_AFTER:
+                        job.state, job.last_error = "done", "engagement_check_stale"
+                        skipped += 1
                         continue
                     state = state_in(session, sub)
                     from .panel_events import PanelEvents
@@ -636,9 +646,26 @@ class SubscriptionEngagement:
                             continue
                         if current != binding or sub.version != version:
                             continue
-                    elif job.state != "pending" or job.payload != payload or job.attempts != 0:
+                    elif job.state != "pending" or job.payload != payload:
                         continue
+                    elif job.attempts:
+                        # A retried check that fails again must leave the head of the queue
+                        # (ordered by available_at) instead of starving fresh checks.
+                        job.attempts += 1
                     job.state = "review" if job.attempts == 0 else "done" if job.attempts >= 3 else "pending"
                     job.available_at = now() + timedelta(seconds=30)
                     job.last_error = "connection_evidence_unavailable"
+        if skipped:
+            log.info("operation=subscription_engagement stale_skipped=%d", skipped)
         return completed
+
+    @staticmethod
+    def _due_at(session, sub, job):
+        """When the check was first due; a retry or an old deferral may have moved available_at."""
+        due = job.available_at
+        row = session.get(Setting, "engagement:" + sub.id)
+        created = row.value.get("created_at") if row and isinstance(row.value, dict) else None
+        try:
+            return min(due, instant(created) + timedelta(hours=24)) if created else due
+        except (PanelReview, TypeError, ValueError):
+            return due

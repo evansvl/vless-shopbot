@@ -1,5 +1,6 @@
 """Удаление только подтверждённых новых тестовых VPN-пользователей; история остаётся."""
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -36,6 +37,11 @@ from .db import (
 from .panel import PanelReview, PanelUnavailable
 from .panel_events import PanelEvents
 from .panel_v3 import instant
+
+log = logging.getLogger(__name__)
+# A deletion this long after its scheduled moment is a backlog (for example, cleanup that was
+# held by jobs nobody ran): it is still deleted and audited, without per-subscription notices.
+OVERDUE_DELETION = timedelta(hours=24)
 
 
 class RetentionPolicy(BaseModel):
@@ -588,7 +594,7 @@ class RetentionService:
                     .limit(limit)
                 )
             )
-        completed = 0
+        completed = silent = 0
         for jid, owner, sid in candidates:
             lease = uuid4().hex
             claimed = False
@@ -621,7 +627,7 @@ class RetentionService:
                 if snapshot is None:
                     if state.attempted_at is None:
                         raise PanelReview("panel_missing_before_delete")
-                    self._archive(owner, sid, jid, lease)
+                    silent += self._archive(owner, sid, jid, lease)
                     completed += 1
                     continue
                 eligible_snapshot = True
@@ -716,7 +722,7 @@ class RetentionService:
                         raise PanelUnavailable("panel_delete_not_observed") from None
                 if self.panel.cleanup_snapshot(binding) is not None:
                     raise PanelUnavailable("panel_delete_not_observed")
-                self._archive(owner, sid, jid, lease)
+                silent += self._archive(owner, sid, jid, lease)
                 completed += 1
             except (PanelReview, PanelUnavailable, ValueError, DomainError) as error:
                 with self.db.transaction() as session:
@@ -744,6 +750,8 @@ class RetentionService:
                         self._defer(session, sub, job, current)
                     else:
                         self._review(session, sub, job, current, "cleanup_review_required")
+        if silent:
+            log.info("operation=subscription_cleanup overdue_silent_deletions=%d", silent)
         return completed
 
     def _defer(self, session, sub, job, state):
@@ -804,7 +812,17 @@ class RetentionService:
             self._save(session, sub, job, state, "absence_confirmed")
             from .subscription_archive import archive_absence_in
 
-            archive_absence_in(session, self.commerce, sub, binding, reason="expiry_cleanup", proof_id=jid)
+            overdue = instant(state.deadline) + OVERDUE_DELETION < now()
+            archive_absence_in(
+                session,
+                self.commerce,
+                sub,
+                binding,
+                reason="expiry_cleanup",
+                proof_id=jid,
+                notify=not overdue,
+            )
+            return overdue
 
     def _review(self, session, sub, job, state, reason):
         job.state, job.last_error = "review", reason

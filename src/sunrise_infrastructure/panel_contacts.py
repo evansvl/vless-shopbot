@@ -8,7 +8,7 @@ from sqlalchemy import select, text
 from sunrise_core.errors import DomainError
 
 from .db import Account, Job, Setting, Subscription, now, uid
-from .panel import PanelReview, PanelUnavailable
+from .panel import PanelMissing, PanelReview, PanelUnavailable
 
 
 def profile_contacts(account):
@@ -56,6 +56,15 @@ def panel_username(prefix, account, sequence):
 
 def contact_key(sid):
     return "panel_contact:" + hashlib.sha256(sid.encode()).hexdigest()
+
+
+# A panel review that keeps failing stops for an operator instead of a GET every 30 s.
+REVIEW_ATTEMPTS = 5
+
+
+def retry_delay(attempts):
+    """30 s after the first failure, then doubling, at most one hour."""
+    return timedelta(seconds=min(3600, 30 * 2 ** min(max(attempts - 1, 0), 7)))
 
 
 def enqueue_contacts_in(session, account, policy, source_event):
@@ -332,15 +341,15 @@ class PanelContactSync:
                             _, _, job = self._rows(session, jid, sid, owner, gate=False)
                         except (PanelReview, DomainError):
                             if getattr(self.policy, "scoped_payments", False):
-                                return 0
+                                return self._postpone(session, jid)
                             from .provisioning import Provisioning
 
                             try:
-                                _, _, job = Provisioning(self.db, self.panel, self.commerce)._production_rows(
+                                _, sub, job = Provisioning(self.db, self.panel, self.commerce)._production_rows(
                                     session, jid, sid, owner
                                 )
                             except (PanelReview, DomainError):
-                                return 0
+                                return self._postpone(session, jid)
                             if (
                                 job.kind == "panel_contact"
                                 and job.payload.get("scope_id") == self.policy.scope.scope_id
@@ -350,13 +359,33 @@ class PanelContactSync:
                             ):
                                 # Stop an owned rejected intent without touching
                                 # the foreign/archive marker or transport.
-                                job.state, job.last_error = "review", "panel_contact_scope_changed"
+                                from .subscription_archive import state_in as archive_state_in
+
+                                try:
+                                    archived = archive_state_in(session, sub) is not None
+                                except DomainError:
+                                    archived = False  # an unverifiable archive still needs review
+                                job.state, job.last_error = (
+                                    ("canceled", "panel_contact_subscription_archived")
+                                    if archived
+                                    else ("review", "panel_contact_scope_changed")
+                                )
                             return 0
                         if job.payload["goal_generation"] == generation and job.state in {
                             "pending",
                             "in_flight",
                         }:
-                            job.state, job.available_at = "pending", now() + timedelta(seconds=30)
+                            if isinstance(failure, PanelMissing):
+                                # The owned panel user is gone without a deletion event: retrying
+                                # every 30 s can never succeed, so stop for an operator instead.
+                                job.state, job.last_error = "review", "panel_user_missing"
+                                return 0
+                            if job.state != "in_flight":
+                                job.attempts += 1  # a failure before the claim still counts
+                            if isinstance(failure, PanelReview) and job.attempts >= REVIEW_ATTEMPTS:
+                                job.state, job.last_error = "review", "panel_contact_review"
+                                return 0
+                            job.state, job.available_at = "pending", now() + retry_delay(job.attempts)
                             job.last_error = (
                                 "panel_contact_review"
                                 if isinstance(failure, PanelReview)
@@ -366,6 +395,16 @@ class PanelContactSync:
             finally:
                 lock.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), key)
                 lock.commit()
+
+    @staticmethod
+    def _postpone(session, jid):
+        # The owner proof failed: leave the state and marker alone, but never hold the head
+        # of the queue (ordered by available_at) and starve the other jobs.
+        job = session.get(Job, jid)
+        if job is not None and job.kind == "panel_contact" and job.state in {"pending", "in_flight"}:
+            job.attempts += 1
+            job.available_at = now() + retry_delay(job.attempts)
+        return 0
 
     def _locked(self, jid, sid, owner):
         with self.db.transaction() as session:
