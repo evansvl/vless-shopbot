@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#101c2d" />
+		<meta name="csrf-token" content="{{ csrf_token() }}" />
+		<title>Личный кабинет · VLESS Shop</title>
+		<link rel="stylesheet" href="{{ url_for('static', filename='css/cabinet.css') }}" />
+		<script src="https://telegram.org/js/telegram-web-app.js"></script>
+		<script defer src="{{ url_for('static', filename='js/cabinet.js') }}"></script>
+	</head>
+	<body class="cabinet-body" data-bot-url="{{ bot_url or '' }}">
+		<div class="cabinet-wrap">
+			<header class="cabinet-topbar">
+				<a class="cabinet-brand" href="/cabinet" aria-label="VLESS Shop">
+					<span class="brand-symbol">V</span>
+					<span><strong>VLESS Shop</strong><small>ЛИЧНЫЙ КАБИНЕТ</small></span>
+				</a>
+				<div class="account-menu" id="accountMenu" hidden>
+					<span class="account-avatar" id="accountAvatar">V</span>
+					<span class="account-caption"><strong id="accountName">Пользователь</strong><small>Telegram</small></span>
+					<button class="icon-button" id="logoutButton" type="button" title="Выйти" aria-label="Выйти">↗</button>
+				</div>
+			</header>
+
+			<main class="cabinet-main">
+				<section class="login-state" id="loginState" hidden>
+					<div class="login-mark">✦</div>
+					<p class="eyebrow">ВАШ АККАУНТ</p>
+					<h1>Всё для подключения —<br />в одном месте</h1>
+					<p class="login-copy">Подписки, покупки и бонусы доступны в личном кабинете.</p>
+					<div class="notice notice-info" id="loginHint">Откройте кабинет кнопкой в чате с ботом.</div>
+						<div class="telegram-login-panel" id="telegramLoginPanel" hidden>
+							<div id="deepLinkStart">
+								<button class="primary-button full-button" id="beginLoginButton" type="button">Продолжить через Telegram <span>↗</span></button>
+							</div>
+							<div class="deep-link-pending" id="deepLinkPending" hidden aria-live="polite">
+								<p class="consent-title">Подтвердите вход в Telegram</p>
+								<p class="consent-copy">Сверьте код на сайте и в сообщении от бота.</p>
+								<strong class="deep-link-code" id="deepLinkCode"></strong>
+								<a class="primary-button full-button" id="deepLinkButton" href="#" target="_blank" rel="noopener noreferrer">Открыть Telegram <span>↗</span></a>
+								<p class="deep-link-status" id="deepLinkStatus">Ожидаем подтверждение…</p>
+								<button class="text-button" id="checkLoginButton" type="button">Проверить статус</button>
+							</div>
+							<div class="login-consent" id="legalConsent" hidden></div>
+						</div>
+						<a class="secondary-button login-bot-link" id="openBotButton" href="{{ bot_url or '#' }}"{% if not bot_url %} hidden{% endif %}>Открыть бота в Telegram <span>↗</span></a>
+						<button class="text-button" id="retryLoginButton" type="button" hidden>Повторить вход</button>
+				</section>
+
+				<div class="loading-state" id="loadingState">
+					<div class="loader"></div><span>Загружаем кабинет…</span>
+				</div>
+
+				<div class="cabinet-app" id="cabinetApp" hidden>
+					<section class="welcome-panel">
+						<div class="welcome-copy"><span class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h1>Привет, <span id="welcomeName">друг</span></h1><p>Управляйте подключением и подписками здесь.</p></div>
+						<div class="welcome-art" aria-hidden="true"><span>V</span><i></i><b></b></div>
+					</section>
+
+					<nav class="cabinet-nav" aria-label="Разделы кабинета">
+						<button class="nav-chip active" data-tab="overview" type="button"><span>⌂</span>Обзор</button>
+						<button class="nav-chip" data-tab="subscriptions" type="button"><span>⌁</span>Подписки</button>
+						<button class="nav-chip" data-tab="shop" type="button"><span>＋</span>Каталог</button>
+						<button class="nav-chip" data-tab="payments" type="button"><span>₽</span>Платежи</button>
+						<button class="nav-chip" data-tab="bonuses" type="button"><span>✳</span>Бонусы</button>
+						<button class="nav-chip" data-tab="help" type="button"><span>?</span>Помощь</button>
+					</nav>
+
+					<div class="notice-stack" id="noticeStack" aria-live="polite"></div>
+
+					<section class="tab-page active" id="tab-overview">
+						<div class="section-title"><div><span class="eyebrow">ВАШ СЕРВИС</span><h2>Сводка</h2></div><button class="icon-button refresh-button" id="refreshButton" type="button" title="Обновить">⟳</button></div>
+						<div class="summary-grid" id="summaryGrid"></div>
+						<div class="trial-tile" id="trialTile" hidden><div><span class="eyebrow">ПЕРВЫЙ ШАГ</span><strong>Попробуйте бесплатно</strong><p>Посмотрите, как работает подключение, до оформления подписки.</p></div><button class="primary-button" id="trialButton" type="button">Получить пробный период <span>→</span></button></div>
+						<div class="section-title section-title-spaced"><div><span class="eyebrow">ПОДКЛЮЧЕНИЕ</span><h2>Мои подписки</h2></div><button class="text-button" data-goto="subscriptions" type="button">Все подписки <span>→</span></button></div>
+						<div class="subscription-list" id="overviewSubscriptions"></div>
+						<div class="empty-card" id="overviewEmpty" hidden><span class="empty-symbol">⌁</span><strong>Подписок пока нет</strong><p>Выберите подходящий тариф и подключитесь за пару минут.</p><button class="primary-button" data-goto="shop" type="button">Открыть каталог <span>→</span></button></div>
+					</section>
+
+					<section class="tab-page" id="tab-subscriptions">
+						<div class="section-title"><div><span class="eyebrow">ВАШИ УСТРОЙСТВА</span><h2>Подписки</h2></div></div>
+						<div class="subscription-list" id="allSubscriptions"></div>
+						<div class="empty-card" id="subscriptionsEmpty" hidden><span class="empty-symbol">⌁</span><strong>Здесь появится ваше подключение</strong><p>Откройте каталог, чтобы выбрать тариф.</p><button class="primary-button" data-goto="shop" type="button">Выбрать тариф <span>→</span></button></div>
+					</section>
+
+					<section class="tab-page" id="tab-shop">
+						<div class="section-title"><div><span class="eyebrow">ТАРИФЫ И ОПЛАТА</span><h2>Каталог</h2></div></div>
+						<div class="shop-layout">
+							<div class="shop-form panel-card">
+								<label for="shopAction">Что хотите сделать?</label><select id="shopAction"></select>
+								<div id="subscriptionSelectWrap" hidden><label for="subscriptionSelect">Подписка</label><select id="subscriptionSelect"></select></div>
+								<label for="productSelect">Тариф</label><select id="productSelect"></select>
+								<label for="periodSelect">Срок</label><select id="periodSelect"></select>
+								<label for="paymentSelect">Способ оплаты</label><select id="paymentSelect"></select>
+								<label class="check-line"><input id="useBonus" type="checkbox" /> Использовать бонусы <span id="bonusHint"></span></label>
+								<label for="promoCode">Промокод</label><div class="inline-form"><input id="promoCode" type="text" maxlength="40" placeholder="Если есть код" autocomplete="off" /><button class="secondary-button" id="applyPromoButton" type="button">Применить</button></div>
+								<button class="primary-button full-button" id="quoteButton" type="button">Рассчитать стоимость <span>→</span></button>
+							</div>
+							<div class="quote-card panel-card" id="quoteCard"><div class="quote-placeholder"><span>₽</span><strong>Расчёт заказа</strong><p>Выберите тариф и срок — покажем итоговую стоимость до оплаты.</p></div></div>
+						</div>
+					</section>
+
+					<section class="tab-page" id="tab-payments">
+						<div class="section-title"><div><span class="eyebrow">ВАША ИСТОРИЯ</span><h2>Платежи</h2></div><button class="icon-button refresh-button" data-refresh-data type="button" title="Обновить">⟳</button></div>
+						<div class="panel-card table-card"><div class="table-head"><span>Заказ</span><span>Сумма</span><span>Статус</span></div><div class="payment-list" id="paymentList"></div><div class="empty-inline" id="paymentsEmpty" hidden>Платежей пока нет.</div></div>
+					</section>
+
+					<section class="tab-page" id="tab-bonuses">
+						<div class="section-title"><div><span class="eyebrow">БОНУСНАЯ ПРОГРАММА</span><h2>Бонусы и приглашения</h2></div></div>
+						<div class="bonus-grid">
+							<article class="bonus-card bonus-balance"><span class="eyebrow">БОНУСНЫЙ БАЛАНС</span><strong id="bonusBalance">0 ₽</strong><p>Бонусы можно использовать при оплате подписки.</p></article>
+							<article class="bonus-card"><span class="eyebrow">ПРИГЛАШЕНО ДРУЗЕЙ</span><strong id="referralCount">0</strong><p id="referralReward">Вознаграждение начисляется по правилам программы.</p></article>
+						</div>
+						<div class="panel-card referral-card"><div><span class="eyebrow">ВАША ССЫЛКА</span><h3>Приглашайте друзей</h3><p>Поделитесь ссылкой — вознаграждение появится здесь после покупок.</p></div><div class="copy-row"><input id="referralLink" readonly value="" aria-label="Реферальная ссылка" /><button class="secondary-button" id="copyReferralButton" type="button">Скопировать</button></div></div>
+						<div class="panel-card promo-active-card" id="activePromoCard" hidden><span class="eyebrow">АКТИВНЫЙ ПРОМОКОД</span><h3 id="activePromoCode"></h3><p id="activePromoText"></p><div id="promoClaimWrap" hidden></div></div>
+					</section>
+
+					<section class="tab-page" id="tab-help">
+						<div class="section-title"><div><span class="eyebrow">МЫ РЯДОМ</span><h2>Помощь</h2></div></div>
+						<div class="help-grid" id="helpGrid"></div>
+						<div class="panel-card help-note"><span class="help-icon">?</span><div><strong>Нужна помощь?</strong><p>Напишите нам — подскажем, как установить приложение и подключить подписку.</p></div></div>
+					</section>
+
+					<footer class="cabinet-footer"><span>VLESS Shop</span><span>Безопасное управление подпиской</span></footer>
+				</div>
+			</main>
+		</div>
+		<div class="toast" id="toast" role="status" aria-live="polite"></div>
+	</body>
+</html>

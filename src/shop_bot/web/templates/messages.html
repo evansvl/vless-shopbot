@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Сообщения бота{% endblock %}
+{% block content %}
+<header class="page-heading">
+	<div><span class="eyebrow">ТЕКСТЫ И FAQ</span><h1>Сообщения бота</h1><p>Редактируйте приветствие, ответы на частые вопросы и информацию о проекте. Пустые поля используют стандартный текст.</p></div>
+</header>
+
+<form action="{{ url_for('messages_page') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <section class="settings-section">
+        <h2>Приветствие и согласие</h2>
+        <div class="form-group">
+            <label for="bot_welcome_message">Текст главного меню</label>
+            <textarea id="bot_welcome_message" name="bot_welcome_message" rows="3" maxlength="3000" placeholder="Ваш VPN, подписки и платежи — в одном месте.">{{ settings.bot_welcome_message or '' }}</textarea>
+            <small>Показывается после принятия документов. По умолчанию используется текст из конфигурации сервиса.</small>
+        </div>
+        <div class="form-group">
+            <label for="bot_legal_message">Текст экрана согласия</label>
+            <textarea id="bot_legal_message" name="bot_legal_message" rows="5" maxlength="3000" placeholder="Перед использованием сервиса ознакомьтесь с Публичной офертой и Политикой конфиденциальности.">{{ settings.bot_legal_message or '' }}</textarea>
+            <small>Кнопки документов и обязательное подтверждение согласия остаются включены.</small>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <h2>FAQ и ответы</h2>
+        <div class="form-group">
+            <label for="bot_faq_intro">Вступление в FAQ</label>
+            <textarea id="bot_faq_intro" name="bot_faq_intro" rows="3" maxlength="3000" placeholder="Документы, поддержка и ответы на частые вопросы. Выберите тему.">{{ settings.bot_faq_intro or '' }}</textarea>
+        </div>
+        <div class="form-group">
+            <label for="faq_purchase">Покупка на сайте</label>
+            <textarea id="faq_purchase" name="faq_purchase" rows="4" maxlength="3000" placeholder="Оставьте пустым, чтобы сохранить автоматически сформированную инструкцию по покупке.">{{ settings.faq_purchase or '' }}</textarea>
+        </div>
+        <div class="form-group">
+            <label for="faq_recurring">Автопродление</label>
+            <textarea id="faq_recurring" name="faq_recurring" rows="4" maxlength="3000" placeholder="Оставьте пустым, чтобы показать стандартные условия автопродления и скидки.">{{ settings.faq_recurring or '' }}</textarea>
+        </div>
+        <div class="form-group">
+            <label for="faq_one_click">Оплата в один клик</label>
+            <textarea id="faq_one_click" name="faq_one_click" rows="4" maxlength="3000" placeholder="Оставьте пустым, чтобы показать стандартную инструкцию по оплате.">{{ settings.faq_one_click or '' }}</textarea>
+        </div>
+        <div class="form-group">
+            <label for="faq_promos">Промокоды и скидки</label>
+            <textarea id="faq_promos" name="faq_promos" rows="4" maxlength="3000" placeholder="Оставьте пустым, чтобы показать стандартную инструкцию по промокодам.">{{ settings.faq_promos or '' }}</textarea>
+        </div>
+        <div class="form-group">
+            <label for="faq_referrals">Реферальная программа</label>
+            <textarea id="faq_referrals" name="faq_referrals" rows="4" maxlength="3000" placeholder="Оставьте пустым, чтобы показать стандартные условия программы.">{{ settings.faq_referrals or '' }}</textarea>
+        </div>
+        <small>Текст — обычный, без HTML-тегов. Для новой строки нажмите Enter. Пустой ответ возвращает стандартный текст с актуальными настройками скидок.</small>
+    </section>
+
+    <section class="settings-section">
+        <h2>О проекте и поддержка</h2>
+        <div class="form-group">
+            <label for="about_text">Текст «О проекте»</label>
+            <textarea id="about_text" name="about_text" rows="4" maxlength="3000">{{ settings.about_text or '' }}</textarea>
+            <small>Если текст заполнен, в FAQ появится отдельный пункт «О проекте».</small>
+        </div>
+        <div class="form-group">
+            <label for="support_text">Текст поддержки</label>
+            <textarea id="support_text" name="support_text" rows="4" maxlength="3000">{{ settings.support_text or '' }}</textarea>
+            <small>Если текст заполнен, в FAQ появится отдельный пункт «Поддержка». Ссылку для связи настройте в разделе «Настройки».</small>
+        </div>
+    </section>
+
+    <button type="submit" class="button button-primary">Сохранить сообщения</button>
+</form>
+{% endblock %}

@@ -19,3 +19,15 @@ dist/
 *.DS_Store
 
 test
+.env
+.env.*
+!.env.example
+data/
+backups/
+.audit/
+*.bak
+.pytest_cache/
+.ruff_cache/
+
+.proxy-setup-pending
+.stores-initialized

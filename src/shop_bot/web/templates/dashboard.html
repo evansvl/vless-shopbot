@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Статистика · VLESS Shop{% endblock %}
+{% block content %}
+<header class="page-heading">
+	<div><span class="eyebrow">АНАЛИТИКА</span><h1>Статистика</h1><p>Динамика пользователей, подписок и платежей за последние 30 дней.</p></div>
+	<a class="button button-secondary" href="{{ url_for('admin_page') }}"><span aria-hidden="true">⌂</span> К обзору</a>
+</header>
+
+<section class="stats-grid" aria-label="Общие показатели">
+	<div class="stat-card"><div class="stat-card-heading"><span class="metric-icon metric-icon-violet">♙</span><span>Пользователей</span></div><p class="stat-number">{{ stats.user_count }}</p><small class="stat-description">Всего зарегистрировано</small></div>
+	<div class="stat-card"><div class="stat-card-heading"><span class="metric-icon metric-icon-teal">⌁</span><span>Ключей доступа</span></div><p class="stat-number">{{ stats.total_keys }}</p><small class="stat-description">Создано всего</small></div>
+	<div class="stat-card"><div class="stat-card-heading"><span class="metric-icon metric-icon-blue">₽</span><span>Поступления</span></div><p class="stat-number">{{ stats.total_spent | round(2) }} <small>RUB</small></p><small class="stat-description">Оплачено пользователями</small></div>
+	<div class="stat-card"><div class="stat-card-heading"><span class="metric-icon metric-icon-amber">◈</span><span>Remnawave</span></div><p class="stat-number">{{ stats.backend_count }}</p><small class="stat-description">Подключение настроено</small></div>
+</section>
+
+<div class="dashboard-grid">
+	<section class="panel-card analytics-panel">
+		<div class="section-heading"><div><span class="eyebrow">РОСТ СЕРВИСА</span><h2>Активность за 30 дней</h2></div><span class="period-badge">30 дней</span></div>
+		<div class="chart-container"><h3>Новые пользователи</h3><div class="chart-frame"><canvas id="newUsersChart"></canvas></div></div>
+		<div class="chart-container"><h3>Новые ключи</h3><div class="chart-frame"><canvas id="newKeysChart"></canvas></div></div>
+	</section>
+
+	<section class="panel-card transactions-panel">
+		<div class="section-heading"><div><span class="eyebrow">ПОСЛЕДНИЕ ОПЕРАЦИИ</span><h2>Транзакции</h2></div></div>
+		{% if transactions %}
+		<div class="table-scroll"><table class="transactions-table">
+			<thead><tr><th>Пользователь</th><th>Сервис</th><th>Тариф</th><th>Сумма</th><th>Дата</th></tr></thead>
+			<tbody>{% for tx in transactions %}<tr><td><strong>{{ tx.username or 'N/A' }}</strong><small class="table-subtext">ID {{ tx.user_id }}</small></td><td>{{ tx.service_name }}</td><td>{{ tx.plan_name }}</td><td>{{ tx.amount_rub | round(2) }} RUB</td><td>{{ tx.created_date.split(' ')[0] }}</td></tr>{% endfor %}</tbody>
+		</table></div>
+		{% if total_pages > 1 %}<nav class="pagination" aria-label="Страницы транзакций">
+			<a href="{{ url_for('dashboard_page', page=current_page - 1) }}" class="{{ 'disabled' if current_page == 1 else '' }}" aria-label="Предыдущая страница">←</a>
+			{% for p in range(1, total_pages + 1) %}<a href="{{ url_for('dashboard_page', page=p) }}" class="{{ 'active' if p == current_page else '' }}">{{ p }}</a>{% endfor %}
+			<a href="{{ url_for('dashboard_page', page=current_page + 1) }}" class="{{ 'disabled' if current_page == total_pages else '' }}" aria-label="Следующая страница">→</a>
+		</nav>{% endif %}
+		{% else %}<div class="empty-state"><span class="empty-icon">₽</span><strong>Транзакций пока нет</strong><small>Оплаченные операции появятся здесь.</small></div>{% endif %}
+	</section>
+</div>
+<script>const CHART_DATA = {{ chart_data | tojson }};</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}

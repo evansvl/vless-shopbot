@@ -1,0 +1,36 @@
+			<section class="settings-section">
+				<h2>Настройки Поддержки и Бота-Саппорта</h2>
+				<div class="form-group">
+					<label for="support_user">URL поддержки или Бота-Саппорта:</label>
+					<input
+						type="text"
+						id="support_user"
+						name="support_user"
+						value="{{ settings.support_user or '' }}"
+					/>
+				</div>
+				<div class="form-group password-wrapper">
+					<label for="support_bot_token"
+						>Токен Support-бота (если используется):</label
+					>
+					<input
+						type="password"
+						id="support_bot_token"
+						name="support_bot_token"
+						autocomplete="new-password"
+					/>
+					<button type="button" class="toggle-password">👁️</button>
+				</div>
+				<div class="form-group">
+					<label for="support_group_id"
+						>ID Группы поддержки (должна быть включена функция форума
+						(Topics)):</label
+					>
+					<input
+						type="text"
+						id="support_group_id"
+						name="support_group_id"
+						value="{{ settings.support_group_id or '' }}"
+					/>
+				</div>
+			</section>

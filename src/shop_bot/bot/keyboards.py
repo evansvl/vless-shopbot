@@ -1,39 +1,54 @@
-import logging
+from decimal import Decimal
 
-from datetime import datetime
-
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
-from aiogram.utils.keyboard import InlineKeyboardBuilder
-
-from shop_bot.data_manager.database import get_setting
-
-logger = logging.getLogger(__name__)
-
-main_reply_keyboard = ReplyKeyboardMarkup(
-    keyboard=[[KeyboardButton(text="🏠 Главное меню")]],
-    resize_keyboard=True
+from aiogram.types import (
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
 )
 
-def create_main_menu_keyboard(user_keys: list, trial_available: bool, is_admin: bool) -> InlineKeyboardMarkup:
+from shop_bot.bot.appearance import InlineKeyboardBuilder
+from shop_bot.core.time import parse_date, utcnow
+from shop_bot.db.settings import get_setting
+from shop_bot.integrations.payments import PROVIDERS
+
+main_reply_keyboard = ReplyKeyboardMarkup(
+    keyboard=[[KeyboardButton(text="🏠 Главное меню")]], resize_keyboard=True
+)
+
+
+def create_main_menu_keyboard(
+    user_keys: list, trial_available: bool, is_admin: bool
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    
+    builder.button(text="Каталог", callback_data="buy_new_key")
+
     if trial_available and get_setting("trial_enabled") == "true":
         builder.button(text="🎁 Попробовать бесплатно", callback_data="get_trial")
 
     builder.button(text="👤 Мой профиль", callback_data="show_profile")
     builder.button(text=f"🔑 Мои ключи ({len(user_keys)})", callback_data="manage_keys")
-    builder.button(text="🤝 Реферальная программа", callback_data="show_referral_program")
+    if get_setting("enable_referrals") == "true":
+        builder.button(text="🤝 Реферальная программа", callback_data="show_referral_program")
     builder.button(text="🆘 Поддержка", callback_data="show_help")
     builder.button(text="ℹ️ О проекте", callback_data="show_about")
     builder.button(text="❓ Как использовать", callback_data="howto_vless")
     if is_admin:
-        builder.button(text="📢 Рассылка", callback_data="start_broadcast")
+        builder.button(text="🛠 Админ-панель", callback_data="admin:home")
 
-    layout = [1 if trial_available and get_setting("trial_enabled") == "true" else 0, 2, 1, 2, 1, 1 if is_admin else 0]
+    layout = [
+        1,
+        1 if trial_available and get_setting("trial_enabled") == "true" else 0,
+        2,
+        1 if get_setting("enable_referrals") == "true" else 0,
+        2,
+        1,
+        1 if is_admin else 0,
+    ]
     actual_layout = [size for size in layout if size > 0]
     builder.adjust(*actual_layout)
-    
+
     return builder.as_markup()
+
 
 def create_broadcast_options_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
@@ -43,6 +58,7 @@ def create_broadcast_options_keyboard() -> InlineKeyboardMarkup:
     builder.adjust(2, 1)
     return builder.as_markup()
 
+
 def create_broadcast_confirmation_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="✅ Отправить всем", callback_data="confirm_broadcast")
@@ -50,12 +66,16 @@ def create_broadcast_confirmation_keyboard() -> InlineKeyboardMarkup:
     builder.adjust(2)
     return builder.as_markup()
 
+
 def create_broadcast_cancel_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="❌ Отмена", callback_data="cancel_broadcast")
     return builder.as_markup()
 
-def create_about_keyboard(channel_url: str | None, terms_url: str | None, privacy_url: str | None) -> InlineKeyboardMarkup:
+
+def create_about_keyboard(
+    channel_url: str | None, terms_url: str | None, privacy_url: str | None
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     if channel_url:
         builder.button(text="📰 Наш канал", url=channel_url)
@@ -66,32 +86,31 @@ def create_about_keyboard(channel_url: str | None, terms_url: str | None, privac
     builder.button(text="⬅️ Назад в меню", callback_data="back_to_main_menu")
     builder.adjust(1)
     return builder.as_markup()
-    
+
+
 def create_support_keyboard(support_user: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="🆘 Написать в поддержку", url=support_user)
+    if support_user:
+        builder.button(text="🆘 Написать в поддержку", url=support_user)
     builder.button(text="⬅️ Назад в меню", callback_data="back_to_main_menu")
     builder.adjust(1)
     return builder.as_markup()
 
-def create_host_selection_keyboard(hosts: list, action: str) -> InlineKeyboardMarkup:
+
+def create_plans_keyboard(plans: list[dict], action: str, key_id: int = 0) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for host in hosts:
-        callback_data = f"select_host_{action}_{host['host_name']}"
-        builder.button(text=host['host_name'], callback_data=callback_data)
-    builder.button(text="⬅️ Назад", callback_data="manage_keys" if action == 'new' else "back_to_main_menu")
+    for plan in plans:
+        callback_data = f"buy_{plan['plan_id']}_{action}_{key_id}"
+        price = Decimal(str(plan["price"]))
+        displayed_price = format(price, ".0f" if price == price.to_integral_value() else ".2f")
+        builder.button(
+            text=f"{plan['plan_name']} - {displayed_price} RUB", callback_data=callback_data
+        )
+    back_callback = "manage_keys" if action == "extend" else "buy_new_key"
+    builder.button(text="⬅️ Назад", callback_data=back_callback)
     builder.adjust(1)
     return builder.as_markup()
 
-def create_plans_keyboard(plans: list[dict], action: str, host_name: str, key_id: int = 0) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    for plan in plans:
-        callback_data = f"buy_{host_name}_{plan['plan_id']}_{action}_{key_id}"
-        builder.button(text=f"{plan['plan_name']} - {plan['price']:.0f} RUB", callback_data=callback_data)
-    back_callback = "manage_keys" if action == "extend" else "buy_new_key"
-    builder.button(text="⬅️ Назад", callback_data=back_callback)
-    builder.adjust(1) 
-    return builder.as_markup()
 
 def create_skip_email_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
@@ -100,50 +119,40 @@ def create_skip_email_keyboard() -> InlineKeyboardMarkup:
     builder.adjust(1)
     return builder.as_markup()
 
-def create_payment_method_keyboard(payment_methods: dict, action: str, key_id: int) -> InlineKeyboardMarkup:
+
+def create_payment_method_keyboard(
+    payment_methods: dict, action: str, key_id: int
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
-    if payment_methods and payment_methods.get("yookassa"):
-        if get_setting("sbp_enabled"):
-            builder.button(text="🏦 СБП / Банковская карта", callback_data="pay_yookassa")
-        else:
-            builder.button(text="🏦 Банковская карта", callback_data="pay_yookassa")
-    if payment_methods and payment_methods.get("heleket"):
-        builder.button(text="💎 Криптовалюта", callback_data="pay_heleket")
-    if payment_methods and payment_methods.get("cryptobot"):
-        builder.button(text="🤖 CryptoBot", callback_data="pay_cryptobot")
-    if payment_methods and payment_methods.get("tonconnect"):
-        callback_data_ton = "pay_tonconnect"
-        logger.info(f"Creating TON button with callback_data: '{callback_data_ton}'")
-        builder.button(text="🪙 TON Connect", callback_data=callback_data_ton)
-
+    for provider, module in PROVIDERS.items():
+        if payment_methods and payment_methods.get(provider):
+            builder.button(text=module.LABEL, callback_data="pay_" + provider)
     builder.button(text="⬅️ Назад", callback_data="back_to_email_prompt")
     builder.adjust(1)
     return builder.as_markup()
 
-def create_ton_connect_keyboard(connect_url: str) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(text="🚀 Открыть кошелек", url=connect_url)
-    return builder.as_markup()
 
 def create_payment_keyboard(payment_url: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="Перейти к оплате", url=payment_url)
     return builder.as_markup()
 
+
 def create_keys_management_keyboard(keys: list) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     if keys:
         for i, key in enumerate(keys):
-            expiry_date = datetime.fromisoformat(key['expiry_date'])
-            status_icon = "✅" if expiry_date > datetime.now() else "❌"
-            host_name = key.get('host_name', 'Неизвестный хост')
-            button_text = f"{status_icon} Ключ #{i+1} ({host_name}) (до {expiry_date.strftime('%d.%m.%Y')})"
+            expiry_date = parse_date(key["expiry_date"])
+            status_icon = "✅" if expiry_date > utcnow() and key.get("status") == "ACTIVE" else "❌"
+            service_name = key.get("service_name", "VPN")
+            button_text = f"{status_icon} Ключ #{i + 1} ({service_name}) (до {expiry_date.strftime('%d.%m.%Y')})"
             builder.button(text=button_text, callback_data=f"show_key_{key['key_id']}")
     builder.button(text="➕ Купить новый ключ", callback_data="buy_new_key")
     builder.button(text="⬅️ Назад в меню", callback_data="back_to_main_menu")
     builder.adjust(1)
     return builder.as_markup()
+
 
 def create_key_info_keyboard(key_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
@@ -154,7 +163,10 @@ def create_key_info_keyboard(key_id: int) -> InlineKeyboardMarkup:
     builder.adjust(1)
     return builder.as_markup()
 
-def create_howto_vless_keyboard(android_url: str, linux_url: str, ios_url: str, windows_url: str) -> InlineKeyboardMarkup:
+
+def create_howto_vless_keyboard(
+    android_url: str, linux_url: str, ios_url: str, windows_url: str
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="📱 Android", url=android_url)
     builder.button(text="📱 iOS", url=ios_url)
@@ -164,7 +176,10 @@ def create_howto_vless_keyboard(android_url: str, linux_url: str, ios_url: str, 
     builder.adjust(2, 2, 1)
     return builder.as_markup()
 
-def create_howto_vless_keyboard_key(android_url: str, linux_url: str, ios_url: str, windows_url: str, key_id: int) -> InlineKeyboardMarkup:
+
+def create_howto_vless_keyboard_key(
+    android_url: str, linux_url: str, ios_url: str, windows_url: str, key_id: int
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="📱 Android", url=android_url)
     builder.button(text="📱 iOS", url=ios_url)
@@ -174,12 +189,19 @@ def create_howto_vless_keyboard_key(android_url: str, linux_url: str, ios_url: s
     builder.adjust(2, 2, 1)
     return builder.as_markup()
 
+
 def create_back_to_menu_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="⬅️ Назад в меню", callback_data="back_to_main_menu")
     return builder.as_markup()
 
-def create_welcome_keyboard(channel_url: str | None, is_subscription_forced: bool = False, terms_url: str | None = None, privacy_url: str | None = None) -> InlineKeyboardMarkup:
+
+def create_welcome_keyboard(
+    channel_url: str | None,
+    is_subscription_forced: bool = False,
+    terms_url: str | None = None,
+    privacy_url: str | None = None,
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     if channel_url and terms_url and privacy_url and is_subscription_forced:
@@ -203,14 +225,13 @@ def create_welcome_keyboard(channel_url: str | None, is_subscription_forced: boo
         builder.button(text="🔒 Политика конфиденциальности", url=privacy_url)
         builder.button(text="✅ Принимаю условия", callback_data="check_subscription_and_agree")
     else:
-        builder.button(text="📢 Наш канал (не обязательно)", url=channel_url)
+        if channel_url:
+            builder.button(
+                text="📢 Перейти в канал"
+                if is_subscription_forced
+                else "📢 Наш канал (не обязательно)",
+                url=channel_url,
+            )
         builder.button(text="✅ Я подписался", callback_data="check_subscription_and_agree")
     builder.adjust(1)
     return builder.as_markup()
-
-def get_main_menu_button() -> InlineKeyboardButton:
-    return InlineKeyboardButton(text="🏠 В главное меню", callback_data="show_main_menu")
-
-def get_buy_button() -> InlineKeyboardButton:
-    return InlineKeyboardButton(text="💳 Купить подписку", callback_data="buy_vpn")
-

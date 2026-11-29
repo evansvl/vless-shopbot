@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Обзор · VLESS Shop{% endblock %}
+{% block content %}
+<header class="page-heading">
+	<div>
+		<span class="eyebrow">ОБЗОР СЕРВИСА</span>
+		<h1>Панель управления</h1>
+		<p>Ключевые показатели магазина и быстрый доступ к основным разделам.</p>
+	</div>
+	<a class="button button-secondary" href="{{ url_for('dashboard_page') }}"><span aria-hidden="true">▥</span> Открыть статистику</a>
+</header>
+
+<section class="metric-grid" aria-label="Показатели магазина">
+	<article class="metric-card">
+		<div class="metric-label"><span class="metric-icon metric-icon-blue" aria-hidden="true">₽</span><span>Поступления</span></div>
+		<strong class="metric-value">{{ '%.2f'|format(stats.revenue) }} <small>RUB</small></strong>
+		<span class="metric-caption">За всё время</span>
+	</article>
+	<article class="metric-card">
+		<div class="metric-label"><span class="metric-icon metric-icon-violet" aria-hidden="true">♙</span><span>Пользователи</span></div>
+		<strong class="metric-value">{{ stats.users }}</strong>
+		<span class="metric-caption">Аккаунтов в магазине</span>
+	</article>
+	<article class="metric-card">
+		<div class="metric-label"><span class="metric-icon metric-icon-teal" aria-hidden="true">⌁</span><span>Подписки</span></div>
+		<strong class="metric-value">{{ stats.subscriptions }}</strong>
+		<span class="metric-caption">Выдано всего</span>
+	</article>
+	<article class="metric-card">
+		<div class="metric-label"><span class="metric-icon metric-icon-amber" aria-hidden="true">▦</span><span>Активные тарифы</span></div>
+		<strong class="metric-value">{{ stats.plans }}</strong>
+		<span class="metric-caption">Доступно для покупки</span>
+	</article>
+</section>
+
+<section class="overview-status-grid" aria-label="Состояние заказов">
+	<div class="overview-status-card"><span class="status-indicator-dot status-dot-green"></span><span><strong>{{ stats.fulfilled }}</strong><small>Заказов выполнено</small></span></div>
+	<div class="overview-status-card"><span class="status-indicator-dot status-dot-blue"></span><span><strong>{{ stats.paid }}</strong><small>Оплачено · ожидает выдачи</small></span></div>
+	<div class="overview-status-card{% if stats.review %} has-attention{% endif %}"><span class="status-indicator-dot {% if stats.review %}status-dot-amber{% else %}status-dot-muted{% endif %}"></span><span><strong>{{ stats.review }}</strong><small>Требует проверки</small></span></div>
+</section>
+
+<section class="panel-card quick-actions-section">
+	<div class="section-heading">
+		<div><span class="eyebrow">БЫСТРЫЙ ДОСТУП</span><h2>Управление магазином</h2></div>
+		<p>Настройте каталог, тексты и коммуникации с покупателями.</p>
+	</div>
+	<div class="quick-action-grid">
+		<a class="quick-action-card" href="{{ url_for('tariffs_page') }}"><span class="quick-action-icon">▦</span><span><strong>Тарифы</strong><small>Цены и сроки подписок</small></span><span class="action-arrow">→</span></a>
+		<a class="quick-action-card" href="{{ url_for('users_page') }}"><span class="quick-action-icon">♙</span><span><strong>Пользователи</strong><small>Поиск и управление доступом</small></span><span class="action-arrow">→</span></a>
+		<a class="quick-action-card" href="{{ url_for('payments_page') }}"><span class="quick-action-icon">₽</span><span><strong>Платежи</strong><small>Заказы и статусы оплаты</small></span><span class="action-arrow">→</span></a>
+		<a class="quick-action-card" href="{{ url_for('promocodes_page') }}"><span class="quick-action-icon">%</span><span><strong>Промокоды</strong><small>Скидки и подарочные дни</small></span><span class="action-arrow">→</span></a>
+		<a class="quick-action-card" href="{{ url_for('referrals_page') }}"><span class="quick-action-icon">↗</span><span><strong>Рефералы</strong><small>Приглашения и вознаграждения</small></span><span class="action-arrow">→</span></a>
+		<a class="quick-action-card" href="{{ url_for('messages_page') }}"><span class="quick-action-icon">✉</span><span><strong>Сообщения бота</strong><small>Приветствие и ответы FAQ</small></span><span class="action-arrow">→</span></a>
+		<a class="quick-action-card" href="{{ url_for('broadcasts_page') }}"><span class="quick-action-icon">↗</span><span><strong>Рассылки</strong><small>Новости для пользователей</small></span><span class="action-arrow">→</span></a>
+		<a class="quick-action-card" href="{{ url_for('settings_page') }}"><span class="quick-action-icon">⚙</span><span><strong>Настройки</strong><small>Бот, платежи и Remnawave</small></span><span class="action-arrow">→</span></a>
+	</div>
+</section>
+
+<section class="panel-card referrals-section" id="referrals">
+	<div class="section-heading"><div><span class="eyebrow">ПРИВЛЕЧЕНИЕ</span><h2>Топ рефералов</h2></div><span class="section-note">За всё время</span></div>
+	<div class="table-scroll"><table class="users-table">
+		<thead><tr><th>Telegram ID</th><th>Username</th><th>Начислено</th><th>Приглашено</th></tr></thead>
+		<tbody>{% for user in referrals %}<tr><td class="table-id">{{ user.telegram_id }}</td><td>@{{ user.username or '—' }}</td><td>{{ '%.2f'|format(user.reward) }} RUB</td><td>{{ user.invited }}</td></tr>
+		{% else %}<tr><td colspan="4"><div class="empty-state"><span class="empty-icon">♙</span><strong>Пока нет рефералов</strong><small>Здесь появится статистика приглашений.</small></div></td></tr>{% endfor %}</tbody>
+	</table></div>
+</section>
+{% endblock %}

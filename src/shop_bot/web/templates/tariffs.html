@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Тарифы{% endblock %}
+{% block content %}
+<header class="page-heading">
+	<div><span class="eyebrow">КАТАЛОГ</span><h1>Тарифы</h1><p>Настройте сроки, цены и лимиты подписок для сайта и Telegram-бота. Изменения применяются к новым заказам.</p></div>
+	<a class="button button-secondary" href="{{ url_for('admin_page') }}">← К обзору</a>
+</header>
+<section class="settings-section">{% include "settings/tariffs.html" %}</section>
+{% endblock %}

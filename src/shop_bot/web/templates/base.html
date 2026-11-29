@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#101a2d" />
+		<title>{% block title %}VLESS Shop · Панель управления{% endblock %}</title>
+		<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+		<link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}" />
+		{% block head_extra %}{% endblock %}
+	</head>
+	<body class="admin-body">
+		{% set page_titles = {
+			'admin_page': 'Обзор',
+			'dashboard_page': 'Статистика',
+			'payments_page': 'Платежи',
+			'promocodes_page': 'Промокоды',
+			'referrals_page': 'Рефералы',
+			'messages_page': 'Сообщения',
+			'legal_documents_page': 'Юридические документы',
+			'tariffs_page': 'Тарифы',
+			'broadcasts_page': 'Рассылки',
+			'users_page': 'Пользователи',
+			'settings_page': 'Настройки'
+		} %}
+		{% macro nav_item(endpoint, label, icon) %}
+		<a class="sidebar-link{% if request.endpoint == endpoint %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>
+			<span class="nav-icon" aria-hidden="true">
+				{% if icon == 'overview' %}<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+				{% elif icon == 'messages' %}<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01"/></svg>
+				{% elif icon == 'tariffs' %}<svg viewBox="0 0 24 24"><path d="M20.5 13.5 13 21l-10-10V3h8l9.5 9.5a.7.7 0 0 1 0 1Z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
+				{% elif icon == 'broadcasts' %}<svg viewBox="0 0 24 24"><path d="M4 10v4h4l9 5V5l-9 5H4Z"/><path d="m8 14 2 6h3l-2.3-7.2M20 9a5 5 0 0 1 0 6"/></svg>
+				{% elif icon == 'stats' %}<svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/><path d="m3 8 5-4 5 5 7-6"/></svg>
+				{% elif icon == 'users' %}<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.8M18 14a5.5 5.5 0 0 1 3.5 5.2"/></svg>
+				{% elif icon == 'payments' %}<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
+				{% elif icon == 'promos' %}<svg viewBox="0 0 24 24"><path d="m20 13-7 7-10-10V3h7l10 10Z"/><circle cx="7.5" cy="7.5" r="1"/><path d="m10 14 4-4"/></svg>
+				{% elif icon == 'referrals' %}<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M14 15a5 5 0 0 1 7.5 4"/></svg>
+				{% else %}<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>{% endif %}
+			</span>
+			<span>{{ label }}</span>
+		</a>
+		{% endmacro %}
+
+		<div class="app-shell">
+			<aside class="sidebar" aria-label="Основная навигация">
+				<a class="brand" href="{{ url_for('admin_page') }}">
+					<span class="brand-mark">V</span>
+					<span class="brand-copy"><strong>VLESS Shop</strong><small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></span>
+				</a>
+				<nav class="sidebar-nav">
+					<span class="nav-caption">РАБОЧИЙ СТОЛ</span>
+					{{ nav_item('admin_page', 'Обзор', 'overview') }}
+					{{ nav_item('dashboard_page', 'Статистика', 'stats') }}
+					<span class="nav-caption nav-caption-spaced">МАГАЗИН</span>
+					{{ nav_item('tariffs_page', 'Тарифы', 'tariffs') }}
+					{{ nav_item('users_page', 'Пользователи', 'users') }}
+					{{ nav_item('payments_page', 'Платежи', 'payments') }}
+					{{ nav_item('promocodes_page', 'Промокоды', 'promos') }}
+					{{ nav_item('referrals_page', 'Рефералы', 'referrals') }}
+					{{ nav_item('messages_page', 'Сообщения бота', 'messages') }}
+					{{ nav_item('broadcasts_page', 'Рассылки', 'broadcasts') }}
+					<span class="nav-caption nav-caption-spaced">СИСТЕМА</span>
+					{% if customer_runtime %}{{ nav_item('legal_documents_page', 'Юридические документы', 'settings') }}{% endif %}
+					{{ nav_item('settings_page', 'Настройки', 'settings') }}
+				</nav>
+				<div class="sidebar-footer">
+					<span class="sidebar-footer-mark" aria-hidden="true">VS</span>
+					<span><strong>Магазин</strong><small>Бот и подписки</small></span>
+					<span class="sidebar-version">3.0</span>
+				</div>
+			</aside>
+
+			<div class="app-main">
+				<div class="mobile-bar">
+					<a class="brand brand-mobile" href="{{ url_for('admin_page') }}">
+						<span class="brand-mark">V</span><span class="brand-copy"><strong>VLESS Shop</strong><small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></span>
+					</a>
+					<details class="mobile-menu">
+						<summary aria-label="Открыть навигацию"><span class="menu-lines" aria-hidden="true"><i></i><i></i><i></i></span><span>Меню</span></summary>
+						<nav class="mobile-menu-panel" aria-label="Навигация">
+							{{ nav_item('admin_page', 'Обзор', 'overview') }}
+							{{ nav_item('dashboard_page', 'Статистика', 'stats') }}
+							{{ nav_item('tariffs_page', 'Тарифы', 'tariffs') }}
+							{{ nav_item('users_page', 'Пользователи', 'users') }}
+							{{ nav_item('payments_page', 'Платежи', 'payments') }}
+							{{ nav_item('promocodes_page', 'Промокоды', 'promos') }}
+							{{ nav_item('referrals_page', 'Рефералы', 'referrals') }}
+							{{ nav_item('messages_page', 'Сообщения бота', 'messages') }}
+							{{ nav_item('broadcasts_page', 'Рассылки', 'broadcasts') }}
+							{% if customer_runtime %}{{ nav_item('legal_documents_page', 'Юридические документы', 'settings') }}{% endif %}
+							{{ nav_item('settings_page', 'Настройки', 'settings') }}
+						</nav>
+					</details>
+				</div>
+
+				<section class="runtime-strip" aria-label="Управление ботами">
+					<article class="runtime-card">
+						<div class="runtime-card-info">
+							<span class="runtime-icon shop-icon" aria-hidden="true">S</span>
+							<span class="runtime-name"><strong>Shop bot</strong><small>Telegram · Webhook</small></span>
+						</div>
+						<span class="runtime-state {{ 'is-running' if bot_status.shop_bot_running else 'is-stopped' }}"><i></i>{{ 'Работает' if bot_status.shop_bot_running else 'Остановлен' }}</span>
+						{% if bot_status.shop_bot_running %}
+						<form action="{{ url_for('stop_shop_bot_route') }}" method="post" class="runtime-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button button-runtime button-stop">Остановить</button></form>
+						{% elif all_settings_ok %}
+						<form action="{{ url_for('start_shop_bot_route') }}" method="post" class="runtime-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button button-runtime button-start">Запустить</button></form>
+						{% else %}
+						<button type="button" class="button button-runtime button-disabled" disabled title="Заполните обязательные настройки">Запустить</button>
+						{% endif %}
+					</article>
+					<article class="runtime-card">
+						<div class="runtime-card-info">
+							<span class="runtime-icon support-icon" aria-hidden="true">?</span>
+							<span class="runtime-name"><strong>Support bot</strong><small>Telegram · Поддержка</small></span>
+						</div>
+						<span class="runtime-state {{ 'is-running' if bot_status.support_bot_running else 'is-stopped' }}"><i></i>{{ 'Работает' if bot_status.support_bot_running else 'Остановлен' }}</span>
+						{% if bot_status.support_bot_running %}
+						<form action="{{ url_for('stop_support_bot_route') }}" method="post" class="runtime-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button button-runtime button-stop">Остановить</button></form>
+						{% else %}
+						<form action="{{ url_for('start_support_bot_route') }}" method="post" class="runtime-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button button-runtime button-start">Запустить</button></form>
+						{% endif %}
+					</article>
+				</section>
+
+				<header class="topbar">
+					<div class="breadcrumb-wrap">
+						<div class="breadcrumb"><span>VLESS SHOP</span><span class="breadcrumb-separator">/</span><strong>{{ page_titles.get(request.endpoint, 'Панель') }}</strong></div>
+						<p>Управление магазином и Telegram-ботом</p>
+					</div>
+					<div class="topbar-user">
+						<span class="user-avatar" aria-hidden="true">AD</span>
+						<span class="user-copy"><strong>Администратор</strong><small>Вы вошли в систему</small></span>
+						<form action="{{ url_for('logout_page') }}" method="post" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit" class="button button-logout"><span aria-hidden="true">↗</span> Выйти</button>
+						</form>
+					</div>
+				</header>
+
+				{% with messages = get_flashed_messages(with_categories=true) %}
+					{% if messages %}<div class="flash-stack" aria-live="polite">{% for category, message in messages %}<div class="flash flash-{{ category }}"><span class="flash-mark" aria-hidden="true">{{ '✓' if category == 'success' else '!' }}</span><span>{{ message }}</span></div>{% endfor %}</div>{% endif %}
+				{% endwith %}
+
+				<main class="page-content">{% block content %}{% endblock %}</main>
+				<footer class="app-footer"><span>VLESS SHOP</span><span>Панель управления</span></footer>
+			</div>
+		</div>
+		<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+	</body>
+</html>
