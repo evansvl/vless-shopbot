@@ -166,8 +166,12 @@ def paid_horizon(session, sub, moment=None):
     return max((item.ends_at for item in segments(session, sub) if item.starts_at > moment), default=None)
 
 
-def verified_service_horizon(session, sub, moment: datetime):
-    """Проверенный фактический срок и отдельно оплаченные будущие периоды."""
+def verified_service_horizon(session, sub, moment: datetime, *, require_fresh=True):
+    """Проверенный фактический срок и отдельно оплаченные будущие периоды.
+
+    ``require_fresh=False`` also accepts a verified observation of the current subscription
+    version that is only older than the freshness window (a known, not a current, expiry).
+    """
     dispute = session.get(Setting, "dispute:" + sub.id)
     if (
         local_status(session, sub) not in {"active", "expired"}
@@ -178,7 +182,13 @@ def verified_service_horizon(session, sub, moment: datetime):
     if bound(sub):
         value = facts(session, sub)
         record = verified_observation(session, sub)
-        if value["panel_sync_state"] != "fresh" or record is None:
+        if record is None:
+            return None
+        if value["panel_sync_state"] != "fresh" and (
+            require_fresh
+            or value["panel_sync_state"] != "stale"
+            or record.payload.get("subscription_version") != sub.version
+        ):
             return None
         expiry = record.payload.get("expires_at")
         if not expiry:

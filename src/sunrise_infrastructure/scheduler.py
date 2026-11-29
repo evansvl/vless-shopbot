@@ -1,7 +1,8 @@
 """Напоминания и закрытые резервные копии разрешённой тестовой базы."""
 
+import logging
+import weakref
 from datetime import datetime, timedelta
-from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -13,6 +14,19 @@ from sunrise_core.errors import DomainError
 from .db import Account, Audit, Job, Notification, Order, Subscription, now
 from .instance_config import configured_instance
 from .notifications import NotificationService
+
+_logger = logging.getLogger(__name__)
+
+
+def _key_expiry(key, sid, stage):
+    """The expiry stamp of a stored ``expiry:<sid>:<expiry>:<stage>`` key, else None."""
+    prefix, suffix = f"expiry:{sid}:", ":" + stage
+    if not (key.startswith(prefix) and key.endswith(suffix)):
+        return None
+    try:
+        return datetime.fromisoformat(key[len(prefix) : -len(suffix)])
+    except ValueError:
+        return None
 
 
 class Scheduler:
@@ -76,86 +90,233 @@ class Scheduler:
             )
             return 1
 
-    def remind(self, moment=None):
+    EXPIRY_REFRESH_INTERVAL = timedelta(minutes=30)
+    # Each refresh is one synchronous panel read inside the background pass.
+    EXPIRY_REFRESH_BATCH = 5
+    EXPIRY_REFRESH_SECONDS = 12
+    # The notifications cycle is faster than the reminder cadence; one pass a minute per process.
+    REMIND_INTERVAL_SECONDS = 60
+    PANEL_TIMEOUT_SECONDS = 10
+    # Per database: in hosted mode one process serves many shops, each with its own database.
+    _remind_started = weakref.WeakKeyDictionary()
+
+    def _reminder_schedule(self):
+        from .renewal_reminders import SETTING_KEY, reminder_schedule
+
+        with self.db.transaction() as session:
+            return reminder_schedule(self.commerce._setting(session, SETTING_KEY, None))
+
+    def _expiry_candidates(self, moment, schedule):
+        """Local expiry is only a hint for which reminder could be due and not yet sent."""
         from . import panel_entitlements
+        from .db import Agreement
+        from .renewal_reminders import dedupe_key, reminder_stage, reminder_window
         from .retention import fenced_in
 
-        moment = moment or now()
-        # Local candidates are hints. Stale observations never initiate fleet HTTP.
+        window = reminder_window(schedule)
+        result = []
         with self.db.transaction() as session:
-            candidates = []
             for sub in session.scalars(
-                select(Subscription).where(
+                select(Subscription)
+                .where(
                     Subscription.expires_at.is_not(None),
                     Subscription.expires_at >= moment - timedelta(hours=24),
-                    Subscription.expires_at <= moment + timedelta(days=3),
+                    Subscription.expires_at <= moment + window,
                 )
+                .order_by(Subscription.expires_at, Subscription.id)
             ):
                 if fenced_in(session, sub):
                     continue
-                expiry = panel_entitlements.verified_service_horizon(session, sub, moment)
-                if panel_entitlements.bound(sub) and expiry is None:
-                    continue
-                expiry = expiry or sub.expires_at
-                if not moment - timedelta(hours=24) <= expiry <= moment + timedelta(days=3):
-                    continue
-                left = (expiry - moment).total_seconds()
-                bucket = "expired" if left <= 0 else "1d" if left <= 86400 else "3d"
-                key = f"expiry:{sub.id}:{expiry.isoformat()}:{bucket}"
+                # Automatic renewal handles these; a manual-renewal prompt would only push a cancellation.
                 if session.scalar(
-                    select(Notification.id).where(
-                        Notification.account_id == sub.account_id,
-                        Notification.event_key == key,
-                    )
+                    select(Agreement.id)
+                    .where(Agreement.subscription_id == sub.id, Agreement.state != "stopped")
+                    .limit(1)
                 ):
                     continue
-                candidates.append((sub.account_id, sub.id, sub.version, expiry, key, left))
-        count = 0
-        notifier = NotificationService(self.db, self.settings)
-        for owner, sid, version, expiry, key, left in candidates:
-            # The common pricing core still requires fresh scope under Account/Sub locks.
-            # No Order, bonus reservation, agreement or network request is created here.
-            try:
-                quote = self.commerce._renewal_offer(owner, sid)
-            except DomainError:
-                continue
-            with self.db.transaction() as session:
-                account = self.commerce._account(session, owner, True)
-                sub = self.commerce._sub(session, account.id, sid, True)
-                if (
-                    sub.version != version
-                    or fenced_in(session, sub)
-                    or panel_entitlements.verified_service_horizon(session, sub, moment) != expiry
-                    or session.scalar(
-                        select(Notification.id).where(
-                            Notification.account_id == account.id,
-                            Notification.event_key == key,
+                hint = panel_entitlements.verified_service_horizon(session, sub, moment)
+                fresh = hint is not None
+                if not fresh and panel_entitlements.bound(sub):
+                    # Only panel data can be refreshed; the last verified expiry is the hint until then.
+                    hint = panel_entitlements.verified_service_horizon(
+                        session, sub, moment, require_fresh=False
+                    )
+                # Disputed, suspended, revoked, pending or restricted subscriptions have no verified expiry.
+                if hint is None:
+                    continue
+                stage = reminder_stage(schedule, (hint - moment).total_seconds())
+                if stage is None:
+                    continue
+                if fresh:
+                    # Exactly the key remind() would write for this term and stage.
+                    sent = select(Notification.id).where(
+                        Notification.account_id == sub.account_id,
+                        Notification.event_key == dedupe_key(sub.id, hint, stage),
+                    )
+                    if session.scalar(sent.limit(1)):
+                        continue
+                else:
+                    # The verified horizon is unknown until the refresh; a reminder of this stage for
+                    # the current term can only have been created inside the current reminder window
+                    # and must name the expiry known now (a previous term's reminder does not count).
+                    keys = session.scalars(
+                        select(Notification.event_key).where(
+                            Notification.account_id == sub.account_id,
+                            Notification.event_key.startswith(f"expiry:{sub.id}:", autoescape=True),
+                            Notification.event_key.endswith(":" + stage, autoescape=True),
+                            Notification.created_at >= moment - window - timedelta(hours=24),
                         )
                     )
+                    if any(_key_expiry(key, sub.id, stage) == hint for key in keys):
+                        continue
+                result.append((sub.account_id, sub.id, fresh))
+        return result
+
+    def _refresh_expiry(self, owner, sid, moment):
+        """One targeted read of this project's own panel user, at most every 30 minutes.
+
+        Returns None when throttled (no panel request), else whether the refresh succeeded.
+        """
+        from .db import Setting
+
+        key = "expiry-refresh:" + sid
+        with self.db.transaction() as session:
+            session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": key})
+            marker = session.get(Setting, key, with_for_update=True)
+            if marker:
+                try:
+                    last = datetime.fromisoformat(marker.value["attempted_at"])
+                except (KeyError, TypeError, ValueError):
+                    last = None
+                if last is not None and moment - last < self.EXPIRY_REFRESH_INTERVAL:
+                    return None
+                marker.value = {"attempted_at": moment.isoformat()}
+            else:
+                session.add(Setting(key=key, value={"attempted_at": moment.isoformat()}))
+        try:
+            results = self.commerce._refresh_panel(owner, sid)
+        except DomainError:
+            return False
+        return bool(results) and all(item.get("status") == "ok" for item in results.values())
+
+    def _panel_timeout(self):
+        timeout = getattr(getattr(self.commerce.panel_provider, "client", None), "timeout", None)
+        limits = [
+            value
+            for value in (getattr(timeout, name, None) for name in ("connect", "read", "write", "pool"))
+            if isinstance(value, int | float)
+        ]
+        return max(limits, default=self.PANEL_TIMEOUT_SECONDS)
+
+    def remind(self, moment=None):
+        import time
+
+        started = time.monotonic()
+        last = Scheduler._remind_started.get(self.db)
+        if last is not None and started - last < self.REMIND_INTERVAL_SECONDS:
+            return 0
+        Scheduler._remind_started[self.db] = started
+        moment = moment or now()
+        schedule = self._reminder_schedule()
+        attempts = 0
+        count = 0
+        notifier = NotificationService(self.db, self.settings)
+        for owner, sid, fresh in self._expiry_candidates(moment, schedule):
+            if not fresh:
+                # Panel data is refreshed only for a subscription whose reminder is due now.
+                if self.commerce.panel_provider is None:
+                    continue
+                # The budget bounds the panel call itself: a read starts only if its timeout still fits.
+                if (
+                    attempts >= self.EXPIRY_REFRESH_BATCH
+                    or time.monotonic() - started + self._panel_timeout() > self.EXPIRY_REFRESH_SECONDS
                 ):
                     continue
-                body = f"Продление на {quote['period_days']} дней: {quote['total']} {quote['currency']}."
-                discount = quote.get("selected_secondary")
-                if discount and Decimal(discount["percent"]) > 0:
-                    body += f" Применённая скидка: {discount['percent']}%."
-                body += " Откройте расчёт и подтвердите оплату."
-                retention = self.commerce.retention.projection_in(session, sub)
-                if retention["cleanup_at"]:
-                    body += " Через 7 дней после окончания срока VPN-подписка будет удалена из панели. Аккаунт и история платежей сохранятся."
-                from .subscription_engagement import SubscriptionEngagement
-
-                notifier.emit_in(
-                    session,
-                    account.id,
-                    key,
-                    "subscription_expiry",
-                    "Подписка завершилась" if left <= 0 else "Срок подписки заканчивается",
-                    body,
-                    target="/#subscriptions",
-                    actions=[SubscriptionEngagement.action(sid, "renew", "Продлить", quote["id"])],
-                )
-                count += 1
+                try:
+                    refreshed = self._refresh_expiry(owner, sid, moment)
+                except Exception:  # noqa: BLE001 -- one subscription must never stop the pass
+                    _logger.warning("renewal reminder refresh skipped", exc_info=True)
+                    attempts += 1
+                    continue
+                if refreshed is None:
+                    continue
+                attempts += 1
+                if not refreshed:
+                    continue
+            try:
+                count += self._remind_one(notifier, schedule, owner, sid, moment)
+            except Exception:  # noqa: BLE001 -- one subscription must never stop the pass
+                _logger.warning("renewal reminder skipped", exc_info=True)
         return count
+
+    def _remind_one(self, notifier, schedule, owner, sid, moment):
+        from decimal import Decimal
+
+        from . import panel_entitlements, renewal_reminders
+        from .db import Product, Quote
+        from .retention import fenced_in
+
+        # The price is optional: the reminder must not depend on a successful quote.
+        try:
+            quote = self.commerce._renewal_offer(owner, sid)
+        except DomainError:
+            quote = None
+        except Exception as exc:  # noqa: BLE001 -- pricing must never cost the reminder
+            _logger.warning("renewal reminder sent without a price: %s", type(exc).__name__)
+            quote = None
+        with self.db.transaction() as session:
+            account = self.commerce._account(session, owner, True)
+            sub = self.commerce._sub(session, account.id, sid, True)
+            if fenced_in(session, sub):
+                return 0
+            expiry = panel_entitlements.verified_service_horizon(session, sub, moment)
+            if expiry is None:
+                return 0
+            stage = renewal_reminders.reminder_stage(schedule, (expiry - moment).total_seconds())
+            if stage is None:
+                return 0
+            key = renewal_reminders.dedupe_key(sub.id, expiry, stage)
+            if session.scalar(
+                select(Notification.id).where(Notification.account_id == account.id, Notification.event_key == key)
+            ):
+                return 0
+            if quote and (
+                quote.get("subscription_id") not in {None, sub.id} or quote.get("action") not in {None, "renew"}
+            ):
+                quote = None
+            # The text names only the near-expiry discount the frozen quote actually applied.
+            applied = None
+            saved = session.get(Quote, quote["id"]) if quote else None
+            selected = (saved.snapshot.get("selected_secondary") or {}) if saved else {}
+            if selected.get("source") == "near_expiry_renewal" and Decimal(str(selected["percent"])) > 0:
+                applied = Decimal(str(selected["percent"]))
+            product = session.get(Product, sub.product_id) if sub.product_id else None
+            title, body = renewal_reminders.reminder_content(
+                product_name=(product.name if product else None) or "VPN-подписка",
+                expiry=expiry,
+                moment=moment,
+                quote=quote,
+                applied_percent=applied,
+            )
+            retention = self.commerce.retention.projection_in(session, sub)
+            if retention["cleanup_at"]:
+                body += (
+                    "\n\nЧерез 7 дней после окончания срока VPN-подписка будет удалена из панели. "
+                    "Аккаунт и история платежей сохранятся."
+                )
+            from .subscription_engagement import SubscriptionEngagement
+
+            notifier.emit_in(
+                session,
+                account.id,
+                key,
+                "subscription_expiry",
+                title,
+                body,
+                target="/#subscriptions",
+                actions=[SubscriptionEngagement.action(sid, "renew", "Продлить", quote["id"] if quote else None)],
+            )
+            return 1
 
     def notify_ready(self, *, scoped_only=False):
         from .db import Quote

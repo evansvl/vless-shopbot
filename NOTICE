@@ -18,3 +18,6 @@ Later upstream changes ported into this distribution:
 - 4085a2b (delivery part): Telegram delivery recovery. A notification is blocked
   only for a blocked or deactivated user, a new message or button press lifts the
   block, markup errors retry once as plain text.
+- 00705c1 (reminder part): renewal reminders reach inactive users. Per-subscription
+  panel refresh, reminder without a price, stage dedupe, renewal button in the bot.
+  Our schedule is a setting (72 and 24 hours by default) instead of discount tiers.
