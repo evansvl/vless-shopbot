@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vless-shopbot"
-version = "3.0.0"
+version = "3.0.1"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE", "vendor/shipap/LICENSE", "vendor/shipap/NOTICE", "vendor/shopbot/LICENSE.GPL-3.0"]
 description = "Telegram VPN commerce bot for Remnawave"
