@@ -13,3 +13,8 @@ Third-party dependencies retain their own licenses.
 When deploying a modified version for network users, provide the corresponding
 source as required by AGPL section 13, including local modifications and build
 and installation instructions. The source must match the deployed version.
+
+Later upstream changes ported into this distribution:
+- 4085a2b (delivery part): Telegram delivery recovery. A notification is blocked
+  only for a blocked or deactivated user, a new message or button press lifts the
+  block, markup errors retry once as plain text.

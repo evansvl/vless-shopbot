@@ -417,6 +417,11 @@ class Commerce:
     def accept_legal(self, account_id, documents, source, context):
         return self.legal.accept(account_id, documents, source, context)
 
+    def resume_telegram_notifications(self, account_id, telegram_id):
+        from .notifications import NotificationService
+
+        return NotificationService(self.db, self.public_settings).resume_telegram(account_id, telegram_id)
+
     @property
     def promos(self):
         from .promos import Promos

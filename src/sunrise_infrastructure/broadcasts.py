@@ -9,7 +9,11 @@ from sunrise_core.errors import DomainError, missing
 from .db import Account, Alias, Job, Notification, NotificationDelivery, StaffRole, uid
 from .instance_config import configured_instance
 from .mail import render_mail_text
-from .notifications import NotificationService, validate_telegram_content
+from .notifications import (
+    TELEGRAM_RECIPIENT_BLOCKS,
+    NotificationService,
+    validate_telegram_content,
+)
 from .staff_permissions import StaffPermissions, telegram_admin_ids
 
 
@@ -255,7 +259,16 @@ class BroadcastService:
         for state, error, count in rows:
             if state == "delivered":
                 bucket = "delivered_count"
-            elif error in {"telegram_forbidden", "telegram_rejected", "mail_rejected"}:
+            elif error in {
+                "telegram_forbidden",
+                "telegram_rejected",
+                "mail_rejected",
+                *TELEGRAM_RECIPIENT_BLOCKS,
+                "telegram_chat_not_found",
+                "telegram_format_rejected",
+                "telegram_auth_failed",
+                "telegram_endpoint_invalid",
+            }:
                 bucket = "provider_rejected_count"
             elif state == "blocked":
                 bucket = "blocked_count"

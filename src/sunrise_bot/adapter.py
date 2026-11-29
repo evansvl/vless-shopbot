@@ -631,6 +631,7 @@ class BotApplication:
                         "resolve_telegram", message.from_user.id, username=message.from_user.username
                     )
                 )
+                await self.resume_notifications(account["id"], message.from_user.id)
                 start = re.fullmatch(r"/start(?:@\w+)? (utm_[A-Za-z0-9_-]{1,64})", text)
                 console = self.admin_console or getattr(self.admin, "bot_console", None)
                 if start and console:
@@ -758,6 +759,7 @@ class BotApplication:
                 account = await self.call(
                     "resolve_telegram", callback.from_user.id, username=callback.from_user.username
                 )
+                await self.resume_notifications(account["id"], callback.from_user.id)
                 if item and item.action == "owner_device_notice":
                     from sunrise_core.errors import missing
 
@@ -788,6 +790,15 @@ class BotApplication:
                 )
             except Exception as exc:  # noqa: BLE001 -- transport boundary renders no infrastructure error details
                 await self.error(uid, exc, callback.message.message_id)
+
+    async def resume_notifications(self, account_id, telegram_id):
+        # Best effort: a failed resume must never turn /start or a button into an error screen.
+        if not hasattr(self.commerce, "resume_telegram_notifications"):
+            return
+        try:
+            await self.call("resume_telegram_notifications", account_id, telegram_id)
+        except Exception as error:  # noqa: BLE001 -- the next update retries the resume
+            log.warning("operation=telegram_notifications_resume error_type=%s", type(error).__name__)
 
     async def error(self, uid, exc, message_id=None):
         # Only domain errors contain public messages; never stringify SDK/SQL/credential errors.
