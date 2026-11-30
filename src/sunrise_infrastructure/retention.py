@@ -47,7 +47,16 @@ OVERDUE_DELETION = timedelta(hours=24)
 class RetentionPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     enabled: bool = False
-    days_after_expiry: Literal[7] = 7
+    # 0 never deletes, even when enabled.
+    days_after_expiry: int = Field(default=7, ge=0, le=365)
+
+    @property
+    def deletes(self):
+        return self.enabled and self.days_after_expiry > 0
+
+    @property
+    def delay(self):
+        return timedelta(days=self.days_after_expiry)
 
 
 class UUIDBinding(BaseModel):
@@ -140,6 +149,8 @@ class RetentionState(BaseModel):
     attempted_at: str | None = None
     archived_at: str | None = None
     lease: str | None = None
+    # The policy days this deletion was scheduled with; states saved by 3.0.1 meant 7.
+    days_after_expiry: StrictInt = Field(default=7, ge=1, le=365)
 
     @model_validator(mode="after")
     def coherent_state(self):
@@ -166,6 +177,31 @@ class RetentionState(BaseModel):
         return value
 
 
+def payload_matches(payload, state):
+    """A job payload saved by 3.0.1 has no days_after_expiry: it was scheduled with 7 days."""
+    expected = state.model_dump()
+    if isinstance(payload, dict) and "days_after_expiry" not in payload and state.days_after_expiry == 7:
+        del expected["days_after_expiry"]
+    return payload == expected
+
+
+def effective_days_in(session, state):
+    """A scheduled deletion follows a later shorter period; a longer one defers it in run_jobs."""
+    try:
+        policy = policy_in(session)
+    except DomainError:
+        return state.days_after_expiry
+    if policy.deletes and policy.days_after_expiry < state.days_after_expiry:
+        return policy.days_after_expiry
+    return state.days_after_expiry
+
+
+def deadline_for(state, days):
+    if days == state.days_after_expiry:
+        return state.deadline
+    return (instant(state.expires_at) + timedelta(days=days)).isoformat()
+
+
 def policy_in(session):
     row = session.get(Setting, "subscription_retention")
     try:
@@ -185,7 +221,7 @@ def state_in(session, sub):
             state.subscription_id != sub.id
             or state.owner_id != str(sub.account_id)
             or state.environment != sub.environment
-            or instant(state.deadline) != instant(state.expires_at) + timedelta(days=7)
+            or instant(state.deadline) != instant(state.expires_at) + timedelta(days=state.days_after_expiry)
             or (
                 state.target_version > sub.version
                 if state.phase == "canceled"
@@ -207,7 +243,7 @@ def state_in(session, sub):
                 or state.archived_at is not None
                 or state.lease is not None
             )
-            or job.payload != state.model_dump()
+            or not payload_matches(job.payload, state)
         ):
             raise ValueError
         return state
@@ -434,10 +470,12 @@ class RetentionService:
             and permission.legacy_uuid == binding.get("uuid") == sub.panel_uuid
         )
 
-    def decision_in(self, session, sub, moment):
+    def decision_in(self, session, sub, moment, policy=None):
+        """``policy`` replaces the stored one; the read-only dry run passes deletion turned on."""
         if legacy_operation_in(session, sub.account_id, sub.id):
             return RetentionDecision(False, "legacy_operation_review")
-        if not policy_in(session).enabled:
+        policy = policy or policy_in(session)
+        if not policy.deletes:
             return RetentionDecision(False, "disabled")
         if fenced_in(session, sub):
             return RetentionDecision(False, "fenced")
@@ -460,20 +498,20 @@ class RetentionService:
         expiry = panel_entitlements.verified_service_horizon(session, sub, moment)
         if expiry is None:
             return RetentionDecision(False, "expiry_unverified")
-        deadline = expiry + timedelta(days=7)
+        deadline = expiry + policy.delay
         return RetentionDecision(
             deadline <= moment, "due" if deadline <= moment else "not_due", expiry, deadline
         )
 
-    def queue_decision_in(self, session, sub, moment):
-        decision = self.decision_in(session, sub, moment)
+    def queue_decision_in(self, session, sub, moment, policy=None):
+        decision = self.decision_in(session, sub, moment, policy)
         if decision.reason != "expiry_unverified":
             return decision
         # The ordinary decision already checked policy, scope, fences and financial holds.
         expiry = panel_entitlements.historical_due_horizon(session, sub, moment)
         if expiry is None:
             return decision
-        deadline = expiry + timedelta(days=7)
+        deadline = expiry + (policy or policy_in(session)).delay
         return RetentionDecision(
             deadline <= moment, "due_hint" if deadline <= moment else "not_due", expiry, deadline
         )
@@ -498,12 +536,13 @@ class RetentionService:
     def schedule_due(self, moment=None, limit=50):
         moment = moment or now()
         with self.db.transaction() as session:
-            if not policy_in(session).enabled:
+            policy = policy_in(session)
+            if not policy.deletes:
                 return 0
             candidates = list(
                 session.execute(
                     select(Subscription.id, Subscription.account_id)
-                    .where(Subscription.expires_at <= moment - timedelta(days=7))
+                    .where(Subscription.expires_at <= moment - policy.delay)
                     .order_by(Subscription.id)
                 )
             )
@@ -516,7 +555,8 @@ class RetentionService:
                 sub = session.scalar(select(Subscription).where(Subscription.id == sid).with_for_update())
                 if sub is None or sub.account_id != owner:
                     continue
-                decision = self.queue_decision_in(session, sub, moment)
+                policy = policy_in(session)
+                decision = self.queue_decision_in(session, sub, moment, policy)
                 if not decision.eligible:
                     continue
                 binding, _ = self._owned(session, sub)
@@ -542,6 +582,7 @@ class RetentionService:
                     deadline=decision.deadline.isoformat(),
                     job_id=job.id,
                     phase="pending",
+                    days_after_expiry=policy.days_after_expiry,
                 )
                 self._save(session, sub, job, state, "scheduled")
                 total += 1
@@ -551,15 +592,23 @@ class RetentionService:
         try:
             state = state_in(session, sub)
         except DomainError:
-            return {"retention_state": "review", "cleanup_at": None, "archived_at": None}
+            return {
+                "retention_state": "review",
+                "cleanup_at": None,
+                "cleanup_days": None,
+                "archived_at": None,
+            }
         if state and state.phase != "canceled":
+            days = state.days_after_expiry if state.phase == "archived" else effective_days_in(session, state)
             return {
                 "retention_state": state.phase,
-                "cleanup_at": state.deadline,
+                "cleanup_at": deadline_for(state, days),
+                "cleanup_days": days,
                 "archived_at": state.archived_at,
             }
         expiry = panel_entitlements.verified_service_horizon(session, sub, now())
-        deadline = expiry + timedelta(days=7) if expiry and policy_in(session).enabled else None
+        policy = policy_in(session)
+        deadline = expiry + policy.delay if expiry and policy.deletes else None
         if panel_entitlements.paid_horizon(session, sub, now()):
             deadline = None
         try:
@@ -577,6 +626,7 @@ class RetentionService:
         return {
             "retention_state": "none",
             "cleanup_at": deadline.isoformat() if deadline else None,
+            "cleanup_days": policy.days_after_expiry if deadline else None,
             "archived_at": None,
         }
 
@@ -605,14 +655,19 @@ class RetentionService:
                         continue
                     binding, _ = self._owned(session, sub)
                     self._verify_target(sub, job, state, binding)
-                    if not policy_in(session).enabled and state.attempted_at is None:
+                    policy = policy_in(session)
+                    # Before any panel call: deletion turned off (0 days or disabled) closes the
+                    # job, a longer period leaves it to a later schedule_due. No messages.
+                    if state.attempted_at is None and (
+                        not policy.deletes or instant(state.expires_at) + policy.delay > now()
+                    ):
                         job.state = "done"
                         self._save(
                             session,
                             sub,
                             job,
                             state.model_copy(update={"phase": "canceled", "lease": None}),
-                            "disabled_before_attempt",
+                            "disabled_before_attempt" if not policy.deletes else "deferred_by_policy_days",
                         )
                         continue
                     reason = self._holds(session, sub, now(), jid)
@@ -632,16 +687,17 @@ class RetentionService:
                     continue
                 eligible_snapshot = True
                 try:
-                    self._verify_expiry(state, snapshot)
+                    self._verify_expiry(state, snapshot, policy)
                 except PanelReview:
                     eligible_snapshot = False
                 with self.db.transaction() as session:
                     sub, job, current = self._locked(session, owner, sid, jid)
                     current_binding, _ = self._owned(session, sub)
                     self._verify_target(sub, job, current, current_binding, lease)
+                    policy = policy_in(session)
                     if current.attempted_at is not None and (
                         not eligible_snapshot
-                        or not policy_in(session).enabled
+                        or not policy.deletes
                         or job.attempts >= 3
                         or self._holds(session, sub, now(), jid)
                     ):
@@ -650,7 +706,7 @@ class RetentionService:
                     renewed = (
                         current.attempted_at is None
                         and snapshot["status"] in {"ACTIVE", "EXPIRED"}
-                        and instant(snapshot["expires_at"]) + timedelta(days=7) > now()
+                        and instant(snapshot["expires_at"]) + policy.delay > now()
                     )
                     if renewed:
                         job.state = "done"
@@ -686,7 +742,8 @@ class RetentionService:
                         self._verify_target(sub, job, current, current_binding, lease)
                         if current_binding != binding:
                             raise PanelReview("cleanup_target_changed")
-                        if not policy_in(session).enabled or job.attempts >= 3:
+                        policy = policy_in(session)
+                        if not policy.deletes or job.attempts >= 3:
                             if current.attempted_at is not None:
                                 raise PanelUnavailable("cleanup_reconcile_only")
                             raise PanelReview("cleanup_disabled_before_attempt")
@@ -695,7 +752,7 @@ class RetentionService:
                             if current.attempted_at is not None:
                                 raise PanelUnavailable("cleanup_reconcile_only")
                             raise PanelReview("cleanup_" + reason)
-                        self._verify_expiry(current, snapshot)
+                        self._verify_expiry(current, snapshot, policy)
                         if getattr(self.commerce, "live", False):
                             self.commerce.runtime_policy.require_current(session, "retention")
                             self.commerce.runtime_policy.require_current(session, "panel_mutation")
@@ -780,7 +837,7 @@ class RetentionService:
         if (
             state.job_id != job.id
             or state.target_version != sub.version
-            or job.payload != state.model_dump()
+            or not payload_matches(job.payload, state)
             or state.binding.model_dump() != binding
             or state.contract != self.panel.contract
             or state.panel_host != self.panel.api_host
@@ -790,11 +847,12 @@ class RetentionService:
         ):
             raise PanelReview("cleanup_target_changed")
 
-    def _verify_expiry(self, state, snapshot):
+    def _verify_expiry(self, state, snapshot, policy):
+        """Deletion follows the current policy days, not the days it was scheduled with."""
         if (
             snapshot["status"] not in {"ACTIVE", "EXPIRED"}
             or instant(snapshot["expires_at"]) != instant(state.expires_at)
-            or instant(snapshot["expires_at"]) + timedelta(days=7) > now()
+            or instant(snapshot["expires_at"]) + policy.delay > now()
         ):
             raise PanelReview("cleanup_expiry_changed")
 
@@ -805,8 +863,16 @@ class RetentionService:
             self._verify_target(sub, job, state, binding, lease)
             if state.attempted_at is None:
                 raise PanelReview("cleanup_completion_requires_attempt")
+            # The archive records the period the deletion actually followed (a later shorter one).
+            days = effective_days_in(session, state)
             state = state.model_copy(
-                update={"phase": "archived", "archived_at": now().isoformat(), "lease": None}
+                update={
+                    "phase": "archived",
+                    "archived_at": now().isoformat(),
+                    "lease": None,
+                    "days_after_expiry": days,
+                    "deadline": deadline_for(state, days),
+                }
             )
             job.state, job.last_error = "done", None
             self._save(session, sub, job, state, "absence_confirmed")

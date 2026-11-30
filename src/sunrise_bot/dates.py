@@ -19,10 +19,11 @@ def remaining_days(value, *, instant=None):
             return "истекла"
         if seconds < 86400:
             return "меньше суток"
+        from sunrise_core.plural import day_count
+
         days = int(seconds // 86400)
         singular = days % 10 == 1 and days % 100 != 11
-        unit = "день" if singular else "дня" if 2 <= days % 10 <= 4 and not 12 <= days % 100 <= 14 else "дней"
-        return f"{'остался' if singular else 'осталось'} {days} {unit}"
+        return f"{'остался' if singular else 'осталось'} {day_count(days)}"
     except (ValueError, TypeError, OverflowError):
         return "срок уточняется"
 

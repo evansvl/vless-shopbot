@@ -1662,7 +1662,7 @@ class Admin:
         except ValidationError:
             raise DomainError(
                 "retention_policy_invalid",
-                "Удаление разрешено только через семь дней после окончания срока.",
+                "Укажите целое число дней от 0 до 365. 0 выключает удаление из панели.",
                 400,
             ) from None
         return self._save_setting(actor, "subscription_retention", value, reason)

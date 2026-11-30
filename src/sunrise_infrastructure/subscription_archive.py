@@ -253,10 +253,12 @@ def transfer_merge_in(session, states, canonical_id):
         ).model_dump()
 
 
-def owner_deletion_message(state):
+def owner_deletion_message(state, cleanup_days=7):
+    from sunrise_core.plural import day_count
+
     cause = {
         "manual_panel": "удаление в панели",
-        "expiry_cleanup": "7 дней после окончания",
+        "expiry_cleanup": day_count(cleanup_days) + " после окончания",
         "verified_panel_absence": "подтверждённое отсутствие в панели",
     }[state.reason]
 
@@ -267,7 +269,7 @@ def owner_deletion_message(state):
     remaining = (
         "неизвестно"
         if state.remaining_seconds is None
-        else str(state.remaining_seconds) + " секунд (отрицательное значение — срок уже истёк)"
+        else str(state.remaining_seconds) + " секунд (отрицательное значение: срок уже истёк)"
     )
     return f"Подписка: {label(state.subscription_name)}\nТариф: {label(state.tariff_name)}\nID: {state.subscription_id}\nОстаток: {remaining}\nСрок UTC: {state.expires_at or 'неизвестно'}\nОплаченные права до UTC: {state.paid_horizon or 'неизвестно'}\nУстройства: {state.device_count if state.device_count is not None else 'неизвестно'} / {capacity}\nПричина: {cause}\nНаблюдение UTC: {state.observed_at or 'неизвестно'}\nТребуется проверка оплаченных прав: {'да' if state.review_required else 'нет'}\nДля восстановления нужна ручная проверка; автоматического восстановления нет."
 
@@ -278,7 +280,15 @@ def owner_deletion_intent_in(session, service, owner, state):
     from .sale_notifications import staff_account_identity
 
     account = session.get(Account, int(state.owner_id))
-    body = "Пользователь: " + staff_account_identity(account) + "\n" + owner_deletion_message(state)
+    # The cleanup job remembers the policy days it was scheduled with (3.0.1 jobs: 7).
+    cleanup = session.get(Job, state.proof_id) if state.reason == "expiry_cleanup" else None
+    days = cleanup.payload.get("days_after_expiry") if cleanup and isinstance(cleanup.payload, dict) else None
+    body = (
+        "Пользователь: "
+        + staff_account_identity(account)
+        + "\n"
+        + owner_deletion_message(state, days if type(days) is int and days > 0 else 7)
+    )
     notice = service.emit_in(
         session,
         owner.id,

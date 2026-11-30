@@ -300,9 +300,11 @@ class Scheduler:
             )
             retention = self.commerce.retention.projection_in(session, sub)
             if retention["cleanup_at"]:
+                from sunrise_core.plural import day_count
+
                 body += (
-                    "\n\nЧерез 7 дней после окончания срока VPN-подписка будет удалена из панели. "
-                    "Аккаунт и история платежей сохранятся."
+                    f"\n\nЧерез {day_count(retention.get('cleanup_days') or 7)} после окончания срока "
+                    "VPN-подписка будет удалена из панели. Аккаунт и история платежей сохранятся."
                 )
             from .subscription_engagement import SubscriptionEngagement
 
