@@ -2,7 +2,7 @@
 
 SQLite as in test_shipap_background_jobs.py: the real RetentionService (schedule_due, run_jobs,
 archive) runs; the scope proof, the verified expiry horizon and the panel are stand-ins.
-Tests marked «Regression guard» also pass on 3.0.1 and pin behavior that must not change.
+Tests marked «Regression guard» also pass on early builds and pin behavior that must not change.
 """
 
 import logging
@@ -91,7 +91,7 @@ def test_regression_guard_invalid_policy_is_rejected(value):
 
 
 def test_fractional_days_are_rejected():
-    # 3.0.1 compared with Literal[7] and let 7.0 through; days are now a strict integer.
+    # Early builds compared with Literal[7] and let 7.0 through; days are now a strict integer.
     with pytest.raises(ValidationError):
         RetentionPolicy.model_validate({"enabled": True, "days_after_expiry": 7.0})
     assert RetentionPolicy.model_validate(
@@ -290,7 +290,7 @@ def test_switching_to_zero_days_cancels_a_scheduled_deletion_without_messages(jo
 def test_regression_guard_disabling_cancels_a_scheduled_deletion_without_messages(
     jobs, monkeypatch
 ):
-    # Regression guard: enabled=false already cancelled an unattempted deletion in 3.0.1.
+    # Regression guard: enabled=false already cancelled an unattempted deletion in early builds.
     context = scheduled(jobs, monkeypatch)
     set_policy(jobs.db, {"enabled": False, "days_after_expiry": 7})
     assert_closed_without_deletion(jobs, context, "disabled_before_attempt")

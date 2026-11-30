@@ -29,7 +29,7 @@ TITLES: dict[str, str] = {
     "policy": "Политика конфиденциальности",
 }
 # Release date of every template version (spec 8.6, plan 10.7 item 1). A new file needs an entry.
-# TODO: set to the v3.1.0 release date (owner decision 30.11.2026); 2026-12-01 is a placeholder.
+# TODO: set to the v3.0.0 release date (owner decision 30.11.2026); 2026-12-01 is a placeholder.
 TEMPLATE_DATES: dict[tuple[str, int], date] = {
     ("terms", 1): date(2026, 12, 1),
     ("policy", 1): date(2026, 12, 1),

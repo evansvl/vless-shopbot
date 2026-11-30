@@ -149,7 +149,7 @@ class RetentionState(BaseModel):
     attempted_at: str | None = None
     archived_at: str | None = None
     lease: str | None = None
-    # The policy days this deletion was scheduled with; states saved by 3.0.1 meant 7.
+    # The policy days this deletion was scheduled with; states saved by early builds meant 7.
     days_after_expiry: StrictInt = Field(default=7, ge=1, le=365)
 
     @model_validator(mode="after")
@@ -178,7 +178,7 @@ class RetentionState(BaseModel):
 
 
 def payload_matches(payload, state):
-    """A job payload saved by 3.0.1 has no days_after_expiry: it was scheduled with 7 days."""
+    """A job payload saved by an early build has no days_after_expiry: it was scheduled with 7 days."""
     expected = state.model_dump()
     if isinstance(payload, dict) and "days_after_expiry" not in payload and state.days_after_expiry == 7:
         del expected["days_after_expiry"]

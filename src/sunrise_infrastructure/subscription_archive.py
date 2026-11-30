@@ -280,7 +280,7 @@ def owner_deletion_intent_in(session, service, owner, state):
     from .sale_notifications import staff_account_identity
 
     account = session.get(Account, int(state.owner_id))
-    # The cleanup job remembers the policy days it was scheduled with (3.0.1 jobs: 7).
+    # The cleanup job remembers the policy days it was scheduled with (early build jobs: 7).
     cleanup = session.get(Job, state.proof_id) if state.reason == "expiry_cleanup" else None
     days = cleanup.payload.get("days_after_expiry") if cleanup and isinstance(cleanup.payload, dict) else None
     body = (

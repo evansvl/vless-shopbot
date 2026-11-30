@@ -78,7 +78,7 @@ CSV_COLUMNS = (
 
 
 def pre_update_sql(days=7):
-    """Superset for the 3.0.0/3.0.1 schema: bound to the panel, expired N days ago, not archived."""
+    """Superset for the early release/v3.0.0 schema: bound to the panel, expired N days ago, not archived."""
     if type(days) is not int or not 1 <= days <= 365:
         raise ValueError("days must be 1..365")
     return f"""SELECT a.id AS account_id,

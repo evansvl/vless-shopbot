@@ -354,7 +354,7 @@ def test_dry_run_without_an_installed_instance_stops_with_a_message(shop):
 
 def readme_sql_blocks():
     body = README.read_bytes().decode().replace("\r\n", "\n")
-    section = body.split("### Обновление до 3.0.1", 1)[1].split("\n## ", 1)[0]
+    section = body.split("### Обновление с 2.x до 3.0.0", 1)[1].split("\n## ", 1)[0]
     return re.findall(r"<<'SQL'\n(.*?)\nSQL\n", section, re.S)
 
 
@@ -383,7 +383,7 @@ def test_readme_turns_deletion_off_with_a_value_the_old_code_accepts():
     value = re.search(r"'(\{.*?\})'", off[0]).group(1)
     import json
 
-    assert json.loads(value) == {"enabled": False, "days_after_expiry": 7}  # 3.0.1: Literal[7]
+    assert json.loads(value) == {"enabled": False, "days_after_expiry": 7}  # early branch builds: Literal[7]
     assert RetentionPolicy.model_validate(json.loads(value)).deletes is False
 
 
