@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ title }} · {{ brand }}</title>
+<style>
+:root { --bg: #ffffff; --fg: #16181d; --muted: #5b6170; --line: #e3e5ea; --accent: #0f766e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b0c0e; --fg: #e8e9ec; --muted: #9aa0ab; --line: #24262c; --accent: #3ccfb4; }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--fg); }
+body { margin: 0 auto; max-width: 46rem; padding: 2.5rem 1.25rem 4rem;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 1.25rem; margin-bottom: 1.5rem; }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 .5rem; text-wrap: balance; }
+.meta { color: var(--muted); font-size: .875rem; margin: 0; }
+h2 { font-size: 1.125rem; margin: 2rem 0 .5rem; }
+section:target h2 { color: var(--accent); }
+p, li { margin: .5rem 0; }
+.num { font-variant-numeric: tabular-nums; color: var(--muted); }
+ul { margin: .25rem 0 .5rem; padding-inline-start: 1.5rem; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+footer { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1rem; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+@page { size: A4; margin: 18mm 16mm 20mm; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui, sans-serif; color: #333; } }
+@media print {
+  :root { --bg: #fff; --fg: #000; --muted: #333; --line: #999; --accent: #000; }
+  body { max-width: none; padding: 0; font-size: 11pt; }
+  h2 { break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ title }}</h1>
+  <p class="meta">{{ meta }}</p>
+</header>
+{%- for section in sections %}
+{%- set i = loop.index %}
+<section{% if section.anchor %} id="{{ section.anchor }}"{% endif %}>
+<h2>{{ i }}. {{ section.title }}</h2>
+{%- for point in section.points %}
+<p><span class="num">{{ i }}.{{ loop.index }}.</span> {{ point.text | linkify }}</p>
+{%- if point.items %}
+<ul>{% for item in point.items %}<li>{{ item | linkify }}</li>{% endfor %}</ul>
+{%- endif %}
+{%- for paragraph in point.after %}
+<p>{{ paragraph | linkify }}</p>
+{%- endfor %}
+{%- endfor %}
+</section>
+{%- endfor %}
+<footer>
+  <p>Постоянный адрес этой редакции: {{ address | linkify }}</p>
+</footer>
+</body>
+</html>

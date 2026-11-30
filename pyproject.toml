@@ -15,7 +15,7 @@ dependencies = [
     "tzdata>=2025.2", "waitress>=3,<4",
     "SQLAlchemy>=2.0,<3", "psycopg[binary]>=3.2,<4", "alembic>=1.14,<2",
     "redis>=5,<7", "email-validator>=2.2,<3", "pyotp>=2.9,<3", "PyJWT>=2.10,<3",
-    "argon2-cffi>=23,<26", "cryptography>=44",
+    "argon2-cffi>=23,<26", "cryptography>=44", "jinja2>=3.1,<4",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +26,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 shop_bot = ["web/templates/*.html", "web/templates/settings/*.html", "web/templates/operations/*.html", "web/static/css/*.css", "web/static/js/*.js", "web/static/img/*.png"]
+vless_shopbot_core = ["legal/templates/*.html", "legal/templates/*/*.md.j2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
