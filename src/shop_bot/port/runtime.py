@@ -284,6 +284,7 @@ class Runtime:
     async def work(self):
         from shop_bot.core.asyncio import run_sync
         from sunrise_infrastructure.broadcasts import BroadcastService
+        from sunrise_infrastructure.operational_monitor import OperationalMonitor
         from sunrise_infrastructure.panel_contacts import PanelContactSync
         from sunrise_infrastructure.scheduler import Scheduler
         from sunrise_infrastructure.subscription_archive import DeferredArchiveOwnerNotices
@@ -319,6 +320,11 @@ class Runtime:
                                 self.commerce, self.notifications
                             ).run_due(),
                             archive_notices,
+                            # Stale delivery checks close first, so they never reach the alert.
+                            lambda: OperationalMonitor(
+                                self.db, self.settings
+                            ).auto_acknowledge_deliveries(),
+                            lambda: OperationalMonitor(self.db, self.settings).notify_owner(),
                         ),
                         "notifications": (
                             scheduler.notify_ready,

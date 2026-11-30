@@ -28,3 +28,7 @@ Later upstream changes ported into this distribution:
   completes without messages, failed jobs back off.
 - 4085a2b (renewal errors part): a clear reason why renewal, tariff change or an
   extra device is unavailable. Our addition: a retired tariff has its own reason.
+- 6ab4572, 00705c1, f5d6a2a (operational monitor parts): one owner alert per set of
+  problem records, no hourly repeats, stale delivery checks close themselves. Our
+  additions: runs from Runtime.work, counts bot checkouts, first run sends at most
+  one alert, the alert lists records instead of linking to a queue page.

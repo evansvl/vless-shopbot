@@ -1166,6 +1166,48 @@ class Admin:
             self.audit(session, actor, "notification_delivery_reviewed", delivery_id, reason, previous, value)
             return result
 
+    def acknowledge_checkout(self, actor, checkout_id, token, reason):
+        """«Решено» for a shop checkout held for review: hides it from the queue, changes nothing.
+
+        No UI calls this yet: the build has no operations queue page, a future page will.
+        """
+        from shop_bot.port.models import Checkout
+
+        from .operational_monitor import checkout_review_binding, checkout_review_token
+        from .staff_permissions import StaffPermissions
+
+        with self.db.transaction() as session:
+            StaffPermissions(self.accounts).require_in(session, actor, "operations_manage", bot=True)
+            checkout = session.get(Checkout, checkout_id, with_for_update=True)
+            if not checkout:
+                raise missing()
+            if not (checkout.review or checkout.state == "manual_review") or token != checkout_review_token(
+                checkout
+            ):
+                raise DomainError(
+                    "operation_review_stale",
+                    "Оплата изменилась. Обновите очередь и проверьте её заново.",
+                    409,
+                )
+            binding = checkout_review_binding(checkout)
+            marker = session.get(Setting, "checkout-review:" + checkout_id)
+            result = {"checkout_id": checkout_id, "acknowledged": True, "checkout_state": checkout.state}
+            if marker and marker.value.get("version") == 1 and marker.value.get("binding") == binding:
+                return result
+            value = {
+                "version": 1,
+                "binding": binding,
+                "actor_id": str(actor),
+                "reviewed_at": now().isoformat(),
+            }
+            previous = marker.value if marker else None
+            if marker:
+                marker.value = value
+            else:
+                session.add(Setting(key="checkout-review:" + checkout_id, value=value))
+            self.audit(session, actor, "checkout_reviewed", checkout_id, reason, previous, value)
+            return result
+
     def health(self):
         from .operational_monitor import OperationalMonitor
 
@@ -1230,6 +1272,7 @@ class Admin:
                 "job_retry": "operations_manage",
                 "provider_operation_reviewed": "operations_manage",
                 "notification_delivery_reviewed": "operations_manage",
+                "checkout_reviewed": "operations_manage",
             }.get(action, "settings_write")
             StaffPermissions(self.accounts).require_in(s, actor, capability, bot=True)
             # Website routes enforce fresh TOTP before reaching this shared audit layer.
