@@ -49,6 +49,7 @@ from .models import (
     JobRequest,
     LedgerPage,
     LegalSet,
+    LoadedSettings,
     MerchantMethod,
     MessageRef,
     Outgoing,
@@ -118,8 +119,8 @@ class BotDirectory(Protocol):
 
 @runtime_checkable
 class SettingsSource(Protocol):
-    async def load(self, s: S) -> ShopSettings:
-        """Настройки магазина; в hosted читаются на каждое обновление без кэша (план 3.3, spec 8.2)."""
+    async def load(self, s: S) -> LoadedSettings:
+        """Valid settings, with a default and a warning for each stored value the schema rejects; read per update in hosted (план 7.2, spec 8.2)."""
 
     async def revision(self, s: S) -> str:
         """Метка версии настроек для кэша на время одного обновления (план 3.2)."""
@@ -189,7 +190,7 @@ class Subscriptions(Protocol):
         """Ссылка на подписку на домене бота или из настроек (план 3.3, spec 4.12)."""
 
     async def start_trial(self, s: S, customer_id: str, request_key: str) -> Subscription:
-        """Атомарно выдаёт пробный период один раз на пользователя бота (план 3.3, spec 4.4)."""
+        """Grants the trial once per customer of the bot; used or not allowed: `Conflict` (code trial_used or trial_disabled), no consent: `TermsRequired`, sales closed: `SalesClosed` (spec 4.4)."""
 
     async def request_new_link(
         self, s: S, customer_id: str, subscription_id: str, request_key: str
@@ -216,7 +217,7 @@ class Promos(Protocol):
     async def apply_days(
         self, s: S, customer_id: str, code: str, subscription_id: str | None, request_key: str
     ) -> Subscription:
-        """Применяет промокод free_days: продлевает или создаёт подписку (план 3.2, spec 3.3 promo_codes)."""
+        """Applies a free_days code: extends the subscription, or without one creates it on the code's `tariff_id` (план 3.2, spec 3.3 promo_codes, 4.4)."""
 
 
 @runtime_checkable
@@ -240,7 +241,7 @@ class Referrals(Protocol):
     async def request_withdrawal(
         self, s: S, customer_id: str, method: PayoutMethod, amount_kop: int, request_key: str
     ) -> WithdrawalRequest:
-        """Резервирует сумму и создаёт заявку pending; `Conflict`, если одна уже в работе (spec 4.14)."""
+        """Holds the amount and creates a pending request; one already in work: `Conflict`, no saved details of the method or below its minimum: `InvalidInput`, short of funds: `InsufficientFunds` (spec 4.14)."""
 
     async def cancel_withdrawal(
         self, s: S, customer_id: str, withdrawal_id: str, request_key: str
@@ -261,7 +262,7 @@ class Balance(Protocol):
         """«История операций»: записи баланса и бонусов, новые сверху (spec 4.13)."""
 
     async def topup(self, s: S, customer_id: str, request: TopupRequest) -> Payment:
-        """Открывает платёж topup; новое «Пополнить и оплатить» отменяет прежнее ожидающее (spec 4.13)."""
+        """Opens a topup payment; a new «top up and pay» cancels the previous pending one; balance off: `Conflict` code balance_disabled (spec 4.13)."""
 
     async def pay(self, s: S, customer_id: str, quote_id: str, request_key: str) -> Settlement:
         """Оплата заказа с баланса одной операцией; не хватает: `InsufficientFunds` (spec 4.13)."""
@@ -270,10 +271,10 @@ class Balance(Protocol):
 @runtime_checkable
 class Payments(Protocol):
     async def open(self, s: S, customer_id: str, request: PaymentRequest) -> Payment:
-        """Счёт по расчёту пользователя; чужой расчёт даёт `NotFound`, проверяет согласие (spec 4.5, 8.2, 8.6)."""
+        """Invoice for the customer's quote; a pending one younger than 15 minutes with the same method and order is given again; foreign quote: `NotFound`, expired: `Stale`, no consent: `TermsRequired`; with the main balance on, an order is paid only from it: `Conflict` code balance_only (spec 4.5, 4.13, 8.2, 8.6)."""
 
     async def redeem(self, s: S, customer_id: str, quote_id: str, request_key: str) -> Settlement:
-        """Заказ без внешнего счёта: итог 0 или бонусы (method bonus), понижение без платежа (spec 4.4, 4.5)."""
+        """Order without an external invoice: total 0 or bonuses (method bonus), a downgrade without a payment; an order that needs payment: `Conflict` (spec 4.4, 4.5)."""
 
     async def for_payer(self, s: S, payment_id: str, payer_tg_id: int) -> Payment | None:
         """Платёж этого плательщика без сетевых вызовов, для `pre_checkout_query` (план 3.2, spec 4.5)."""
@@ -282,7 +283,7 @@ class Payments(Protocol):
         """Записывает подтверждённую оплату, срок продлевается ровно один раз (план 3.2, spec 4.5)."""
 
     async def mark_refunded(self, s: S, payment_id: str, tg_charge_id: str) -> Payment:
-        """Записывает `refunded_payment` звёзд и сторно по журналам; повтор ничего не меняет (spec 4.5, 4.14)."""
+        """Records `refunded_payment` of stars and the reversals; a repeat changes nothing; a charge id of another payment: `NotFound` (spec 4.5, 4.14)."""
 
 
 @runtime_checkable

@@ -17,7 +17,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from .settings import ShopSettings
 
 # Что покупается: новая подписка, продление, смена тарифа, докупка устройств (план 3.2).
 Purpose = Literal["new", "renew", "change", "extra_devices"]
@@ -100,6 +103,18 @@ class FieldError(_Model):
     path: str
     code: str
     message: str
+
+
+@dataclass(frozen=True)
+class LoadedSettings(_Model):
+    """Settings as `SettingsSource.load` gives them (plan 7.2, spec 8.4).
+
+    A stored value that no longer passes the schema is kept in storage untouched; `settings`
+    holds the default for it, and `warnings` names the field, so the owner sees what to fix.
+    """
+
+    settings: ShopSettings
+    warnings: tuple[FieldError, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -416,6 +431,19 @@ class Promo(_Model):
     amount_kop: int | None = None
     reward_days: int | None = None
     ends_at: datetime | None = None
+    # free_days: tariff of the subscription the code creates when there is none (spec 3.3, 4.4).
+    tariff_id: str | None = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.reward_type == "free_days" and (
+            not self.reward_days or self.reward_days <= 0 or self.tariff_id is None
+        ):
+            raise ValueError("Promo: a free_days code needs reward_days > 0 and its tariff_id")
+        if self.reward_type == "percent" and not (self.percent and 0 < self.percent <= 100):
+            raise ValueError("Promo: a percent code needs a percent from 1 to 100")
+        if self.reward_type == "fixed" and not (self.amount_kop and self.amount_kop > 0):
+            raise ValueError("Promo: a fixed code needs amount_kop > 0")
 
 
 # Платежи
@@ -472,7 +500,7 @@ class Settlement(_Model):
 
     payment_id: str | None  # None только у понижения тарифа: платежа у него нет (spec 4.4)
     state: Literal["applied", "pending"]
-    kind: QuoteKind | Literal["topup"] | None = None  # что оплачено, если реализация знает
+    kind: QuoteKind | Literal["topup"]  # what was paid: the quote kind, or a balance topup
     subscription_id: str | None = None
     grant_end: datetime | None = None
     repeated: bool = False  # оплата уже была записана раньше, повтор обновления
@@ -485,6 +513,8 @@ class Settlement(_Model):
             )
         if self.kind == "downgrade" and self.state != "applied":
             raise ValueError("Settlement: понижение применяется сразу")
+        if self.kind == "topup" and (self.subscription_id or self.grant_end):
+            raise ValueError("Settlement: a topup changes no subscription")
 
 
 @dataclass(frozen=True)

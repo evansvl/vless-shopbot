@@ -26,9 +26,11 @@ from vless_shopbot_core.models import (
     LedgerPage,
     LegalDocument,
     LegalSet,
+    LoadedSettings,
     Outgoing,
     OwnerEvent,
     PaymentCheck,
+    Promo,
     Quote,
     QuoteRequest,
     SalesStatus,
@@ -170,13 +172,15 @@ class FakeShop:
         raise NotImplementedError
 
     async def pay(self, s, customer_id, quote_id, request_key):
-        return Settlement(payment_id="p1", state="applied", grant_end=T0 + timedelta(days=30))
+        return Settlement(
+            payment_id="p1", state="applied", kind="purchase", grant_end=T0 + timedelta(days=30)
+        )
 
     async def open(self, s, customer_id, request):
         raise NotImplementedError
 
     async def redeem(self, s, customer_id, quote_id, request_key):
-        return Settlement(payment_id="p2", state="applied")
+        return Settlement(payment_id="p2", state="applied", kind="purchase")
 
     async def for_payer(self, s, payment_id, payer_tg_id):
         return None
@@ -351,7 +355,9 @@ def test_kopecks_and_stars_are_int(value):
 
 def test_times_are_aware():
     with pytest.raises(ValueError, match="часового пояса"):
-        Settlement(payment_id="p", state="applied", grant_end=datetime(2026, 12, 30))
+        Settlement(
+            payment_id="p", state="applied", kind="renewal", grant_end=datetime(2026, 12, 30)
+        )
 
 
 def test_quote_request_needs_what_its_purpose_needs():
@@ -382,7 +388,9 @@ def test_model_rules():
     with pytest.raises(ValueError):
         PaymentCheck(status="paid")
     with pytest.raises(ValueError):
-        PaymentCheck(status="unpaid", settlement=Settlement(payment_id="p", state="pending"))
+        PaymentCheck(
+            status="unpaid", settlement=Settlement(payment_id="p", state="pending", kind="renewal")
+        )
     with pytest.raises(ValueError):
         BalanceAccount(balance_kop=-1)
     with pytest.raises(ValueError):
@@ -462,11 +470,34 @@ async def test_request_key_is_unique_per_method_and_suffixed_within_one_update()
 def test_settlement_without_payment_only_for_downgrade():
     Settlement(payment_id=None, state="applied", kind="downgrade")
     Settlement(payment_id="p1", state="pending", kind="renewal")
+    Settlement(payment_id="p2", state="applied", kind="topup")
+    with pytest.raises(TypeError):
+        Settlement(payment_id="p1", state="applied")
     with pytest.raises(ValueError):
-        Settlement(payment_id=None, state="applied")
+        Settlement(payment_id="p2", state="applied", kind="topup", subscription_id="s1")
     with pytest.raises(ValueError):
         Settlement(payment_id=None, state="applied", kind="upgrade")
     with pytest.raises(ValueError):
         Settlement(payment_id="p1", state="applied", kind="downgrade")
     with pytest.raises(ValueError):
         Settlement(payment_id=None, state="pending", kind="downgrade")
+
+
+def test_promo_carries_what_it_grants():
+    Promo(code="EXAMPLE7", reward_type="free_days", reward_days=7, tariff_id="base")
+    Promo(code="EXAMPLE10", reward_type="percent", percent=10)
+    Promo(code="EXAMPLE100", reward_type="fixed", amount_kop=10_000)
+    for bad in (
+        dict(reward_type="free_days", reward_days=7),
+        dict(reward_type="free_days", tariff_id="base"),
+        dict(reward_type="percent"),
+        dict(reward_type="percent", percent=101),
+        dict(reward_type="fixed", amount_kop=0),
+    ):
+        with pytest.raises(ValueError):
+            Promo(code="EXAMPLEBAD", **bad)
+
+
+def test_loaded_settings_default_to_no_warnings():
+    loaded = LoadedSettings(settings={"brand": {"name": "Example VPN"}})
+    assert loaded.warnings == ()
