@@ -51,8 +51,10 @@ WithdrawalFlag = Literal["self_invite", "shared_payer", "refunded_referrals", "y
 TicketStatus = Literal["open", "answered", "closed"]
 # Журналы: основной баланс (spec 4.13) и бонусы (spec 3.3 bonus_ledger) в «Истории операций».
 LedgerAccount = Literal["balance", "bonus"]
-BalanceEntryKind = Literal["topup", "charge", "refund", "adjustment", "reversal"]
-BonusEntryKind = Literal["referral", "referral_reversal", "spend", "spend_release", "spend_late"]
+BalanceEntryKind = Literal["topup", "charge", "refund", "adjustment", "reversal", "dispute_won"]
+BonusEntryKind = Literal[
+    "referral", "referral_reversal", "referral_restore", "spend", "spend_release", "spend_late"
+]
 JobKind = Literal["payment_check", "stars_scan"]
 
 

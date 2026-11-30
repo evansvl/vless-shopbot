@@ -22,11 +22,13 @@ from vless_shopbot_core.errors import Conflict, InsufficientFunds, InvalidInput,
 from vless_shopbot_core.money.referrals import (
     ANNULMENT_REF,
     JournalEntry,
+    ManualReview,
     RewardSource,
     accrue,
     active_levels,
     annul,
     decide_withdrawal,
+    dispute_ref,
     earned_by_level,
     fresh,
     is_external,
@@ -34,6 +36,7 @@ from vless_shopbot_core.money.referrals import (
     level_reward_kop,
     referral_balance,
     referral_chain,
+    restore_after_dispute,
     reverse,
     welcome_percent,
     withdrawal_flags,
@@ -183,7 +186,7 @@ def test_accrual_refuses_a_repeating_chain_and_extra_levels():
 # Reversal and annulment (spec 4.14, 3.3)
 
 
-def _refund(journal, payment_id, ref, part, total, payment=100_000):
+def _refund(journal, payment_id, ref, part, total, payment=100_000, new=True):
     return reverse(
         journal,
         payment_id,
@@ -191,16 +194,21 @@ def _refund(journal, payment_id, ref, part, total, payment=100_000):
         refund_amount=part,
         refunded_total=total,
         payment_amount=payment,
+        event_is_new=new,
     )
 
 
 def _reversed(journal, entry):
+    """What is reversed of an accrual now: reversals net of restores of won disputes."""
     return -sum(
-        e.amount_kop for e in journal if e.kind == REVERSAL[e.journal] and e.slot == entry.slot
+        e.amount_kop
+        for e in journal
+        if e.kind in (REVERSAL[e.journal], RESTORE[e.journal]) and e.slot == entry.slot
     )
 
 
 REVERSAL = {"bonus": "referral_reversal", "referral": "reversal"}
+RESTORE = {"bonus": "referral_restore", "referral": "restore"}
 
 
 def _expected_refund(journal, accrued, part, total, payment):
@@ -313,7 +321,152 @@ def test_annulment_needs_a_comment_and_an_accrual():
 )
 def test_reverse_rejects_bad_events(ref, part, total, payment):
     with pytest.raises(ValueError):
-        reverse([], "p1", ref=ref, refund_amount=part, refunded_total=total, payment_amount=payment)
+        reverse(
+            [],
+            "p1",
+            ref=ref,
+            refund_amount=part,
+            refunded_total=total,
+            payment_amount=payment,
+            event_is_new=True,
+        )
+
+
+def _net(journal, accrued):
+    return [e.amount_kop - _reversed(journal, e) for e in accrued]
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_won_dispute_restores_what_it_reversed_once(on):
+    """Owner's decision of 01.12.2026: charged_back -> succeeded gives the accruals back."""
+    accrued = accrue(
+        payment_id="p1", amount_kop=100_000, chain=["a", "b"], levels=LEVELS, withdrawal_enabled=on
+    )
+    journal = list(accrued)
+    journal += fresh(journal, _refund(journal, "p1", "r1", 40_000, 40_000))
+    before = _net(journal, accrued)
+    assert before == [6_000, 1_800]
+    journal += fresh(journal, _refund(journal, "p1", "d1", 100_000, 140_000))
+    assert _net(journal, accrued) == [0, 0]
+    won = fresh(journal, restore_after_dispute(journal, "p1", "d1"))
+    kind = "restore" if on else "referral_restore"
+    assert [(e.kind, e.customer_id, e.level, e.amount_kop, e.ref) for e in won] == [
+        (kind, "a", 1, 6_000, "d1:won"),
+        (kind, "b", 2, 1_800, "d1:won"),
+    ]
+    journal += won
+    assert _net(journal, accrued) == before
+    assert fresh(journal, restore_after_dispute(journal, "p1", "d1")) == ()
+    assert fresh(journal, _refund(journal, "p1", "d1", 100_000, 140_000)) == ()
+    assert fresh(journal, _refund(journal, "p1", "r1", 40_000, 40_000)) == ()
+    assert restore_after_dispute(journal, "p1", "r9") == ()
+    assert earned_by_level(journal, "a")[1] == 6_000
+
+
+def test_annulment_after_a_dispute_stays_and_the_restore_returns_only_the_dispute():
+    accrued = accrue(
+        payment_id="p1", amount_kop=100_000, chain=["a"], levels=LEVELS, withdrawal_enabled=True
+    )
+    journal = list(accrued)
+    journal += fresh(journal, _refund(journal, "p1", "d1", 50_000, 50_000))
+    manual = annul(accrued[0], journal, comment="накрутка", actor="owner")
+    assert manual is not None and manual.amount_kop == -5_000 and manual.ref == ANNULMENT_REF
+    journal += fresh(journal, [manual])
+    journal += fresh(journal, restore_after_dispute(journal, "p1", "d1"))
+    assert referral_balance(journal, "a") == 5_000, "only what the dispute took comes back"
+    again = annul(accrued[0], journal, comment="и это", actor="owner")
+    assert again is not None and again.amount_kop == -5_000 and again.ref == f"{ANNULMENT_REF}:1"
+    journal += fresh(journal, [again])
+    assert referral_balance(journal, "a") == 0
+    assert annul(accrued[0], journal, comment="ещё", actor="owner") is None
+
+
+def test_annulment_with_nothing_left_after_a_full_dispute_writes_nothing():
+    accrued = accrue(
+        payment_id="p1", amount_kop=100_000, chain=["a"], levels=LEVELS, withdrawal_enabled=True
+    )
+    journal = list(accrued)
+    journal += fresh(journal, _refund(journal, "p1", "d1", 100_000, 100_000))
+    assert annul(accrued[0], journal, comment="x", actor="owner") is None
+    journal += fresh(journal, restore_after_dispute(journal, "p1", "d1"))
+    assert referral_balance(journal, "a") == 10_000
+
+
+@pytest.mark.parametrize("ref", ["", ANNULMENT_REF, f"{ANNULMENT_REF}:1", "d1:won"])
+def test_restore_and_reverse_reject_reserved_refs(ref):
+    with pytest.raises(ValueError):
+        restore_after_dispute([], "p1", ref)
+    with pytest.raises(ValueError):
+        reverse(
+            [],
+            "p1",
+            ref=ref,
+            refund_amount=1,
+            refunded_total=1,
+            payment_amount=1,
+            event_is_new=True,
+        )
+
+
+def test_a_repeated_event_reverses_nothing_even_with_other_amounts():
+    """Level 2 got no row from the first event, and the repeat claims a full refund."""
+    accrued = accrue(
+        payment_id="p1",
+        amount_kop=100_000,
+        chain=["a", "b"],
+        levels=[Decimal(10), Decimal("0.01")],
+        withdrawal_enabled=True,
+    )
+    assert [e.amount_kop for e in accrued] == [10_000, 10]
+    journal = list(accrued)
+    first = _refund(journal, "p1", "r1", 1_000, 1_000)
+    assert [(e.customer_id, e.amount_kop) for e in first] == [("a", -100)]
+    journal += first
+    assert _refund(journal, "p1", "r1", 1_000, 100_000) == (), "the journal knows r1"
+    assert _refund(journal, "p1", "r9", 1_000, 100_000, new=False) == (), "the event row exists"
+
+
+def test_dispute_with_a_recorded_win_goes_to_manual_review():
+    """Spec 4.14: a replay of the first webhook after a win is not processed automatically."""
+    accrued = accrue(
+        payment_id="p1", amount_kop=100_000, chain=["a"], levels=LEVELS, withdrawal_enabled=True
+    )
+    journal, recorded = list(accrued), set()
+    ref = dispute_ref("p1", "d1", recorded)
+    assert ref == "d1"
+    recorded.add(ref)
+    journal += fresh(journal, _refund(journal, "p1", ref, 100_000, 100_000))
+    journal += fresh(journal, restore_after_dispute(journal, "p1", ref))
+    recorded.add("d1:won")
+    before = list(journal)
+    assert dispute_ref("p1", "d1", recorded) == ManualReview("p1", "d1", "dispute_after_win")
+    assert journal == before and referral_balance(journal, "a") == 10_000
+    new = dispute_ref("p1", "d2", recorded)
+    assert new == "d2"
+    taken = fresh(journal, _refund(journal, "p1", new, 100_000, 100_000))
+    assert [(e.kind, e.amount_kop, e.ref) for e in taken] == [("reversal", -10_000, "d2")]
+
+
+@pytest.mark.parametrize("bad", ["", "d1:won", ANNULMENT_REF, f"{ANNULMENT_REF}:1"])
+def test_dispute_ref_rejects_bad_input(bad):
+    with pytest.raises(ValueError):
+        dispute_ref("p1", bad, set())
+
+
+def test_restore_touches_only_its_payment():
+    journal = []
+    for payment_id in ("p1", "p2"):
+        accrued = accrue(
+            payment_id=payment_id,
+            amount_kop=100_000,
+            chain=["a"],
+            levels=LEVELS,
+            withdrawal_enabled=True,
+        )
+        journal += accrued
+        journal += fresh(journal, _refund(journal, payment_id, "d1", 100_000, 100_000))
+    won = restore_after_dispute(journal, "p1", "d1")
+    assert [(e.payment_id, e.amount_kop) for e in won] == [("p1", 10_000)]
 
 
 def test_earned_per_level_is_accruals_minus_reversals_in_both_journals():
@@ -355,6 +508,19 @@ def test_earned_per_level_is_accruals_minus_reversals_in_both_journals():
             journal="referral", kind="reversal", amount_kop=-1, level=1, payment_id="p", comment="c"
         ),
         dict(journal="referral", kind="reversal", amount_kop=-1, level=1, payment_id="p"),
+        dict(journal="referral", kind="restore", amount_kop=1, level=1, payment_id="p", ref="d1"),
+        dict(
+            journal="referral", kind="restore", amount_kop=-1, level=1, payment_id="p", ref="d1:won"
+        ),
+        dict(journal="bonus", kind="restore", amount_kop=1, level=1, payment_id="p", ref="d1:won"),
+        dict(
+            journal="referral",
+            kind="reversal",
+            amount_kop=-1,
+            level=1,
+            payment_id="p",
+            ref="d1:won",
+        ),
         dict(journal="referral", kind="reward", amount_kop=1, level=1, payment_id="p", ref="r"),
         dict(
             journal="referral",
@@ -582,7 +748,8 @@ def test_reversals_never_exceed_and_a_full_refund_reverses_exactly(amount, level
             journal += fresh(journal, [manual] if manual else [])
         if events and data.draw(st.booleans()):
             again = data.draw(st.sampled_from(events))
-            assert fresh(journal, _refund(journal, "p", *again, payment=amount)) == ()
+            assert _refund(journal, "p", *again, payment=amount) == ()
+            assert _refund(journal, "p", *again, payment=amount, new=False) == ()
         for e in accrued:
             assert 0 <= _reversed(journal, e) <= e.amount_kop
     annulled = {e.slot for e in journal if e.ref == ANNULMENT_REF}
@@ -600,6 +767,47 @@ def test_reversals_never_exceed_and_a_full_refund_reverses_exactly(amount, level
         for customer in chain:
             assert referral_balance(journal, customer) == 0
             assert set(earned_by_level(journal, customer).values()) == {0}
+    assert len({e.key for e in journal}) == len(journal)
+
+
+@given(
+    amount=st.integers(min_value=1, max_value=10**9),
+    levels=level_lists,
+    chain=chains,
+    on=st.booleans(),
+    data=st.data(),
+)
+def test_won_dispute_returns_the_levels_to_before_the_dispute(amount, levels, chain, on, data):
+    """Owner's decision of 01.12.2026; an annulment after the dispute is never undone."""
+    accrued = accrue(
+        payment_id="p", amount_kop=amount, chain=chain, levels=levels, withdrawal_enabled=on
+    )
+    journal, total = list(accrued), 0
+    for index, part in enumerate(data.draw(st.lists(st.integers(1, amount), max_size=2))):
+        total += part
+        journal += fresh(journal, _refund(journal, "p", f"r{index}", part, total, payment=amount))
+    if accrued and data.draw(st.booleans()):
+        manual = annul(data.draw(st.sampled_from(accrued)), journal, comment="x", actor="o")
+        journal += fresh(journal, [manual] if manual else [])
+    before = _net(journal, accrued)
+    part = data.draw(st.integers(1, amount))
+    taken = fresh(journal, _refund(journal, "p", "d", part, total + part, payment=amount))
+    journal += taken
+    late: tuple[JournalEntry, ...] = ()
+    if accrued and data.draw(st.booleans()):
+        manual = annul(data.draw(st.sampled_from(accrued)), journal, comment="y", actor="o")
+        late = fresh(journal, [manual] if manual else [])
+        journal += late
+    won = fresh(journal, restore_after_dispute(journal, "p", "d"))
+    assert _written(won) == {slot: -kop for slot, kop in _written(taken).items()}
+    journal += won
+    late_by_slot = _written(late)
+    assert _net(journal, accrued) == [
+        kop - late_by_slot.get(e.slot, 0) for e, kop in zip(accrued, before, strict=True)
+    ]
+    assert fresh(journal, restore_after_dispute(journal, "p", "d")) == ()
+    for e in accrued:
+        assert 0 <= _reversed(journal, e) <= e.amount_kop
     assert len({e.key for e in journal}) == len(journal)
 
 
@@ -650,6 +858,8 @@ class ReferralMachine(RuleBasedStateMachine):
         self.accrued: dict[str, tuple[JournalEntry, ...]] = {}
         self.refunds: dict[str, list[tuple[str, int, int]]] = {}  # ref, part, refunded total
         self.annulled: set[tuple[object, ...]] = set()
+        self.won: set[str] = set()  # refs of disputes won
+        self.taken: dict[str, dict[tuple[object, ...], int]] = {}  # ref -> what it reversed
         self.status: dict[str, str] = {}
         self.left_pending: dict[str, int] = {}
         self.requested: dict[str, tuple[str, int]] = {}
@@ -712,24 +922,50 @@ class ReferralMachine(RuleBasedStateMachine):
         if amount == 0:
             return
         events = self.refunds.setdefault(payment_id, [])
-        total = events[-1][2] if events else 0
+        total = self._effective_total(payment_id)
         rest = max(1, amount - total)
         part = data.draw(st.one_of(st.just(rest), st.integers(1, amount)))
         event = (f"{payment_id}r{len(events)}", part, total + part)
         expected = _expected_refund(
             self.journal, self.accrued[payment_id], part, total + part, amount
         )
-        assert _written(self._write(self._refund_event(payment_id, event))) == expected
+        written = _written(self._write(self._refund_event(payment_id, event)))
+        assert written == expected
+        self.taken[event[0]] = written
         events.append(event)
+
+    def _effective_total(self, payment_id):
+        """Refunded so far: a won dispute no longer counts (owner's decision of 01.12.2026)."""
+        events = self.refunds.get(payment_id, [])
+        return sum(part for ref, part, _ in events if ref not in self.won)
+
+    @rule(payment_id=payments, data=st.data())
+    def win_dispute(self, payment_id, data):
+        # Only the latest event can be a dispute being won: charged_back -> succeeded (spec 4.5).
+        events = self.refunds.get(payment_id)
+        if not events:
+            return
+        ref = events[-1][0]
+        written = self._write(restore_after_dispute(self.journal, payment_id, ref))
+        if ref in self.won:
+            assert written == (), "a repeated win writes nothing"
+            return
+        assert _written(written) == {slot: -kop for slot, kop in self.taken[ref].items()}
+        self.annulled -= {e.slot for e in written}
+        self.won.add(ref)
 
     @rule(payment_id=payments, data=st.data())
     def repeat_refund(self, payment_id, data):
+        # A recorded event comes back with event_is_new=False (see `reverse`); one that wrote an
+        # entry is refused by its ref as well, whatever happened since.
         events = self.refunds.get(payment_id)
-        if events:
-            assert (
-                self._write(self._refund_event(payment_id, data.draw(st.sampled_from(events))))
-                == ()
-            )
+        if not events:
+            return
+        ref, part, total = data.draw(st.sampled_from(events))
+        _, amount, _ = self.paid[payment_id]
+        assert _refund(self.journal, payment_id, ref, part, total, amount, new=False) == ()
+        if self.taken[ref]:
+            assert _refund(self.journal, payment_id, ref, part, amount, amount) == ()
 
     @rule(entry=accruals)
     def annul_by_owner(self, entry):
@@ -837,8 +1073,7 @@ class ReferralMachine(RuleBasedStateMachine):
     def reversals_never_exceed_and_full_refunds_reverse_exactly(self):
         for payment_id, accrued in getattr(self, "accrued", {}).items():
             _, amount, _ = self.paid[payment_id]
-            events = self.refunds.get(payment_id)
-            full = bool(events) and events[-1][2] >= amount
+            full = amount > 0 and self._effective_total(payment_id) >= amount
             for entry in accrued:
                 done = _reversed(self.journal, entry)
                 assert 0 <= done <= entry.amount_kop

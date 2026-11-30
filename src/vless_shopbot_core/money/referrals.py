@@ -20,13 +20,15 @@ from typing import TYPE_CHECKING, Literal
 
 from ..errors import Conflict, InsufficientFunds, InvalidInput, Stale
 from ..models import PaymentKind, PayMethod, PayoutMethod, WithdrawalFlag, WithdrawalStatus
+from .review import ManualReview
 
 if TYPE_CHECKING:
     from ..settings import ReferralSettings, WithdrawalSettings
 
 MAX_LEVELS = 3  # spec 4.14: «от 1 до 3 процентов, по одному на уровень»
 YOUNG_WINDOW = timedelta(days=7)  # spec 4.14 `young_referrals`
-ANNULMENT_REF = "annulment"  # `ref` of the owner's annulment: one per accrual
+ANNULMENT_REF = "annulment"  # `ref` of the owner's annulment: one per accrual and restore
+WON_SUFFIX = ":won"  # `ref` of a restore is the dispute's ref with this suffix
 
 # Which journal an entry goes to: `bonus_ledger` (withdrawal off) or `referral_ledger` (on).
 Journal = Literal["bonus", "referral"]
@@ -35,13 +37,23 @@ WithdrawalAction = Literal["paid", "reject", "cancel"]
 # An accrual kind and its reversal kind per journal (spec 3.3, 4.5, 4.14).
 ACCRUAL_KIND: dict[Journal, str] = {"bonus": "referral", "referral": "reward"}
 REVERSAL_KIND: dict[Journal, str] = {"bonus": "referral_reversal", "referral": "reversal"}
-_PAYMENT_KINDS = frozenset({"referral", "referral_reversal", "reward", "reversal"})
+# What a won dispute gives back (owner's decision of 01.12.2026).
+RESTORE_KIND: dict[Journal, str] = {"bonus": "referral_restore", "referral": "restore"}
+_PAYMENT_KINDS = frozenset(
+    {"referral", "referral_reversal", "referral_restore", "reward", "reversal", "restore"}
+)
 _WITHDRAWAL_KINDS = frozenset({"hold", "release"})
 _KINDS: dict[Journal, frozenset[str]] = {
-    "bonus": frozenset({"referral", "referral_reversal"}),
-    "referral": frozenset({"reward", "reversal", "hold", "release"}),
+    "bonus": frozenset({"referral", "referral_reversal", "referral_restore"}),
+    "referral": frozenset({"reward", "reversal", "restore", "hold", "release"}),
 }
-_POSITIVE = frozenset({"referral", "reward", "release"})
+_POSITIVE = frozenset({"referral", "reward", "release", "referral_restore", "restore"})
+
+
+def _is_annulment(ref: str | None) -> bool:
+    return ref is not None and (ref == ANNULMENT_REF or ref.startswith(ANNULMENT_REF + ":"))
+
+
 _EXTERNAL: frozenset[str] = frozenset({"merchant", "stars"})
 _FLAGS: tuple[WithdrawalFlag, ...] = (
     "self_invite",
@@ -105,11 +117,16 @@ class JournalEntry:
             if self.level is not None or self.payment_id is not None:
                 raise ValueError(f"{self.kind} has no level and no payment_id")
         is_reversal = self.kind == REVERSAL_KIND[self.journal]
-        if is_reversal != bool(self.ref):
-            raise ValueError("a reversal, and only a reversal, names its event in ref")
+        is_restore = self.kind == RESTORE_KIND[self.journal]
+        if (is_reversal or is_restore) != bool(self.ref):
+            raise ValueError("a reversal or a restore, and only they, name their event in ref")
+        if is_restore and not (self.ref or "").endswith(WON_SUFFIX):
+            raise ValueError(f"a restore's ref ends with {WON_SUFFIX}")
+        if is_reversal and (self.ref or "").endswith(WON_SUFFIX):
+            raise ValueError(f"a reversal's ref never ends with {WON_SUFFIX}")
         if (self.comment is None) != (self.created_by is None):
             raise ValueError("an annulment carries both a comment and its author")
-        if (self.comment is not None) != (self.ref == ANNULMENT_REF):
+        if (self.comment is not None) != (is_reversal and _is_annulment(self.ref)):
             raise ValueError("only the owner's annulment carries a comment and an author")
 
     @property
@@ -246,13 +263,15 @@ def accrue(
 
 
 def _remaining(entry: JournalEntry, entries: Iterable[JournalEntry]) -> int:
-    """What is left of an accrual after the reversals already in the journal."""
+    """What is left of an accrual after the reversals and restores already in the journal."""
     if entry.kind != ACCRUAL_KIND[entry.journal]:
         raise ValueError(f"only an accrual is reversed, not {entry.kind}")
-    reversed_kop = sum(
-        e.amount_kop for e in entries if e.kind == REVERSAL_KIND[e.journal] and e.slot == entry.slot
+    moved = sum(
+        e.amount_kop
+        for e in entries
+        if e.kind in (REVERSAL_KIND[e.journal], RESTORE_KIND[e.journal]) and e.slot == entry.slot
     )
-    return entry.amount_kop + reversed_kop
+    return entry.amount_kop + moved
 
 
 def _reversal(
@@ -279,6 +298,7 @@ def reverse(
     refund_amount: int,
     refunded_total: int,
     payment_amount: int,
+    event_is_new: bool,
 ) -> tuple[JournalEntry, ...]:
     """Reversals for one refund or dispute event `ref` of `payment_id` (spec 4.14).
 
@@ -292,9 +312,17 @@ def reverse(
 
     `entries` holds every journal entry of the payment, reversals included, read under the lock
     of the payment row; current settings and the current chain are not read. Write through
-    `fresh`: a repeated event with the same `ref` writes nothing.
+    `fresh`: a repeated event with the same `ref` writes nothing. A dispute won earlier
+    (`restore_after_dispute`) no longer counts in `refunded_total`.
+
+    Caller contract (spec 4.14): every refund or dispute event of the payment is first inserted
+    into `payment_refund_events` with `ON CONFLICT DO NOTHING`, and `event_is_new` says whether
+    that row was inserted; a repeat gets `()`. The journal alone cannot tell: an event that found
+    nothing left writes no entry, and its replay after a won dispute would reverse the restored
+    money. An event that did write an entry is also refused by its `ref`, as a second line.
+    A dispute event goes through `dispute_ref` first.
     """
-    if not ref or ref == ANNULMENT_REF:
+    if not ref or _is_annulment(ref) or ref.endswith(WON_SUFFIX):
         raise ValueError("a refund or dispute names its own ref")
     for value, name in (
         (refund_amount, "refund_amount"),
@@ -304,6 +332,10 @@ def reverse(
         _kop(value, name)
     if not 0 < refund_amount <= refunded_total or payment_amount <= 0:
         raise ValueError("amounts: 0 < refund_amount <= refunded_total, payment_amount > 0")
+    if not event_is_new:
+        return ()
+    if any(e.payment_id == payment_id and e.ref == ref for e in entries):
+        return ()  # this event was processed: a replay never reverses money restored since
     full = refunded_total >= payment_amount
     out: list[JournalEntry] = []
     for entry in entries:
@@ -322,8 +354,10 @@ def annul(
 ) -> JournalEntry | None:
     """An owner's annulment of one accrual (spec 4.14, 7.2 `referral-reversals`).
 
-    It reverses whatever refunds have not reversed yet, under `ANNULMENT_REF`: one annulment per
-    accrual, and later refunds of the payment find nothing left. `None` when nothing is left.
+    It reverses whatever refunds have not reversed yet: later refunds of the payment find
+    nothing left. `None` when nothing is left. The ref is `ANNULMENT_REF`, or
+    `annulment:<n>` after n restores of won disputes, so the owner can annul once per state:
+    a double click writes once, and money a won dispute brought back can still be annulled.
     `entries` are the journal entries of the payment, read under the lock of the payment row.
     The comment is required.
     """
@@ -333,7 +367,62 @@ def annul(
     if not actor:
         raise ValueError("an annulment needs its author")
     left = _remaining(entry, entries)
-    return _reversal(entry, left, ANNULMENT_REF, text, actor) if left > 0 else None
+    restores = sum(1 for e in entries if e.kind == RESTORE_KIND[e.journal] and e.slot == entry.slot)
+    ref = f"{ANNULMENT_REF}:{restores}" if restores else ANNULMENT_REF
+    return _reversal(entry, left, ref, text, actor) if left > 0 else None
+
+
+def dispute_ref(
+    payment_id: str, dispute_id: str, recorded_refs: Collection[str]
+) -> str | ManualReview:
+    """The ref of a dispute event, or `ManualReview` when this id already has a win (spec 4.14).
+
+    `recorded_refs` are the refs in `payment_refund_events` of the payment; a win is recorded
+    there as `<id>:won`. After a win, an event with the same id may be a late replay of the
+    original webhook or a genuine reopen, and nothing tells them apart, so it writes nothing and
+    goes to manual review. A new dispute id is processed as usual.
+    """
+    if not dispute_id or _is_annulment(dispute_id) or dispute_id.endswith(WON_SUFFIX):
+        raise ValueError("a dispute names its own id")
+    if dispute_id + WON_SUFFIX in recorded_refs:
+        return ManualReview(payment_id, dispute_id, "dispute_after_win")
+    return dispute_id
+
+
+def restore_after_dispute(
+    entries: Iterable[JournalEntry], payment_id: str, dispute_ref: str
+) -> tuple[JournalEntry, ...]:
+    """A won dispute (charged_back → succeeded) gives back what it reversed (01.12.2026).
+
+    Each reversal of `payment_id` with ref `dispute_ref` gets a restore of the same amount, for
+    the same customer, level and journal (`referral_restore` in bonuses, `restore` in the
+    referral balance), with ref `<dispute_ref>:won`: a repeat writes nothing, and a restore
+    never exceeds what that dispute took. An annulment is never undone: if the owner annulled
+    the rest after the dispute, the restore still returns only what the dispute took, and the
+    owner may annul that too (`annul`). `entries` are read under the lock of the payment row.
+    `dispute_ref` is the payment's latest refund or dispute event: per spec 4.5 only
+    charged_back → succeeded wins a dispute, and nothing is refunded while charged_back.
+    No `event_is_new` here: the win is the conditional transition charged_back → succeeded, and
+    a restore row exists exactly when the dispute wrote a reversal, so its key stops a repeat.
+    """
+    if not dispute_ref or _is_annulment(dispute_ref) or dispute_ref.endswith(WON_SUFFIX):
+        raise ValueError("a dispute names its own ref")
+    out = []
+    for e in entries:
+        if e.payment_id == payment_id and e.kind == REVERSAL_KIND[e.journal]:
+            if e.ref == dispute_ref:
+                out.append(
+                    JournalEntry(
+                        journal=e.journal,
+                        kind=RESTORE_KIND[e.journal],
+                        customer_id=e.customer_id,
+                        amount_kop=-e.amount_kop,
+                        level=e.level,
+                        payment_id=e.payment_id,
+                        ref=dispute_ref + WON_SUFFIX,
+                    )
+                )
+    return tuple(out)
 
 
 # Balances
