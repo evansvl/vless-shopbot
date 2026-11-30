@@ -12,6 +12,7 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from helpers import migration_head
 from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
@@ -98,7 +99,10 @@ def test_previous_schema_upgrade_preserves_subscription(postgres):
     with Session(postgres) as session:
         assert session.get(Subscription, "preserved").account_id == 1001
     with postgres.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM v5_alembic_version")) == "shop_0022"
+        assert (
+            connection.scalar(text("SELECT version_num FROM v5_alembic_version"))
+            == migration_head()
+        )
 
 
 def test_inbox_cleanup_preserves_outbound_events_and_removes_ephemeral_news(postgres):
@@ -267,7 +271,10 @@ def test_concurrent_upgrade_attempts_serialize(postgres):
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(lambda _: upgrade(postgres), range(2)))
     with postgres.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM v5_alembic_version")) == "shop_0022"
+        assert (
+            connection.scalar(text("SELECT version_num FROM v5_alembic_version"))
+            == migration_head()
+        )
 
 
 def test_account_merge_with_two_subscriptions_is_rejected_before_mutation(postgres):

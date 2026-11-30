@@ -33,7 +33,7 @@ def main():
                     "./deployment/postgres-init.sh",
                     (ROOT / "deployment/postgres-init.sh").as_posix(),
                 )
-                    .replace("127.0.0.1:${WEB_PORT:-3002}:${WEB_PORT:-3002}", "127.0.0.1:0:3002")
+                .replace("127.0.0.1:${WEB_PORT:-3002}:${WEB_PORT:-3002}", "127.0.0.1:0:3002")
             )
             (temp / "compose.yml").write_text(compose + "\n  test_data:\n")
             command = ["docker", "compose", "-p", project, "-f", str(temp / "compose.yml")]
@@ -93,7 +93,11 @@ def main():
                     "from sqlalchemy.orm import Session; from redis import Redis; "
                     "from shop_bot.port.stores import StoreSettings; from sunrise_infrastructure.db import Account; "
                     "s=StoreSettings(); e=create_engine(s.postgres_url()); c=e.connect(); "
-                    "assert c.scalar(text('SELECT version_num FROM v5_alembic_version'))=='shop_0022'; "
+                    "from alembic.config import Config; from alembic.script import ScriptDirectory; "
+                    "import pathlib, sunrise_infrastructure.migrations as m; cfg=Config(); "
+                    "cfg.set_main_option('script_location', str(pathlib.Path(m.__file__).parent)); "
+                    "head=ScriptDirectory.from_config(cfg).get_current_head(); "
+                    "assert c.scalar(text('SELECT version_num FROM v5_alembic_version'))==head, head; "
                     "assert not c.scalar(text('SELECT rolsuper OR rolcreatedb OR rolcreaterole FROM pg_roles WHERE rolname=current_user')); "
                     "assert not os.environ.get('POSTGRES_ADMIN_PASSWORD'); c.close(); "
                     "session=Session(e); session.add(Account(id=7654321, telegram_id=7654321)); session.commit(); session.close(); "

@@ -67,3 +67,17 @@ def signed_payment(
         raw = heleket.serialize(data).encode()
         signature = ""
     return data, raw, signature
+
+
+def migration_head():
+    """Alembic head revision of the shop schema, read from the migration scripts."""
+    from pathlib import Path
+
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    import sunrise_infrastructure.migrations as migrations
+
+    config = Config()
+    config.set_main_option("script_location", str(Path(migrations.__file__).resolve().parent))
+    return ScriptDirectory.from_config(config).get_current_head()
