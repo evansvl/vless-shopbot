@@ -259,7 +259,11 @@ def register(app, csrf):
         state, document, nodes = runtime.commerce.legal.document(document_type)
         if not document:
             abort(404)
-        title = "Публичная оферта" if document_type == "offer" else "Политика конфиденциальности"
+        title = (
+            "Пользовательское соглашение"
+            if document_type == "offer"
+            else "Политика конфиденциальности"
+        )
         return render_template(
             "legal_document.html",
             title=title,

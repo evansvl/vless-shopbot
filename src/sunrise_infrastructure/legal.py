@@ -57,7 +57,7 @@ def placeholder_legal_configuration(base_url):
     contents = {
         "offer": [
             {"type": "heading", "level": 1, "children": [{"type": "text", "text": "ТЕСТОВАЯ ЗАГЛУШКА — заменить до публикации"}]},
-            {"type": "paragraph", "children": [{"type": "bold", "children": [{"type": "text", "text": "Это демонстрационный макет, а не публичная оферта."}]}, {"type": "text", "text": " Он не устанавливает договорных условий. Замените весь текст и номер версии на утверждённый документ перед публичным использованием сервиса."}]},
+            {"type": "paragraph", "children": [{"type": "bold", "children": [{"type": "text", "text": "Это демонстрационный макет, а не пользовательское соглашение."}]}, {"type": "text", "text": " Он не устанавливает договорных условий. Замените весь текст и номер версии на утверждённый документ перед публичным использованием сервиса."}]},
             {"type": "heading", "level": 2, "children": [{"type": "text", "text": "Сведения для заполнения"}]},
             {"type": "list", "ordered": False, "items": [
                 [{"type": "text", "text": "Наименование и реквизиты исполнителя"}],
@@ -145,7 +145,11 @@ def validate_documents(documents):
             )
         result.append(document.copy())
     if {d["document_type"] for d in result} != {"offer", "privacy"}:
-        raise DomainError("legal_documents_invalid", "Укажите оферту и политику конфиденциальности.", 400)
+        raise DomainError(
+            "legal_documents_invalid",
+            "Укажите пользовательское соглашение и политику конфиденциальности.",
+            400,
+        )
     return sorted(result, key=lambda d: d["document_type"])
 
 

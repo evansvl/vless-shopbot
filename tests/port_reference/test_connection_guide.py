@@ -11,7 +11,7 @@ from .test_dispatcher import callback_update, find_button, message_update, setup
 
 GUIDE = {
     "source": "remnawave",
-    "notice": "Используйте сервис в соответствии с офертой.",
+    "notice": "Используйте сервис в соответствии с пользовательским соглашением.",
     "platforms": [
         {
             "id": "ios",
@@ -177,7 +177,7 @@ def test_connection_guide_paginates_every_long_step_without_dropping_text_or_spl
 
 def test_connection_guide_shared_fallback_keeps_existing_help_and_does_not_show_platforms():
     async def run():
-        app, _, session = context({"source": "fallback", "platforms": [], "notice": "По оферте."})
+        app, _, session = context({"source": "fallback", "platforms": [], "notice": "По соглашению."})
         await connect(app, session)
         assert "https://vpn.example.test/synthetic" in session.calls[-1].text
         assert "VPN-клиент" in session.calls[-1].text

@@ -499,7 +499,7 @@ class BotApplication:
         ):
             rows = [
                 [self.url_button("Политика конфиденциальности", docs["privacy"]["url"], "privacy")],
-                [self.url_button("Публичная оферта", docs["offer"]["url"], "offer")],
+                [self.url_button("Пользовательское соглашение", docs["offer"]["url"], "offer")],
                 [self.button(uid, "Принять", "accept_legal", documents=legal["documents"])],
             ]
         body = messages.get("legal") or copy.LEGAL_BODY
@@ -2433,7 +2433,7 @@ class BotApplication:
         buttons = []
         if action == "help":
             labels = {
-                "offer": ("Публичная оферта", "offer"),
+                "offer": ("Пользовательское соглашение", "offer"),
                 "privacy": ("Политика конфиденциальности", "privacy"),
             }
             docs = {d.get("document_type"): d for d in legal.get("documents", [])}
@@ -2503,7 +2503,7 @@ class BotApplication:
 
     @staticmethod
     def legal_links(legal):
-        labels = {"offer": "Публичная оферта", "privacy": "Политика конфиденциальности"}
+        labels = {"offer": "Пользовательское соглашение", "privacy": "Политика конфиденциальности"}
         return [
             {
                 "type": "paragraph",

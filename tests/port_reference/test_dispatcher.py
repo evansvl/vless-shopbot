@@ -102,7 +102,7 @@ class FakeCommerce:
         }
 
     def connection_instructions(self, account_id, sid):
-        return {"source": "fallback", "platforms": [], "notice": "Используйте сервис по оферте."}
+        return {"source": "fallback", "platforms": [], "notice": "Используйте сервис по соглашению."}
 
     def promo_claim_targets(self, account_id):
         return [

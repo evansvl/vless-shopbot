@@ -137,7 +137,7 @@ def test_native_rich_method_is_used_only_when_explicitly_enabled():
                 {
                     "type": "link",
                     "href": "https://example.test/offer",
-                    "children": [{"type": "text", "text": "Публичная оферта"}],
+                    "children": [{"type": "text", "text": "Пользовательское соглашение"}],
                 },
             ],
             [],
@@ -150,7 +150,7 @@ def test_native_rich_method_is_used_only_when_explicitly_enabled():
             {"type": "heading", "size": 2, "text": "Тарифы"},
             {
                 "type": "paragraph",
-                "text": '<a href="https://example.test/offer">Публичная оферта</a>',
+                "text": '<a href="https://example.test/offer">Пользовательское соглашение</a>',
             },
         ]
 
@@ -169,7 +169,7 @@ def test_presenter_disables_link_previews_on_supported_send_and_edit_methods(ric
                 {
                     "type": "link",
                     "href": "https://example.test/offer",
-                    "children": [{"type": "text", "text": "Публичная оферта"}],
+                    "children": [{"type": "text", "text": "Пользовательское соглашение"}],
                 }
             ],
             [],
@@ -180,7 +180,7 @@ def test_presenter_disables_link_previews_on_supported_send_and_edit_methods(ric
         assert isinstance(method, EditMessageText if message_id else SendMessage)
         payload = session.prepare_value(method.model_dump(warnings=False), bot, {}, False)
         assert payload["link_preview_options"]["is_disabled"] is True
-        expected_link = '<a href="https://example.test/offer">Публичная оферта</a>'
+        expected_link = '<a href="https://example.test/offer">Пользовательское соглашение</a>'
         if rich_messages:
             assert payload["rich_message"]["blocks"][0]["text"] == expected_link
         else:
@@ -198,7 +198,7 @@ def test_format_fallback_disables_link_previews_for_plain_delivery(rich_messages
         presenter = Presenter(bot, rich_messages=rich_messages)
         await presenter.show(
             "101",
-            [{"type": "text", "text": "Публичная оферта: https://example.test/offer"}],
+            [{"type": "text", "text": "Пользовательское соглашение: https://example.test/offer"}],
             [],
             message_id=message_id,
         )
@@ -208,7 +208,7 @@ def test_format_fallback_disables_link_previews_for_plain_delivery(rich_messages
         payload = session.prepare_value(method.model_dump(warnings=False), bot, {}, False)
         assert payload["link_preview_options"]["is_disabled"] is True
         assert method.parse_mode is None
-        assert payload["text"] == "Публичная оферта: https://example.test/offer"
+        assert payload["text"] == "Пользовательское соглашение: https://example.test/offer"
         assert presenter.capability_status()["rich_messages"] is False
 
     asyncio.run(run())

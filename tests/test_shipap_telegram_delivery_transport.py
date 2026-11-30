@@ -113,12 +113,12 @@ def test_format_rejection_fallback_keeps_links_and_buttons(monkeypatch):
         ],
         {
             "title": "Документы",
-            "body": "Оферта",
+            "body": "Соглашение",
             "nodes": [
                 {
                     "type": "link",
                     "href": "https://example.test/offer",
-                    "children": [{"type": "text", "text": "Оферта"}],
+                    "children": [{"type": "text", "text": "Соглашение"}],
                 },
             ],
             "actions": [{"label": "Открыть кабинет", "target": "/#account"}],
@@ -126,7 +126,7 @@ def test_format_rejection_fallback_keeps_links_and_buttons(monkeypatch):
     )
     assert len(calls) == 2
     assert "parse_mode" not in calls[1]
-    assert "Оферта" in calls[1]["text"] and "https://example.test/offer" in calls[1]["text"]
+    assert "Соглашение" in calls[1]["text"] and "https://example.test/offer" in calls[1]["text"]
     assert calls[1]["reply_markup"] == calls[0]["reply_markup"]
 
 
@@ -277,13 +277,13 @@ def test_media_format_rejection_resends_plain_caption_with_same_file(monkeypatch
         "456",
         {
             "title": "Рассылка",
-            "body": "Оферта",
+            "body": "Соглашение",
             "kind": "broadcast",
             "nodes": [
                 {
                     "type": "link",
                     "href": "https://example.test/offer",
-                    "children": [{"type": "text", "text": "Оферта"}],
+                    "children": [{"type": "text", "text": "Соглашение"}],
                 },
             ],
             "actions": [{"label": "Открыть кабинет", "target": "/#account"}],
@@ -296,7 +296,7 @@ def test_media_format_rejection_resends_plain_caption_with_same_file(monkeypatch
     assert first_path == second_path and first_path.endswith("/sendPhoto")
     assert first["parse_mode"] == "HTML" and "parse_mode" not in second
     assert "<a " in first["caption"] and "<a " not in second["caption"]
-    assert "Оферта" in second["caption"] and "https://example.test/offer" in second["caption"]
+    assert "Соглашение" in second["caption"] and "https://example.test/offer" in second["caption"]
     assert second["photo"] == first["photo"] == image
     assert second["reply_markup"] == first["reply_markup"]
     assert json.loads(second["reply_markup"])["inline_keyboard"]

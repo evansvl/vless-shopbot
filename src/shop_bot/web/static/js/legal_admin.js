@@ -202,7 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			const nodes = serializeChildren(editor)
 			if (!hasText(nodes)) {
 				event.preventDefault()
-				window.alert(`Заполните документ: ${kind === 'offer' ? 'публичная оферта' : 'политика конфиденциальности'}.`)
+				window.alert(`Заполните документ: ${kind === 'offer' ? 'пользовательское соглашение' : 'политика конфиденциальности'}.`)
 				editor.focus()
 				return
 			}

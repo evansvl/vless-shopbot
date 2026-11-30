@@ -225,7 +225,7 @@
 			clearPendingLogin()
 			$('#deepLinkPending').hidden = true
 			$('#deepLinkStart').hidden = false
-			setError('В базе сервиса ещё не опубликованы оферта и политика конфиденциальности. Вход и регистрация включатся после их настройки.')
+			setError('В базе сервиса ещё не опубликованы пользовательское соглашение и политика конфиденциальности. Вход и регистрация включатся после их настройки.')
 			return
 		}
 		const box = $('#legalConsent')
@@ -234,7 +234,7 @@
 			: ''
 		box.innerHTML = `<p class="consent-title">Перед созданием аккаунта</p><p class="consent-copy">Ознакомьтесь с документами и подтвердите согласие.</p>${draftNotice}${docs.map(doc => {
 			const url = safeLink(doc.url)
-			const title = doc.document_type === 'offer' ? 'Публичная оферта' : 'Политика конфиденциальности'
+			const title = doc.document_type === 'offer' ? 'Пользовательское соглашение' : 'Политика конфиденциальности'
 			return `<label class="consent-item"><input type="checkbox" data-legal-consent="${esc(doc.document_type)}" /><span>Я ознакомился(ась) с <a href="${esc(url || '#')}" target="_blank" rel="noopener noreferrer">${title}</a> <small>· версия ${esc(doc.version)}</small></span></label>`
 		}).join('')}<button class="primary-button full-button" id="acceptLegalButton" type="button" disabled>Продолжить вход <span>→</span></button>`
 		box.hidden = false
@@ -383,7 +383,7 @@
 		try {
 			const options = await fetchLoginOptions()
 			if (!options.legal?.configured) {
-				setError('Для входа нужны опубликованные оферта и политика конфиденциальности. Сейчас эти документы не настроены.')
+				setError('Для входа нужны опубликованные пользовательское соглашение и политика конфиденциальности. Сейчас эти документы не настроены.')
 				return
 			}
 			if (!options.telegram_deep_link_enabled || !options.bot_username) {

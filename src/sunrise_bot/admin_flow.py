@@ -364,8 +364,8 @@ class AdminFlow:
             "fixed": "Фиксированная часть, ₽",
             "days": "Дней в подарок",
             "target_id": "Аккаунт получателя",
-            "offer_url": "Публичная оферта",
-            "offer_version": "Версия оферты",
+            "offer_url": "Пользовательское соглашение",
+            "offer_version": "Версия соглашения",
             "privacy_url": "Политика конфиденциальности",
             "privacy_version": "Версия политики",
         }
@@ -1432,7 +1432,7 @@ class AdminFlow:
                     self.button("Новые автопродления", "admin_setting_recurring", icon_key="admin_toggle"),
                     self.button("Оценка комиссии", "admin_setting_fee", icon_key="admin_fee"),
                     self.button("Внешняя группа / префикс", "admin_setting_panel", icon_key="admin_external"),
-                    self.button("Публичная оферта", "admin_setting_offer", icon_key="offer"),
+                    self.button("Пользовательское соглашение", "admin_setting_offer", icon_key="offer"),
                     self.button("Политика конфиденциальности", "admin_setting_privacy", icon_key="privacy"),
                 ],
                 mid,
@@ -1473,8 +1473,8 @@ class AdminFlow:
         elif action in {"admin_setting_legal", "admin_setting_offer", "admin_setting_privacy"}:
             section = "legal"
             fields = [
-                ("offer_url", "Введите HTTPS-ссылку на публичную оферту.", "url"),
-                ("offer_version", "Введите версию оферты.", "text"),
+                ("offer_url", "Введите HTTPS-ссылку на пользовательское соглашение.", "url"),
+                ("offer_version", "Введите версию соглашения.", "text"),
                 ("privacy_url", "Введите HTTPS-ссылку на политику конфиденциальности.", "url"),
                 ("privacy_version", "Введите версию политики.", "text"),
             ]

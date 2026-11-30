@@ -1,7 +1,7 @@
 			<section class="settings-section">
 				<h2>Настройки Контента</h2>
 				{% if customer_runtime %}
-				<div class="notice-card"><strong>Публичные документы кабинета</strong><p>Оферта и политика конфиденциальности редактируются как форматированные документы.</p><a class="button button-secondary" href="{{ url_for('legal_documents_page') }}">Открыть редактор документов</a></div>
+				<div class="notice-card"><strong>Публичные документы кабинета</strong><p>Пользовательское соглашение и политика конфиденциальности редактируются как форматированные документы.</p><a class="button button-secondary" href="{{ url_for('legal_documents_page') }}">Открыть редактор документов</a></div>
 				{% else %}
 				<div class="form-group">
 					<label for="terms_url">URL "Условия использования":</label>

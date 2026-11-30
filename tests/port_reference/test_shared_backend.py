@@ -620,7 +620,7 @@ def test_v6_real_first_use_records_versions_source_and_requires_url_reacceptance
         buttons = [b for row in session.calls[-1].reply_markup.inline_keyboard for b in row]
         labels = [
             "Политика конфиденциальности",
-            "Публичная оферта",
+            "Пользовательское соглашение",
             "Принять",
         ]
         assert len(buttons) == 3

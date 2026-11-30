@@ -6,7 +6,7 @@
 {% endblock %}
 {% block content %}
 <header class="page-heading legal-admin-heading">
-	<div><span class="eyebrow">ПУБЛИЧНЫЕ ДОКУМЕНТЫ</span><h1>Оферта и конфиденциальность</h1><p>Создавайте документы с форматированием. Их ссылки используются в кабинете, Mini App и при согласии в боте.</p></div>
+	<div><span class="eyebrow">ПУБЛИЧНЫЕ ДОКУМЕНТЫ</span><h1>Соглашение и конфиденциальность</h1><p>Создавайте документы с форматированием. Их ссылки используются в кабинете, Mini App и при согласии в боте.</p></div>
 	{% if configured %}<span class="legal-admin-state {{ 'state-draft' if draft else 'state-live' }}">{{ 'Заглушки опубликованы' if draft else 'Документы настроены' }}</span>{% else %}<span class="legal-admin-state state-empty">Не настроены</span>{% endif %}
 </header>
 
@@ -18,7 +18,7 @@
 	<input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 	<input type="hidden" name="revision" value="{{ revision }}" />
 	<div class="legal-editor-grid">
-		{% for kind, title in [('offer', 'Публичная оферта'), ('privacy', 'Политика конфиденциальности')] %}
+		{% for kind, title in [('offer', 'Пользовательское соглашение'), ('privacy', 'Политика конфиденциальности')] %}
 		<section class="panel-card legal-editor-card">
 			<div class="legal-editor-card-head"><div><span class="eyebrow">{{ 'ДОКУМЕНТ 1 ИЗ 2' if kind == 'offer' else 'ДОКУМЕНТ 2 ИЗ 2' }}</span><h2>{{ title }}</h2></div><a class="legal-preview-link" href="/legal/{{ kind }}" target="_blank" rel="noopener noreferrer">Предпросмотр ↗</a></div>
 			<label class="legal-version-field" for="{{ kind }}Version">Версия документа<input id="{{ kind }}Version" name="{{ kind }}_version" maxlength="100" required value="{{ request.form.get(kind + '_version', documents[kind].version) }}" placeholder="Например, 2026-11-01"></label>

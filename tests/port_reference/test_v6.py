@@ -22,7 +22,7 @@ def test_first_use_exact_controls_and_stale_acceptance():
         rows = session.calls[-1].reply_markup.inline_keyboard
         assert [b.text.split(" ", 1)[1] for row in rows for b in row] == [
             "Политика конфиденциальности",
-            "Публичная оферта",
+            "Пользовательское соглашение",
             "Принять",
         ]
         assert rows[-1][0].style == "success"
