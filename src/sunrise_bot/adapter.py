@@ -1060,10 +1060,15 @@ class BotApplication:
                 if sub.get("renewal_pricing_state") == "blocked":
                     from sunrise_core.errors import DomainError
 
+                    code = sub.get("renewal_pricing_error") or "panel_sync_required"
+                    message = copy.RENEWAL_BLOCKED.get(
+                        code,
+                        copy.RENEWAL_SYNC_PENDING
+                        if sub.get("panel_sync_state") == "pending"
+                        else copy.RENEWAL_SYNC_REQUIRED,
+                    )
                     raise DomainError(
-                        "panel_sync_required",
-                        "Не удалось проверить данные панели. Обновите подписку перед выбранным действием.",
-                        409,
+                        code if code in copy.RENEWAL_BLOCKED else "panel_sync_required", message, 409
                     )
                 if data.get("intent") == "renew":
                     data = {**data, "product_id": sub["product_id"]}

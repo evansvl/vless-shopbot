@@ -26,3 +26,5 @@ Later upstream changes ported into this distribution:
   review, archiving closes contact sync, an early renewal extends the panel term
   at once. Our additions: the handlers run from Runtime.work, stale backlog
   completes without messages, failed jobs back off.
+- 4085a2b (renewal errors part): a clear reason why renewal, tariff change or an
+  extra device is unavailable. Our addition: a retired tariff has its own reason.

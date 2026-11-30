@@ -807,6 +807,18 @@ def local_status(session, sub):
     return known[0] if known and all(status == known[0] for status in known) else "suspended"
 
 
+def retired_product(session, sub, payload):
+    """The panel holds exactly this subscription's tariff, which is no longer sold."""
+    product = session.get(Product, sub.product_id) if sub.product_id else None
+    if not product or product.available or payload.get("panel_product_id") != product.id:
+        return False
+    try:
+        squad = str(UUID(product.internal_squad_uuid))
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return set(payload.get("internal_squad_uuids") or []) == {squad}
+
+
 def facts(session, sub, result=None):
     record = observation(session, sub)
     payload = record.payload if record and isinstance(record.payload, dict) else {}
@@ -842,9 +854,24 @@ def facts(session, sub, result=None):
         and capacity is None
         and imported_null_capacity(session, sub, current_only=False) is not None
     )
-    priced = priced and bool(product_verified and product.available)
-    if remote_status(session, sub):
-        priced = False
+    error = (
+        (
+            "panel_sync_required"
+            if state != "fresh"
+            else "panel_access_restricted"
+            if remote_status(session, sub)
+            # Our deviation from upstream 4085a2b: a retired tariff is its own reason.
+            else "panel_product_unavailable"
+            if retired_product(session, sub, payload)
+            else "panel_product_unverified"
+            if not product_verified
+            else "panel_capacity_unpriced"
+            if not priced
+            else None
+        )
+        if bound(sub)
+        else None
+    )
     return {
         "expires_at": payload.get("expires_at") or (sub.expires_at.isoformat() if sub.expires_at else None),
         "paid_horizon": (horizon.isoformat() if (horizon := paid_horizon(session, sub)) else None),
@@ -852,7 +879,8 @@ def facts(session, sub, result=None):
         "panel_sync_error": (result or {}).get("error") or (record.last_error if record else None),
         "panel_device_limit": capacity,
         **product_fact,
-        "renewal_pricing_state": "ready" if (not bound(sub) or state == "fresh" and priced) else "blocked",
+        "renewal_pricing_state": "blocked" if error else "ready",
+        "renewal_pricing_error": error,
     }
 
 

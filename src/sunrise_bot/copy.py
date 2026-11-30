@@ -27,6 +27,16 @@ REFERRAL_GUIDE = "Приглашайте друзей по личной ссыл
 REFERRAL_UNAVAILABLE = "Ссылка приглашения временно недоступна. Попробуйте открыть этот раздел позже."
 BONUS_GUIDE = "Доступную скидку и сумму списания покажем в расчёте заказа."
 ADMIN_GUIDE = "Управление доступно в защищённом кабинете после входа по подтверждённому email и дополнительной проверки."
+# Why renewal, a tariff change or extra devices are unavailable (renewal_pricing_error).
+RENEWAL_BLOCKED = {
+    "panel_capacity_unpriced": "Лимит устройств требует проверки. Обратитесь в поддержку.",
+    "panel_product_unverified": "Тариф панели требует проверки. Обратитесь в поддержку.",
+    # Our deviation from upstream: a retired tariff is named separately.
+    "panel_product_unavailable": "Этот тариф больше не продаётся. Обратитесь в поддержку.",
+    "panel_access_restricted": "Доступ к подписке ограничен. Обратитесь в поддержку.",
+}
+RENEWAL_SYNC_PENDING = "Изменения подключения выполняются. Дождитесь завершения операции."
+RENEWAL_SYNC_REQUIRED = "Не удалось проверить данные панели. Обновите подписку перед выбранным действием."
 CHECKOUT_LEGAL = (
     "Создавая заказ, вы подтверждаете согласие с текущей Публичной офертой и Политикой конфиденциальности."
 )
