@@ -70,18 +70,66 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>⚠️ Действие не выполнено</b>\n\nНе удалось выполнить действие. Попробуйте позже или откройте главное меню.",
+          "text": "<b>Стандартный</b>\n\nТариф: Стандартный\nСрок: 04.12.2026 12:00 МСК\nУстройств: 1\nСостояние: Действует\nНазвание подписки: Пробный период\nТрафик: недоступен\nЛимит трафика: недоступен\nДанные панели: пока недоступны",
           "keyboard": [
             [
               {
+                "text": "💬 Поддержка по подписке",
+                "url": "https://support.example.test/"
+              }
+            ],
+            [
+              {
+                "text": "🔌 Подключить подписку",
+                "callback": "connect <token 8>",
+                "data": {
+                  "sid": "9007199254740999"
+                },
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "📦 Продлить",
+                "callback": "periods <token 9>",
+                "data": {
+                  "intent": "renew",
+                  "product_id": "standard",
+                  "sid": "9007199254740999"
+                }
+              }
+            ],
+            [
+              {
+                "text": "📱 Устройства",
+                "callback": "devices <token 10>",
+                "data": {
+                  "sid": "9007199254740999"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬆️ Повысить тариф",
+                "callback": "products <token 11>",
+                "data": {
+                  "intent": "upgrade",
+                  "sid": "9007199254740999"
+                }
+              }
+            ],
+            [
+              {
                 "text": "⬅️ Назад",
-                "callback": "main <token 8>",
-                "data": {},
+                "callback": "subscriptions <token 12>",
+                "data": {
+                  "show_list": true
+                },
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 9>",
+                "callback": "main <token 13>",
                 "data": {},
                 "style": "danger"
               }

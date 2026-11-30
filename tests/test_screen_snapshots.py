@@ -423,7 +423,7 @@ SCENARIOS = {
     "main_menu": (None, [("send", "/start")], False),
     "main_menu_trial": (with_trial, [("send", "/start")], False),
     # Records the current error: adapter.py calls execute("subscriptions") without `token`.
-    "trial": (trial_only, [("send", "/start"), ("press", "Пробный период")], True),
+    "trial": (trial_only, [("send", "/start"), ("press", "Пробный период")], False),
     "catalog": (
         no_subscriptions,
         [("send", "/start"), ("press", "Каталог"), ("press", "Стандартный")],

@@ -1081,7 +1081,7 @@ class BotApplication:
         self.admin_flow.cancel(uid)
         if action == "trial":
             await self.call("trial", aid)
-            return await self.execute(uid, aid, "subscriptions", {}, mid)
+            return await self.execute(uid, aid, "subscriptions", {}, mid, token)
         if action == "accept_legal":
             legal = await self.call("legal_status", aid)
             if data.get("documents") != legal.get("documents"):
