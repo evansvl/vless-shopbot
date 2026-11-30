@@ -32,3 +32,8 @@ Later upstream changes ported into this distribution:
   problem records, no hourly repeats, stale delivery checks close themselves. Our
   additions: runs from Runtime.work, counts bot checkouts, first run sends at most
   one alert, the alert lists records instead of linking to a queue page.
+- cbcea3b tests (bot and contract parts): bot scenarios through the real aiogram
+  Dispatcher (tests/bot) and Remnawave adapter contracts (tests/contract, panel
+  parts), ported to tests/port_reference and tests/port_contract and adapted to
+  this build. Tests of features this build does not have were dropped; payment
+  history checks are kept as strict xfail until that screen returns.
