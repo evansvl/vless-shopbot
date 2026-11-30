@@ -1,15 +1,6 @@
-class DomainError(Exception):
-    def __init__(
-        self,
-        code: str,
-        message: str,
-        status: int = 409,
-        retryable: bool = False,
-        next_action: str = "refresh",
-    ):
-        super().__init__(message)
-        self.code, self.message, self.status = code, message, status
-        self.retryable, self.next_action = retryable, next_action
+from vless_shopbot_core.errors import DomainError
+
+__all__ = ["DomainError", "missing"]
 
 
 def missing():
