@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from shop_bot.integrations.payments import PROVIDERS
 from shop_bot.port.models import Checkout, CheckoutEvent
 from sqlalchemy import BigInteger, String, and_, case, cast, func, or_, select, text
+from sunrise_core.operations import KIND_LABELS, STATE_LABELS, age_label, since_param
+from sunrise_core.telegram_content import safe_url
 
 from .db import (
     Account,
@@ -89,6 +91,11 @@ def _review_timestamp(value):
     return str((elapsed.days * 86400 + elapsed.seconds) * 1000000 + elapsed.microseconds)
 
 
+def _sql_review_timestamp(column):
+    """The SQL side of `_review_timestamp`: microseconds since the epoch, empty for NULL."""
+    return func.coalesce(cast(cast(func.extract("epoch", column) * 1000000, BigInteger), String), "")
+
+
 def delivery_review_binding(delivery, notification):
     return {
         "delivery_id": delivery.id,
@@ -111,9 +118,7 @@ def delivery_review_token(delivery, notification):
 
 
 def delivery_reviewed_clause():
-    def timestamp(column):
-        return func.coalesce(cast(cast(func.extract("epoch", column) * 1000000, BigInteger), String), "")
-
+    timestamp = _sql_review_timestamp
     binding = {
         "delivery_id": NotificationDelivery.id,
         "notification_id": Notification.id,
@@ -141,42 +146,160 @@ def delivery_reviewed_clause():
     )
 
 
+def _reviewed_clause(prefix, identifier, binding, *correlated):
+    """The owner's «Решено» holds only while the record stays exactly as it was reviewed."""
+    return (
+        select(Setting.key)
+        .where(
+            Setting.key == prefix + identifier,
+            Setting.value["version"].as_integer() == 1,
+            *(Setting.value["binding"][key].as_string() == value for key, value in binding.items()),
+        )
+        .correlate(*correlated)
+        .exists()
+    )
+
+
+# A record that should have left its state within this time is stuck.
+STALLED_AFTER = timedelta(minutes=15)
+SIGNAL_JOB_KINDS = (
+    "provision",
+    "credential_rotate",
+    "cancel_agreement",
+    "notification",
+    "daily_backup",
+    "panel_contact",
+)
+
+
+def signal_cutoff():
+    return now() - STALLED_AFTER
+
+
+# When a record is in the queue. The snapshot and the «Решено» check share these clauses, so a
+# record outside the queue can never be marked.
+def job_signal_clause(cutoff):
+    return and_(
+        Job.kind.in_(SIGNAL_JOB_KINDS),
+        or_(
+            Job.state.in_(["review", "blocked", "failed"]),
+            (Job.state == "pending") & (Job.available_at <= cutoff),
+        ),
+    )
+
+
+def order_signal_clause(cutoff):
+    """Needs `Subscription` outer-joined on the order's subscription."""
+    return or_(
+        Order.status == "reconciliation_required",
+        (Order.status == "paid")
+        & Subscription.status.in_(["provisioning_pending", "paid_pending_provisioning"])
+        & ~select(Job.id).where(Job.key == "provision:" + Order.id, Job.state == "done").exists()
+        & (func.coalesce(Order.fulfilled_at, Order.created_at) <= cutoff),
+    )
+
+
+def inbox_signal_clause(cutoff):
+    return or_(Inbox.state == "review", (Inbox.state == "pending") & (Inbox.available_at <= cutoff))
+
+
+# The three kinds below had no «Решено» upstream. Their markers follow the ones above: a binding
+# of everything that makes the record a signal, so any change brings the record back.
+
+
+def job_review_binding(job):
+    return {
+        "job_id": job.id,
+        "kind": job.kind,
+        "state": job.state,
+        "attempts": str(job.attempts),
+        "last_error": job.last_error or "",
+        "available_at": _review_timestamp(job.available_at),
+    }
+
+
+def job_review_token(job):
+    return hashlib.sha256(json.dumps(job_review_binding(job), sort_keys=True).encode()).hexdigest()
+
+
+def job_reviewed_clause():
+    binding = {
+        "job_id": Job.id,
+        "kind": Job.kind,
+        "state": Job.state,
+        "attempts": cast(Job.attempts, String),
+        "last_error": func.coalesce(Job.last_error, ""),
+        "available_at": _sql_review_timestamp(Job.available_at),
+    }
+    return _reviewed_clause("job-review:", Job.id, binding, Job)
+
+
+def order_review_binding(order):
+    return {
+        "order_id": order.id,
+        "account_id": str(order.account_id),
+        "status": order.status,
+        "subscription_id": order.subscription_id or "",
+        "fulfilled_at": _review_timestamp(order.fulfilled_at),
+    }
+
+
+def order_review_token(order):
+    return hashlib.sha256(json.dumps(order_review_binding(order), sort_keys=True).encode()).hexdigest()
+
+
+def order_reviewed_clause():
+    binding = {
+        "order_id": Order.id,
+        "account_id": cast(Order.account_id, String),
+        "status": Order.status,
+        "subscription_id": func.coalesce(Order.subscription_id, ""),
+        "fulfilled_at": _sql_review_timestamp(Order.fulfilled_at),
+    }
+    return _reviewed_clause("order-review:", Order.id, binding, Order)
+
+
+def inbox_review_binding(event):
+    return {
+        "event_id": event.id,
+        "event_key": event.event_key,
+        "state": event.state,
+        "attempts": str(event.attempts),
+        "last_error": event.last_error or "",
+        "available_at": _review_timestamp(event.available_at),
+    }
+
+
+def inbox_review_token(event):
+    return hashlib.sha256(json.dumps(inbox_review_binding(event), sort_keys=True).encode()).hexdigest()
+
+
+def inbox_reviewed_clause():
+    binding = {
+        "event_id": Inbox.id,
+        "event_key": Inbox.event_key,
+        "state": Inbox.state,
+        "attempts": cast(Inbox.attempts, String),
+        "last_error": func.coalesce(Inbox.last_error, ""),
+        "available_at": _sql_review_timestamp(Inbox.available_at),
+    }
+    return _reviewed_clause("inbox-review:", Inbox.id, binding, Inbox)
+
+
 ALERT_RECORDS_SHOWN = 10
-ALERT_CATEGORIES = {
-    "job": "Фоновая задача",
-    "order": "Заказ",
-    "payment_event": "Платёжное событие",
-    "provider_operation": "Операция провайдера",
-    "delivery": "Доставка уведомления",
-    "checkout": "Оплата в боте",
-}
-ALERT_STATES = {
-    "review": "на проверке",
-    "manual_review": "на проверке",
-    # A fulfilled checkout is listed only while it is held for review (refund or chargeback).
-    "fulfilled": "на проверке",
-    "blocked": "остановлено",
-    "failed": "ошибка",
-    "pending": "ждёт обработки",
-    "reconciliation_required": "нужна сверка",
-    "paid": "оплачено, доступ не выдан",
-    "provisioning": "выдача доступа",
-    "creating": "создание счёта",
-    "unknown": "результат неизвестен",
-    "outcome_unknown": "результат неизвестен",
-}
+ALERT_CATEGORIES = KIND_LABELS
+ALERT_STATES = STATE_LABELS
+alert_age = age_label
 
 
-def alert_age(seconds):
-    if seconds < 3600:
-        return f"{seconds // 60} мин"
-    if seconds < 48 * 3600:
-        return f"{seconds // 3600} ч"
-    return f"{seconds // 86400} дн."
+def operations_link(settings, since):
+    """The queue page filtered to the new records; none without a public HTTPS address."""
+    base = safe_url(getattr(settings, "webhook_base_url", None))
+    return base.rstrip("/") + "/operations?since=" + since_param(since) if base else None
 
 
 def alert_record_lines(snapshot):
-    """Newest records, one per line: our build has no operations queue page to link to."""
+    """Newest records, one per line, under the link to the queue page."""
     shown = snapshot["items"][:ALERT_RECORDS_SHOWN]
     lines = [
         f"{ALERT_CATEGORIES[item['kind']]} {item['reference'][:6]} · "
@@ -188,7 +311,7 @@ def alert_record_lines(snapshot):
     return lines
 
 
-def operational_alert_body(snapshot, *, local_test=False):
+def operational_alert_body(snapshot, *, local_test=False, link=None):
     counts = snapshot["counts"]
     prefix = "Тестовый стенд.\n\n" if local_test is True else ""
     return (
@@ -201,6 +324,7 @@ def operational_alert_body(snapshot, *, local_test=False):
         + f"Доставка уведомлений: {counts['delivery']}\n"
         + f"Оплаты в боте: {counts['checkout']}\n\n"
         + "Счётчики показывают количество записей. Один заказ может учитываться в нескольких категориях.\n\n"
+        + (f"Новые записи в очереди: {link}\n\n" if link else "")
         + "Последние записи:\n"
         + "\n".join(alert_record_lines(snapshot))
         + "\n\nПовтор выдачи доступа не выполняет повторное списание денег."
@@ -282,6 +406,37 @@ def checkout_since():
     )
 
 
+ENTITIES = {
+    "job": Job,
+    "order": Order,
+    "payment_event": Inbox,
+    "provider_operation": ProviderOperation,
+    "delivery": NotificationDelivery,
+    "checkout": Checkout,
+}
+# The per-kind order of the snapshot; the shown list is then sorted by `since_column_of`.
+ORDERING = {
+    "job": Job.available_at,
+    "order": Order.created_at,
+    "payment_event": Inbox.created_at,
+    "provider_operation": Order.created_at,
+    "delivery": NotificationDelivery.available_at,
+    "checkout": Checkout.created_at,
+}
+
+
+def since_column_of(kind):
+    """When the record appeared in the queue."""
+    return {
+        "job": Job.available_at,
+        "order": func.coalesce(Order.fulfilled_at, Order.created_at),
+        "payment_event": Inbox.created_at,
+        "provider_operation": Order.created_at,
+        "delivery": NotificationDelivery.available_at,
+        "checkout": checkout_since(),
+    }[kind]
+
+
 class OperationalMonitor:
     def __init__(self, db, settings):
         self.db, self.settings = db, settings
@@ -343,115 +498,119 @@ class OperationalMonitor:
         with self.db.transaction() as session:
             return self.snapshot_in(session, limit)
 
-    def snapshot_in(self, session, limit=50, *, not_before=None, with_labels=False, newest_first=False):
-        limit = max(1, min(int(limit), 200))
-        moment, cutoff = now(), now() - timedelta(minutes=15)
-        rows, counts, labels = [], {}, []
-        job_query = select(Job).where(
-            Job.kind.in_(
-                [
-                    "provision",
-                    "credential_rotate",
-                    "cancel_agreement",
-                    "notification",
-                    "daily_backup",
-                    "panel_contact",
-                ]
+    def _queries(self, moment):
+        cutoff = moment - STALLED_AFTER
+        return {
+            "job": select(Job).where(job_signal_clause(cutoff), ~job_reviewed_clause()),
+            "order": (
+                select(Order)
+                .outerjoin(Subscription, Subscription.id == Order.subscription_id)
+                .where(order_signal_clause(cutoff), ~order_reviewed_clause())
             ),
-            or_(
-                Job.state.in_(["review", "blocked", "failed"]),
-                (Job.state == "pending") & (Job.available_at <= cutoff),
-            ),
-        )
-        order_query = (
-            select(Order)
-            .outerjoin(Subscription, Subscription.id == Order.subscription_id)
-            .where(
-                or_(
-                    Order.status == "reconciliation_required",
-                    (Order.status == "paid")
-                    & Subscription.status.in_(["provisioning_pending", "paid_pending_provisioning"])
-                    & ~select(Job.id).where(Job.key == "provision:" + Order.id, Job.state == "done").exists()
-                    & (func.coalesce(Order.fulfilled_at, Order.created_at) <= cutoff),
+            "payment_event": select(Inbox).where(inbox_signal_clause(cutoff), ~inbox_reviewed_clause()),
+            "provider_operation": (
+                select(ProviderOperation, Order)
+                .join(Order, Order.id == ProviderOperation.order_id)
+                .where(
+                    ProviderOperation.state.in_(["outcome_unknown", "review"]),
+                    ~provider_reviewed_clause(),
                 )
-            )
-        )
-        inbox_query = select(Inbox).where(
-            or_(Inbox.state == "review", (Inbox.state == "pending") & (Inbox.available_at <= cutoff))
-        )
-        provider_query = (
-            select(ProviderOperation, Order)
-            .join(Order, Order.id == ProviderOperation.order_id)
-            .where(
-                ProviderOperation.state.in_(["outcome_unknown", "review"]),
-                ~provider_reviewed_clause(),
-            )
-        )
-        delivery_query = (
-            select(NotificationDelivery, Notification)
-            .join(Notification, Notification.id == NotificationDelivery.notification_id)
-            .where(
+            ),
+            "delivery": (
+                select(NotificationDelivery, Notification)
+                .join(Notification, Notification.id == NotificationDelivery.notification_id)
+                .where(
+                    or_(
+                        (NotificationDelivery.state == "review")
+                        & (NotificationDelivery.available_at > moment - DELIVERY_REVIEW_SCAN)
+                        & ~delivery_reviewed_clause(),
+                        (NotificationDelivery.state == "pending")
+                        & (NotificationDelivery.available_at <= cutoff),
+                    ),
+                    # An undelivered alert must not become the next alert's reason.
+                    Notification.kind != "operational_alert",
+                )
+            ),
+            "checkout": select(Checkout, checkout_since()).where(
                 or_(
-                    (NotificationDelivery.state == "review")
-                    & (NotificationDelivery.available_at > moment - DELIVERY_REVIEW_SCAN)
-                    & ~delivery_reviewed_clause(),
-                    (NotificationDelivery.state == "pending") & (NotificationDelivery.available_at <= cutoff),
-                ),
-                # An undelivered alert must not become the next alert's reason.
-                Notification.kind != "operational_alert",
-            )
-        )
-        checkout_query = select(Checkout, checkout_since()).where(
-            or_(
-                checkout_acknowledgeable_clause() & ~checkout_reviewed_clause(),
-                Checkout.state.in_(CHECKOUT_STALLED_STATES) & (checkout_since() <= cutoff),
-            )
-        )
-        since_columns = {
-            "job": Job.available_at,
-            "order": func.coalesce(Order.fulfilled_at, Order.created_at),
-            "payment_event": Inbox.created_at,
-            "provider_operation": Order.created_at,
-            "delivery": NotificationDelivery.available_at,
-            "checkout": checkout_since(),
+                    checkout_acknowledgeable_clause() & ~checkout_reviewed_clause(),
+                    Checkout.state.in_(CHECKOUT_STALLED_STATES) & (checkout_since() <= cutoff),
+                )
+            ),
         }
-        for kind, query in [
-            ("job", job_query),
-            ("order", order_query),
-            ("payment_event", inbox_query),
-            ("provider_operation", provider_query),
-            ("delivery", delivery_query),
-            ("checkout", checkout_query),
-        ]:
+
+    def keys_in(
+        self,
+        session,
+        limit=50,
+        *,
+        not_before=None,
+        with_labels=False,
+        newest_first=False,
+        kinds=None,
+        states=None,
+        reference=None,
+    ):
+        """Exact counts and the first `limit` open records as (kind, id, since), nothing more.
+
+        Only ids and times are read here: the per-record lookups of `rows_in` run for the records
+        that are shown. `states` and `reference` narrow the counts and the keys; `kinds` narrows
+        only the keys, so the counts still show every kind.
+        """
+        limit = max(1, min(int(limit), 200))
+        moment = now()
+        counts, keys, labels, label_since = {}, [], [], {}
+        for kind, query in self._queries(moment).items():
+            entity = ENTITIES[kind]
+            state_column = Order.status if kind == "order" else entity.state
+            since_column = since_column_of(kind)
             if not_before is not None:
-                query = query.where(since_columns[kind] >= not_before)
+                query = query.where(since_column >= not_before)
+            if states is not None:
+                query = query.where(state_column.in_(list(states)))
+            if reference is not None:
+                query = query.where(entity.id == reference)
             counts[kind] = session.scalar(select(func.count()).select_from(query.subquery()))
             if with_labels:
                 # Every record, not only the displayed ones: a new record must never hide behind
                 # the display limit.
-                entity = {
-                    "job": Job,
-                    "order": Order,
-                    "payment_event": Inbox,
-                    "provider_operation": ProviderOperation,
-                    "delivery": NotificationDelivery,
-                    "checkout": Checkout,
-                }[kind]
-                columns = (entity.id, Order.status if kind == "order" else entity.state)
-                labels.extend(
-                    f"{kind}:{identifier}:{state}"
-                    for identifier, state in session.execute(query.with_only_columns(*columns))
+                columns = (entity.id, state_column, since_column)
+                for identifier, state, since in session.execute(query.with_only_columns(*columns)):
+                    labels.append(f"{kind}:{identifier}:{state}")
+                    # When the record appeared: the queue link starts from the oldest new one.
+                    label_since[labels[-1]] = since.replace(tzinfo=since.tzinfo or UTC)
+            if kinds is not None and kind not in kinds:
+                continue
+            ordering = ORDERING[kind].desc() if newest_first else ORDERING[kind]
+            listed = query.with_only_columns(entity.id, since_column).order_by(ordering).limit(limit)
+            for identifier, since in session.execute(listed):
+                since = since.replace(tzinfo=since.tzinfo or UTC)
+                age = max(0, int((moment - since).total_seconds()))
+                keys.append(
+                    (age * (1 if newest_first else -1), kind + ":" + identifier, kind, identifier, since)
                 )
-            ordering = {
-                "job": Job.available_at,
-                "order": Order.created_at,
-                "payment_event": Inbox.created_at,
-                "provider_operation": Order.created_at,
-                "delivery": NotificationDelivery.available_at,
-                "checkout": Checkout.created_at,
-            }[kind]
-            ordering = ordering.desc() if newest_first else ordering
-            for record in session.execute(query.order_by(ordering).limit(limit)):
+        keys.sort(key=lambda key: key[:2])
+        result = {
+            "keys": [(kind, identifier, since) for *_, kind, identifier, since in keys[:limit]],
+            "counts": counts,
+            "moment": moment,
+        }
+        if with_labels:
+            result["labels"] = sorted(labels)
+            result["label_since"] = label_since
+        return result
+
+    def rows_in(self, session, keys, moment):
+        """The full rows for `keys` (kind, id, ...), in the same order; a record that left the
+        queue meanwhile is skipped."""
+        wanted = {}
+        for kind, identifier, *_ in keys:
+            wanted.setdefault(kind, []).append(identifier)
+        found = {}
+        queries = self._queries(moment)
+        for kind, identifiers in wanted.items():
+            query = queries[kind].where(ENTITIES[kind].id.in_(identifiers))
+            for record in session.execute(query):
                 item = record[0]
                 state = item.status if kind == "order" else item.state
                 since = (
@@ -524,7 +683,8 @@ class OperationalMonitor:
                     "provisioning" if kind == "job" and item.kind == "provision" and order_id else None
                 )
                 can_acknowledge = (
-                    (kind == "delivery" and item.state == "review")
+                    kind in {"job", "order", "payment_event"}
+                    or (kind == "delivery" and item.state == "review")
                     or (kind == "checkout" and (item.review or item.state == "manual_review"))
                     or (
                         kind == "provider_operation"
@@ -537,61 +697,92 @@ class OperationalMonitor:
                         )
                     )
                 )
-                rows.append(
-                    {
-                        "key": kind + ":" + item.id,
-                        "kind": kind,
-                        "reference": item.id,
-                        "order_id": order_id,
-                        "state": state,
-                        "age_seconds": max(0, int((moment - since).total_seconds())),
-                        "reason": (
-                            "Результат создания счёта неизвестен. Автоматическая сверка продолжается; повторный счёт не создаётся."
-                            if kind == "provider_operation" and can_acknowledge
-                            else "Неизвестен результат платежа: требуется сверка, новое списание запрещено."
-                            if kind == "provider_operation"
-                            else "Оплата требует ручной сверки."
-                            if kind == "checkout" and (item.review or state == "manual_review")
-                            else "Оплата получена, выдача доступа задерживается."
-                            if kind == "checkout" and state in {"paid", "provisioning"}
-                            else "Результат создания счёта неизвестен, требуется сверка."
-                            if kind == "checkout"
-                            else "Платёжное событие ожидает обработки или проверки."
-                            if kind == "payment_event"
-                            else "Уведомление ожидает доставки или проверки неизвестного результата."
-                            if kind == "delivery"
-                            else "Заказ требует сверки оплаты и оплаченных прав."
-                            if kind == "order" and state == "reconciliation_required"
-                            else "Оплата получена, выдача доступа задерживается."
-                            if kind == "order"
-                            else "Выдача доступа ожидает восстановления."
-                            if item.kind == "provision"
-                            else "Задача ожидает восстановления или ручной проверки."
-                        ),
-                        "retry_kind": retry_kind,
-                        "can_acknowledge": can_acknowledge,
-                        "ack_token": (
-                            delivery_review_token(item, record[1])
-                            if kind == "delivery"
-                            else checkout_review_token(item)
-                            if kind == "checkout"
-                            else provider_review_token(item, record[1])
-                        )
-                        if can_acknowledge
-                        else None,
-                    }
-                )
-        rows.sort(key=lambda item: (item["age_seconds"] * (1 if newest_first else -1), item["key"]))
+                found[(kind, item.id)] = {
+                    "key": kind + ":" + item.id,
+                    "kind": kind,
+                    "reference": item.id,
+                    "order_id": order_id,
+                    "state": state,
+                    "age_seconds": max(0, int((moment - since).total_seconds())),
+                    "since": since.isoformat(),
+                    "reason": (
+                        "Результат создания счёта неизвестен. Автоматическая сверка продолжается; повторный счёт не создаётся."
+                        if kind == "provider_operation" and can_acknowledge
+                        else "Неизвестен результат платежа: требуется сверка, новое списание запрещено."
+                        if kind == "provider_operation"
+                        else "Оплата требует ручной сверки."
+                        if kind == "checkout" and (item.review or state == "manual_review")
+                        else "Оплата получена, выдача доступа задерживается."
+                        if kind == "checkout" and state in {"paid", "provisioning"}
+                        else "Результат создания счёта неизвестен, требуется сверка."
+                        if kind == "checkout"
+                        else "Платёжное событие ожидает обработки или проверки."
+                        if kind == "payment_event"
+                        else "Уведомление ожидает доставки или проверки неизвестного результата."
+                        if kind == "delivery"
+                        else "Заказ требует сверки оплаты и оплаченных прав."
+                        if kind == "order" and state == "reconciliation_required"
+                        else "Оплата получена, выдача доступа задерживается."
+                        if kind == "order"
+                        else "Выдача доступа ожидает восстановления."
+                        if item.kind == "provision"
+                        else "Задача ожидает восстановления или ручной проверки."
+                    ),
+                    "retry_kind": retry_kind,
+                    "can_acknowledge": can_acknowledge,
+                    "ack_token": (
+                        delivery_review_token(item, record[1])
+                        if kind == "delivery"
+                        else checkout_review_token(item)
+                        if kind == "checkout"
+                        else job_review_token(item)
+                        if kind == "job"
+                        else order_review_token(item)
+                        if kind == "order"
+                        else inbox_review_token(item)
+                        if kind == "payment_event"
+                        else provider_review_token(item, record[1])
+                    )
+                    if can_acknowledge
+                    else None,
+                }
+        return [found[(kind, identifier)] for kind, identifier, *_ in keys if (kind, identifier) in found]
+
+    def snapshot_in(
+        self,
+        session,
+        limit=50,
+        *,
+        not_before=None,
+        with_labels=False,
+        newest_first=False,
+        kinds=None,
+        states=None,
+        reference=None,
+    ):
+        """Open records, newest or oldest first; see `keys_in` for the filters."""
+        listed = self.keys_in(
+            session,
+            limit,
+            not_before=not_before,
+            with_labels=with_labels,
+            newest_first=newest_first,
+            kinds=kinds,
+            states=states,
+            reference=reference,
+        )
+        counts, moment = listed["counts"], listed["moment"]
         result = {
-            "items": rows[:limit],
+            "items": self.rows_in(session, listed["keys"], moment),
             "signal_count": sum(counts.values()),
             "counts": counts,
-            "truncated": sum(counts.values()) > limit,
+            "truncated": sum(counts.values()) > max(1, min(int(limit), 200)),
             "stalled_after_seconds": 900,
             "checked_at": moment.isoformat(),
         }
         if with_labels:
-            result["labels"] = sorted(labels)
+            result["labels"] = listed["labels"]
+            result["label_since"] = listed["label_since"]
         return result
 
     def notify_owner(self):
@@ -610,7 +801,7 @@ class OperationalMonitor:
                 with_labels=True,
                 newest_first=True,
             )
-            labels = snapshot["labels"]
+            labels, label_since = snapshot["labels"], snapshot["label_since"]
             permissions = StaffPermissions(SimpleNamespace(db=self.db, settings=self.settings))
             candidates = session.scalars(
                 select(Account).where(
@@ -626,6 +817,7 @@ class OperationalMonitor:
                     continue
                 marker_key = "operational-alert:" + str(owner.id)
                 marker = session.get(Setting, marker_key)
+                seen = []
                 if marker:
                     previous = datetime.fromisoformat(marker.value["notified_at"])
                     seen = marker.value.get("labels")
@@ -639,6 +831,9 @@ class OperationalMonitor:
                         continue
                 if not labels:
                     continue
+                seen = set(seen)
+                fresh = [label_since[label] for label in labels if label not in seen]
+                link = operations_link(self.settings, min(fresh, default=moment))
                 bucket = int(moment.timestamp() // 3600)
                 NotificationService(self.db, self.settings).emit_in(
                     session,
@@ -646,7 +841,9 @@ class OperationalMonitor:
                     f"operational-alert:{bucket}:{signature[:24]}",
                     "operational_alert",
                     "Операции требуют внимания",
-                    operational_alert_body(snapshot, local_test=getattr(self.settings, "local_test", False)),
+                    operational_alert_body(
+                        snapshot, local_test=getattr(self.settings, "local_test", False), link=link
+                    ),
                     owner_only=True,
                 )
                 value = {"signature": signature, "labels": labels, "notified_at": moment.isoformat()}

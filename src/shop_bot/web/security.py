@@ -2,7 +2,7 @@ import hmac
 import time
 from functools import wraps
 
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from shop_bot.db.session import connect
@@ -10,14 +10,32 @@ from shop_bot.db.settings import get_setting
 from shop_bot.services.settings import auth_stamp
 
 
+def _logged_in():
+    if session.get("logged_in") and hmac.compare_digest(
+        session.get("auth_stamp", ""), auth_stamp()
+    ):
+        return True
+    session.clear()
+    return False
+
+
 def login_required(handler):
     @wraps(handler)
     def wrapped(*args, **kwargs):
-        if not session.get("logged_in") or not hmac.compare_digest(
-            session.get("auth_stamp", ""), auth_stamp()
-        ):
-            session.clear()
+        if not _logged_in():
             return redirect(url_for("login_page"))
+        return handler(*args, **kwargs)
+
+    return wrapped
+
+
+def api_login_required(handler):
+    """The same panel session for JSON endpoints: 401 instead of a redirect to the login page."""
+
+    @wraps(handler)
+    def wrapped(*args, **kwargs):
+        if not _logged_in():
+            return jsonify(error="Войдите в панель управления.", code="login_required"), 401
         return handler(*args, **kwargs)
 
     return wrapped

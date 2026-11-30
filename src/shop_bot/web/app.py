@@ -16,6 +16,7 @@ from shop_bot.web.routes import (
     commerce_admin,
     dashboard,
     messages,
+    operations,
     settings,
     webhooks,
 )
@@ -42,6 +43,7 @@ def create_webhook_app(controller):
     cabinet.register(app, csrf)
     commerce_admin.register(app, controller)
     messages.register(app, controller)
+    operations.register(app, controller)
     settings.register(app, controller)
     webhooks.register(app, csrf, controller)
 
@@ -68,6 +70,10 @@ def create_webhook_app(controller):
     def csrf_error(exc):
         if request.path.startswith("/cabinet/api/"):
             return jsonify(error="Сессия формы устарела. Обновите страницу."), 400
+        if request.path.startswith("/operations/api/"):
+            return jsonify(
+                error="Сессия формы устарела. Обновите страницу.", code="csrf_failed"
+            ), 400
         if request.path == "/login":
             flash("Сессия формы входа устарела. Обновите страницу и войдите снова.", "danger")
             return redirect(url_for("login_page"))

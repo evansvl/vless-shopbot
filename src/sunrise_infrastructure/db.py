@@ -492,6 +492,11 @@ class Audit(Base):
     reason: Mapped[str] = mapped_column(String(500))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Migration shop_0024: the operations queue journal reads by action.
+    __table_args__ = (
+        Index("ix_v5_audit_action_created_at", "action", "created_at"),
+        Index("ix_v5_audit_action_target", "action", "target"),
+    )
 
 
 class Block(Base):

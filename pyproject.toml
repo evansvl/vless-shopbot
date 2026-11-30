@@ -25,7 +25,7 @@ dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "ruff>=0.12,<1", "build>=1,<2", 
 where = ["src"]
 
 [tool.setuptools.package-data]
-shop_bot = ["web/templates/*.html", "web/templates/settings/*.html", "web/static/css/*.css", "web/static/js/*.js", "web/static/img/*.png"]
+shop_bot = ["web/templates/*.html", "web/templates/settings/*.html", "web/templates/operations/*.html", "web/static/css/*.css", "web/static/js/*.js", "web/static/img/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

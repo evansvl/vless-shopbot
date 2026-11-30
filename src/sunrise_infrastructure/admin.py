@@ -1169,7 +1169,7 @@ class Admin:
     def acknowledge_checkout(self, actor, checkout_id, token, reason):
         """«Решено» for a shop checkout held for review: hides it from the queue, changes nothing.
 
-        No UI calls this yet: the build has no operations queue page, a future page will.
+        The operations queue page (`/operations`) calls this through `StandaloneOperationsQueue`.
         """
         from shop_bot.port.models import Checkout
 
@@ -1207,6 +1207,117 @@ class Admin:
                 session.add(Setting(key="checkout-review:" + checkout_id, value=value))
             self.audit(session, actor, "checkout_reviewed", checkout_id, reason, previous, value)
             return result
+
+    def _acknowledge_marker(self, session, actor, prefix, identifier, binding, action, reason):
+        """Writes the «Решено» marker and its audit row; a repeated «Решено» writes nothing."""
+        marker = session.get(Setting, prefix + identifier)
+        if marker and marker.value.get("version") == 1 and marker.value.get("binding") == binding:
+            return
+        value = {
+            "version": 1,
+            "binding": binding,
+            "actor_id": str(actor),
+            "reviewed_at": now().isoformat(),
+        }
+        previous = marker.value if marker else None
+        if marker:
+            marker.value = value
+        else:
+            session.add(Setting(key=prefix + identifier, value=value))
+        self.audit(session, actor, action, identifier, reason, previous, value)
+
+    def acknowledge_job(self, actor, job_id, token, reason):
+        """«Решено» for a background job in the queue: hides it until the job changes, runs nothing."""
+        from .operational_monitor import (
+            job_review_binding,
+            job_review_token,
+            job_signal_clause,
+            signal_cutoff,
+        )
+        from .staff_permissions import StaffPermissions
+
+        with self.db.transaction() as session:
+            StaffPermissions(self.accounts).require_in(session, actor, "operations_manage", bot=True)
+            job = session.get(Job, job_id, with_for_update=True)
+            if not job:
+                raise missing()
+            # Only a job that is in the queue now: the same condition as the snapshot.
+            queued = session.scalar(
+                select(Job.id).where(Job.id == job_id, job_signal_clause(signal_cutoff()))
+            )
+            if not queued or token != job_review_token(job):
+                raise DomainError(
+                    "operation_review_stale",
+                    "Задача изменилась. Обновите очередь и проверьте её заново.",
+                    409,
+                )
+            binding = job_review_binding(job)
+            self._acknowledge_marker(session, actor, "job-review:", job_id, binding, "job_reviewed", reason)
+            return {"job_id": job_id, "acknowledged": True, "job_state": job.state}
+
+    def acknowledge_order(self, actor, order_id, token, reason):
+        """«Решено» for an order in the queue: changes neither the payment nor the access."""
+        from .operational_monitor import (
+            order_review_binding,
+            order_review_token,
+            order_signal_clause,
+            signal_cutoff,
+        )
+        from .staff_permissions import StaffPermissions
+
+        with self.db.transaction() as session:
+            StaffPermissions(self.accounts).require_in(session, actor, "operations_manage", bot=True)
+            order = session.get(Order, order_id, with_for_update=True)
+            if not order:
+                raise missing()
+            # Only an order that is in the queue now, never a plain paid order.
+            queued = session.scalar(
+                select(Order.id)
+                .outerjoin(Subscription, Subscription.id == Order.subscription_id)
+                .where(Order.id == order_id, order_signal_clause(signal_cutoff()))
+            )
+            if not queued or token != order_review_token(order):
+                raise DomainError(
+                    "operation_review_stale",
+                    "Заказ изменился. Обновите очередь и проверьте его заново.",
+                    409,
+                )
+            binding = order_review_binding(order)
+            self._acknowledge_marker(
+                session, actor, "order-review:", order_id, binding, "order_reviewed", reason
+            )
+            return {"order_id": order_id, "acknowledged": True, "order_status": order.status}
+
+    def acknowledge_payment_event(self, actor, event_id, token, reason):
+        """«Решено» for a payment event in the queue: the event is neither applied nor dropped."""
+        from .db import Inbox
+        from .operational_monitor import (
+            inbox_review_binding,
+            inbox_review_token,
+            inbox_signal_clause,
+            signal_cutoff,
+        )
+        from .staff_permissions import StaffPermissions
+
+        with self.db.transaction() as session:
+            StaffPermissions(self.accounts).require_in(session, actor, "operations_manage", bot=True)
+            event = session.get(Inbox, event_id, with_for_update=True)
+            if not event:
+                raise missing()
+            queued = session.scalar(
+                select(Inbox.id).where(Inbox.id == event_id, inbox_signal_clause(signal_cutoff()))
+            )
+            if not queued or token != inbox_review_token(event):
+                raise DomainError(
+                    "operation_review_stale",
+                    "Платёжное событие изменилось. Обновите очередь и проверьте его заново.",
+                    409,
+                )
+            binding = inbox_review_binding(event)
+            self._acknowledge_marker(
+                session, actor, "inbox-review:", event_id, binding, "payment_event_reviewed", reason
+            )
+            return {"event_id": event_id, "acknowledged": True, "event_state": event.state}
 
     def health(self):
         from .operational_monitor import OperationalMonitor
@@ -1273,6 +1384,9 @@ class Admin:
                 "provider_operation_reviewed": "operations_manage",
                 "notification_delivery_reviewed": "operations_manage",
                 "checkout_reviewed": "operations_manage",
+                "job_reviewed": "operations_manage",
+                "order_reviewed": "operations_manage",
+                "payment_event_reviewed": "operations_manage",
             }.get(action, "settings_write")
             StaffPermissions(self.accounts).require_in(s, actor, capability, bot=True)
             # Website routes enforce fresh TOTP before reaching this shared audit layer.

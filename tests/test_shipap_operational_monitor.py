@@ -118,7 +118,8 @@ def test_owner_alert_counts_every_category_and_is_sent_once(monitor):
         )
         assert notice.account_id == ACCOUNT and notice.audience == "owner"
         assert notice.title == "Операции требуют внимания"
-        # The build has no operations queue page: no link and no button.
+        # No button: the queue link is in the text, and only with a public HTTPS address
+        # (test_operations_queue.py); this config has none.
         assert notice.target is None and notice.actions == []
         marker = session.get(Setting, "operational-alert:" + str(ACCOUNT))
         assert marker.value["labels"] == ["job:review:review"]
@@ -161,7 +162,7 @@ def test_unchanged_queue_is_not_repeated_hourly_and_own_alert_delivery_is_ignore
     assert monitor.service.notify_owner() == 1
 
 
-# Ours: the alert lists the newest records instead of linking to a queue page
+# Ours: the alert lists the newest records under the link to the queue page
 
 
 def test_alert_lists_the_ten_newest_records_and_the_rest_as_a_number(monitor):
