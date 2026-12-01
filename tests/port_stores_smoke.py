@@ -158,7 +158,7 @@ def main():
                     image,
                     "sh",
                     "-ec",
-                    "pip install -q --target /tmp/testdeps pytest pytest-asyncio 'fakeredis[lua]' >/tmp/testdeps.log 2>&1; "
+                    "pip install -q --target /tmp/testdeps pytest pytest-asyncio 'fakeredis[lua]' hypothesis >/tmp/testdeps.log 2>&1; "
                     "PYTHONPATH=/tmp/testdeps " + test_command,
                 )
             finally:
