@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import timedelta
+from decimal import Decimal
 
 from ...errors import InvalidInput, NotFound
 from ...models import (
@@ -11,6 +12,7 @@ from ...models import (
     Customer,
     LegalSet,
     LoadedSettings,
+    PaymentKind,
     Purpose,
     Quote,
     QuoteKind,
@@ -23,12 +25,24 @@ from ...models import (
     TgUser,
     TrialOffer,
 )
-from .state import Base, ShopState, store_path
+from ...money.balance import stars_for_kop
+from ...money.bonuses import split_bonus
+from ...money.referrals import discounted_kop, is_first_purchase, welcome_percent
+from ..data import MERCHANT_MIN_KOP
+from .ledgers import Ledgers
+from .state import ShopState, store_path
 
 QUOTE_TTL = timedelta(minutes=15)
+# What a paid order of each quote kind is as a payment (spec 3.3 payments.kind).
+ORDER_KINDS: dict[str, PaymentKind] = {
+    "purchase": "purchase",
+    "renewal": "renewal",
+    "upgrade": "upgrade",
+    "devices": "devices",
+}
 
 
-class ShopPorts(Base):
+class ShopPorts(Ledgers):
     # BotDirectory
 
     async def resolve(self, bot_id: str) -> BotHandle | None:
@@ -185,25 +199,41 @@ class ShopPorts(Base):
         return min(shop.tariffs, key=lambda t: t.tier_level)
 
     async def quote(self, s: ShopScope, customer_id: str, request: QuoteRequest) -> Quote:
-        """Deliberately simple prices; the real formula is `vless_shopbot_core.pricing` (spec 8.5)."""
+        """Deliberately simple prices; the real formula is `vless_shopbot_core.pricing` (spec 8.5).
+
+        The money parts follow the money rules: the welcome discount (`welcome_percent`) and
+        bonuses (`split_bonus`), so balance and bonus contracts see real amounts.
+        """
         shop = self._shop(s, "quote")
-        self._customer(shop, customer_id)
+        quote = self._price(shop, customer_id, request, self._id("quote"))
+        shop.quotes[quote.id] = (customer_id, quote)
+        return quote
+
+    def _price(self, shop: ShopState, customer_id: str, request: QuoteRequest, quote_id: str):
+        customer = self._customer(shop, customer_id)
         subscription = None
         if request.subscription_id is not None:
             subscription = self._subscription(shop, customer_id, request.subscription_id)
         kind: QuoteKind
         days = 0
-        stars: int | None = None
+        settings = shop.settings
+        rate = settings.payments.stars_rate if settings.payments.stars_enabled else None
+        by_stars = request.method == "stars"
+        if by_stars and rate is None:
+            raise InvalidInput("Оплата звёздами сейчас недоступна.")
+        exact: Decimal | int
         if request.purpose in ("new", "renew"):
             tariff_id = request.tariff_id or (subscription.tariff_id if subscription else None)
             tariff, option = self._option(shop, tariff_id, request.option_id)
-            devices = tariff.devices.extra_price_kop or 0
-            total = (option.price_kop or 0) + request.extra_devices * devices * option.months
-            kind, days, stars = (
-                ("purchase" if request.purpose == "new" else "renewal"),
-                option.days,
-                option.price_stars,
-            )
+            devices = request.extra_devices * (tariff.devices.extra_price_kop or 0) * option.months
+            if by_stars:
+                # spec 4.5: price_stars at the team's rate, extra devices already in rubles
+                if option.price_stars is None or rate is None:
+                    raise InvalidInput("Этот период звёздами не оплатить.")
+                exact = Decimal(option.price_stars) * rate * 100 + devices
+            else:
+                exact = (option.price_kop or 0) + devices
+            kind, days = ("purchase" if request.purpose == "new" else "renewal"), option.days
         elif request.purpose == "change":
             assert subscription is not None
             old = self._tariff(shop, subscription.tariff_id)
@@ -212,30 +242,62 @@ class ShopPorts(Base):
                 raise InvalidInput("Тарифы одного уровня не меняются.")
             if tariff.tier_level > old.tier_level:
                 kind = "upgrade"
-                total = max(0, self._month_price(tariff) - self._month_price(old))
+                exact = max(0, self._month_price(tariff) - self._month_price(old))
             else:
-                kind, total = "downgrade", 0
+                kind, exact = "downgrade", 0
         else:
             assert subscription is not None
             tariff = self._tariff(shop, subscription.tariff_id)
             if tariff.devices.extra_price_kop is None:
                 raise InvalidInput("Докупка устройств недоступна.")
-            kind, total = "devices", tariff.devices.extra_price_kop * request.extra_devices
-        quote = Quote(
-            id=self._id("quote"),
+            kind, exact = "devices", tariff.devices.extra_price_kop * request.extra_devices
+        # spec 3.3: only totals are rounded (half up); a discount line is the difference
+        total = discounted_kop(exact, Decimal(0))
+        lines = [QuoteLine(kind="base", amount_kop=total)]
+        if kind in ("purchase", "renewal"):
+            percent = welcome_percent(
+                settings.referrals,
+                referred=customer.referred_by_id is not None,
+                first_purchase=is_first_purchase(self._paid_kinds(shop, customer_id)),
+            )
+            after = discounted_kop(exact, percent)
+            if after != total:
+                lines.append(QuoteLine(kind="welcome", amount_kop=after - total))
+                total = after
+        bonus = 0
+        if request.use_bonus and kind != "downgrade" and total:
+            method = request.method if request.method in ("stars", "balance") else "merchant"
+            try:
+                split = split_bonus(
+                    total,
+                    self._bonus_balance(shop, customer_id),
+                    settings.referrals.bonus_cap,
+                    use_bonus=True,
+                    method=method,
+                    kind=ORDER_KINDS[kind],
+                    min_payment_kop=MERCHANT_MIN_KOP,
+                )
+            except ValueError:
+                split = None
+            if split is not None:
+                bonus, total = split.bonus_kop, split.payable_kop
+                if bonus:
+                    lines.append(QuoteLine(kind="bonus", amount_kop=-bonus))
+        stars = stars_for_kop(total, rate) if by_stars and rate is not None and total else None
+        return Quote(
+            id=quote_id,
             request=request,
             kind=kind,
             tariff_id=tariff.id,
-            lines=(QuoteLine(kind="base", amount_kop=total),),
+            lines=tuple(lines),
             total_kop=total,
             expires_at=self._now + QUOTE_TTL,
-            total_stars=stars if total else None,
+            total_stars=stars,
+            bonus_kop=bonus,
             grants_days=days,
             extra_devices=request.extra_devices,
             device_limit=tariff.devices.included + request.extra_devices,
         )
-        shop.quotes[quote.id] = (customer_id, quote)
-        return quote
 
     def _option(
         self, shop: ShopState, tariff_id: str | None, option_id: str | None

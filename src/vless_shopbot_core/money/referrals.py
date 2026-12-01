@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Literal
 
 from ..errors import Conflict, InsufficientFunds, InvalidInput, Stale
@@ -605,3 +605,17 @@ def welcome_percent(settings: ReferralSettings, *, referred: bool, first_purchas
     if settings.enabled and referred and first_purchase:
         return settings.welcome_percent
     return Decimal(0)
+
+
+def discounted_kop(amount: int | Decimal, percent: Decimal) -> int:
+    """`amount × (1 − percent / 100)` rounded to the kopeck half up (spec 3.3, 4.5).
+
+    Spec 3.3: only the total is rounded, `ROUND_HALF_UP` as in standalone; the discount line is
+    the difference between the amounts before and after it, never a separately rounded share.
+    `amount` may be an unrounded Decimal of kopecks, such as a stars price at the team's rate.
+    """
+    value = Decimal(amount)
+    if not value.is_finite() or value < 0:
+        raise ValueError(f"an amount is a finite non-negative number of kopecks, got {amount!r}")
+    exact = value * (100 - _percent(percent)) / 100
+    return int(exact.quantize(Decimal(1), rounding=ROUND_HALF_UP))

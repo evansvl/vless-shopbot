@@ -20,31 +20,32 @@ Rules the contracts encode, across ports:
 - money is integer kopecks, balances never go below zero, a payment is applied exactly once;
 - `TemporaryFailure` leaves the port and a failed call writes nothing.
 
-`TODO_1_7` lists the money rules of spec 4.13 and 4.14 that become contracts with row 1.7.
+The money rules of spec 4.13 and 4.14 are checked through the ports and through the harness
+hooks that stand for provider events and owner actions (`provider_event`, `decide_withdrawal`,
+`annul_referral`), which are not ports: the core never calls them.
 """
 
 from ... import PORTS_VERSION
-from . import customers, delivery, money, payments, shop, subscriptions
-from ._support import REGISTRY, Contract, NotApplicable, raises
+from . import customers, delivery, money, money_rules, payments, shop, subscriptions
+from ._support import REGISTRY, Contract, NotApplicable, failure_line, raises
 from .harness import Harness, Sent
-from .money import TODO_1_7
 
 CONTRACTS: tuple[Contract, ...] = tuple(REGISTRY)
 
 __all__ = [
     "CONTRACTS",
     "PORTS_VERSION",
-    "TODO_1_7",
     "Contract",
     "Harness",
     "NotApplicable",
     "Sent",
     "by_port",
+    "failure_line",
     "raises",
 ]
 
 # The modules register their contracts on import.
-_MODULES = (customers, delivery, money, payments, shop, subscriptions)
+_MODULES = (customers, delivery, money, money_rules, payments, shop, subscriptions)
 
 
 def by_port() -> dict[str, tuple[Contract, ...]]:

@@ -12,9 +12,9 @@ from vless_shopbot_core.testing import fakes
 from vless_shopbot_core.testing.contracts import (
     CONTRACTS,
     PORTS_VERSION,
-    TODO_1_7,
     NotApplicable,
     by_port,
+    failure_line,
     raises,
 )
 from vless_shopbot_core.testing.fakes import MemoryHarness, MemoryPlatform
@@ -36,10 +36,10 @@ def test_every_port_has_contracts():
     assert len(CONTRACT) == len(CONTRACTS), "contract ids repeat"
 
 
-def test_money_rules_of_row_1_7_are_listed():
-    assert len(TODO_1_7) >= 10
-    assert all(item.startswith("TODO(1.7) ") and "spec 4." in item for item in TODO_1_7)
-    assert len(set(TODO_1_7)) == len(TODO_1_7)
+def test_no_money_rule_is_left_as_a_todo():
+    import vless_shopbot_core.testing.contracts as contracts
+
+    assert not hasattr(contracts, "TODO_1_7")
 
 
 def test_memory_platform_fits_every_port():
@@ -108,7 +108,9 @@ class SeesForeignSubscriptions(MemoryPlatform):
 
 class SettlesTwice(MemoryPlatform):
     async def settle(self, s, payment_id, fact):
-        self._shop(s).payments[payment_id].settlement = None
+        row = self._shop(s).payments[payment_id]
+        row.settlement = None
+        row.payment = replace(row.payment, status="pending")
         return await super().settle(s, payment_id, fact)
 
 
@@ -118,18 +120,6 @@ class SwallowsFailures(MemoryPlatform):
             await super().to_customer(s, customer_id, message, request_key)
         except TemporaryFailure:
             self._shop(s).sent.append(Sent(customer_id, request_key, "lost"))
-
-
-class NoHold(MemoryPlatform):
-    def _referral_entry(self, shop, customer_id, kind, amount):
-        if kind == "reward":
-            super()._referral_entry(shop, customer_id, kind, amount)
-
-
-class Overdraws(MemoryPlatform):
-    @staticmethod
-    def _balance(shop, customer_id):
-        return 10**9
 
 
 class LeaksPayments(MemoryPlatform):
@@ -151,29 +141,32 @@ class TrialEveryTime(MemoryPlatform):
         return await super().start_trial(s, customer_id, request_key)
 
 
+# Each entry: the broken fake, the contract it must fail, and a piece of the contract line where
+# it fails (`failure_line`). Money contracts have their own list in test_contracts_money_mutants.
+BROKEN = [
+    (OpenTwice, "Payments.open_repeats_by_request_key", "request_key was checked again"),
+    (NoReuse, "Payments.pending_invoice_is_reused_for_15_minutes", "again.id == first.id"),
+    (HidesWarnings, "SettingsSource.invalid_stored_value_is_kept_with_a_warning", "trial.days"),
+    (SeesForeignSubscriptions, "Subscriptions.foreign_subscription_is_invisible", "is None"),
+    (SettlesTwice, "Payments.settle_extends_exactly_once", "again.repeated"),
+    (SettlesTwice, "Payments.concurrent_settles_extend_once", "[False, True]"),
+    (SwallowsFailures, "Outbox.temporary_failure_loses_nothing", "raises(TemporaryFailure)"),
+    (LeaksPayments, "Payments.for_payer_finds_only_the_payers_payment", "is None"),
+    (TrialEveryTime, "Subscriptions.trial_is_granted_once_per_customer", "raises(Conflict)"),
+    (TrialEveryTime, "Subscriptions.concurrent_trials_grant_one", "len(refused) == 1"),
+]
+
+
 @pytest.mark.parametrize(
-    "platform, contract",
-    [
-        (OpenTwice, "Payments.open_repeats_by_request_key"),
-        (NoReuse, "Payments.pending_invoice_is_reused_for_15_minutes"),
-        (HidesWarnings, "SettingsSource.invalid_stored_value_is_kept_with_a_warning"),
-        (SeesForeignSubscriptions, "Subscriptions.foreign_subscription_is_invisible"),
-        (SettlesTwice, "Payments.settle_extends_exactly_once"),
-        (SettlesTwice, "Payments.concurrent_settles_extend_once"),
-        (SwallowsFailures, "Outbox.temporary_failure_loses_nothing"),
-        (NoHold, "Referrals.withdrawal_holds_and_cancel_releases"),
-        (Overdraws, "Balance.pay_without_funds_reports_the_shortfall"),
-        (Overdraws, "Balance.concurrent_pays_never_overdraw"),
-        (LeaksPayments, "Payments.for_payer_finds_only_the_payers_payment"),
-        (TrialEveryTime, "Subscriptions.trial_is_granted_once_per_customer"),
-        (TrialEveryTime, "Subscriptions.concurrent_trials_grant_one"),
-    ],
-    ids=lambda value: value if isinstance(value, str) else value.__name__,
+    "platform, contract, where",
+    BROKEN,
+    ids=lambda value: value.__name__ if isinstance(value, type) else None,
 )
-async def test_contract_catches_a_broken_implementation(platform, contract):
-    harness = MemoryHarness(platform())
-    with pytest.raises(AssertionError):
-        await CONTRACT[contract].run(harness)
+async def test_contract_catches_a_broken_implementation(platform, contract, where):
+    with pytest.raises(AssertionError) as error:
+        await CONTRACT[contract].run(MemoryHarness(platform()))
+    line = failure_line(error.value)
+    assert where in line, (line, str(error.value))
 
 
 def test_fakes_module_exports():

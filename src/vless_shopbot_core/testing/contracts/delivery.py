@@ -72,7 +72,7 @@ async def schedule_is_idempotent(h: Harness) -> None:
     s = await h.new_shop()
     b = h.backends(s)
     c = await customer(h, s)
-    payment = await open_payment(b, s, c, await new_quote(b, s, c.id), "stars")
+    payment = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
     job = JobRequest(kind="stars_scan", payment_id=payment.id, run_at=b.clock.now())
     before = (await h.jobs(s)).count(job)
     await b.jobs.schedule(s, job)

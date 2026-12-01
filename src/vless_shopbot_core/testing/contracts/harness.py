@@ -14,7 +14,9 @@ The standard shop that `new_shop` creates, «Example VPN»:
 - every period costs more than 100 ₽; the lowest tariff's first period costs less than 1 000 ₽;
 - at least one merchant method; the main balance is off (spec 4.13: with it on, orders are paid
   only from the balance); switched on, it takes merchant topups from 100 ₽;
-- referrals are on with withdrawal by `card` and `sbp`, the minimum for `card` above 50 ₽ and at most 100 ₽.
+- referrals are on with withdrawal by `card` and `sbp`, the minimum for `card` above 50 ₽ and
+  at most 100 ₽; three referral levels; an invited customer's first purchase gets a welcome
+  discount above 0 %, shown as a `welcome` quote line; bonuses may pay up to 100 % of an order.
 
 Contracts change settings only through `store_raw_setting` with valid values.
 
@@ -59,7 +61,10 @@ class Harness(Protocol):
         ...
 
     def operations(self, s: ShopScope) -> OperationsQueue | None:
-        """The operations queue of the shop; None if the harness cannot seed records."""
+        """The operations queue of the shop; None if the harness cannot seed records.
+
+        The manual-review contracts need it: a dispute after a won one must appear there.
+        """
         ...
 
     async def advance(self, delta: timedelta) -> None:
@@ -92,6 +97,67 @@ class Harness(Protocol):
 
     async def credit_referral(self, s: ShopScope, customer_id: str, amount_kop: int) -> None:
         """A referral reward on the customer's referral balance."""
+        ...
+
+    async def provider_event(
+        self, s: ShopScope, payment_id: str, kind: str, ref: str, amount_kop: int
+    ) -> None:
+        """The payment provider reports a merchant payment's refund, dispute or won dispute.
+
+        `kind` is refund, dispute or dispute_won; `ref` is the provider's refund or dispute id
+        (for dispute_won, the id of the dispute that was won). The implementation handles it as
+        its webhook or payment worker does: one operation, a repeat writes nothing, and a
+        dispute after a won one goes to the operations queue as `manual_review`.
+        """
+        ...
+
+    async def topup_shortfall(self, s: ShopScope, payment_id: str) -> int:
+        """`balance_shortfall_kop` of a topup: reversed money the balance no longer had (4.13)."""
+        ...
+
+    async def refund_to_balance(
+        self, s: ShopScope, payment_id: str, amount_kop: int, refund_id: str
+    ) -> None:
+        """The owner refunds part of a balance payment back to the balance (spec 4.13)."""
+        ...
+
+    async def adjust_balance(
+        self, s: ShopScope, customer_id: str, delta_kop: int, comment: str, ref: str
+    ) -> None:
+        """The owner changes a customer's balance by hand, with a comment (spec 4.13)."""
+        ...
+
+    async def reassign_subscription(
+        self, s: ShopScope, subscription_id: str, customer_id: str
+    ) -> None:
+        """The owner moves a subscription to another customer of the bot (spec 4.4).
+
+        Its payments move with it; their payer and whose balance was charged stay.
+        """
+        ...
+
+    async def set_payer(self, s: ShopScope, payment_id: str, tg_user_id: int) -> None:
+        """Another Telegram account is the payer of this payment (spec 3.3 payer_tg_user_id).
+
+        For the withdrawal flags: in hosted the payer stays when a subscription moves to
+        another user (spec 4.4); an implementation may set it directly in its tables.
+        """
+        ...
+
+    async def cancel_payment(self, s: ShopScope, payment_id: str) -> None:
+        """The system cancels a pending payment: its link expired or the provider said so."""
+        ...
+
+    async def decide_withdrawal(
+        self, s: ShopScope, withdrawal_id: str, action: str, reason: str | None = None
+    ) -> None:
+        """The owner marks a withdrawal request paid or rejects it (`paid` or `reject`)."""
+        ...
+
+    async def annul_referral(
+        self, s: ShopScope, payment_id: str, customer_id: str, level: int, comment: str
+    ) -> None:
+        """The owner annuls the referral accrual of one payment and level (spec 4.14)."""
         ...
 
     async def add_operation(self, s: ShopScope, record: OperationRecord) -> None:

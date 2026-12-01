@@ -13,7 +13,6 @@ from ...models import (
     Device,
     InvoiceState,
     JobRequest,
-    LedgerEntry,
     LegalSet,
     LoadedSettings,
     Payment,
@@ -26,6 +25,9 @@ from ...models import (
     Ticket,
     WithdrawalRequest,
 )
+from ...money.balance import BalanceEntry, RefundEvent, ThenPaySnapshot
+from ...money.bonuses import BonusEntry
+from ...money.referrals import JournalEntry
 from ...operations import OperationRecord, ResolutionEntry
 from ...settings import ShopSettings
 from ...settings.validation import load_stored
@@ -38,6 +40,22 @@ class PaymentRow:
     customer_id: str
     settlement: Settlement | None = None
     tg_charge_id: str | None = None
+    spend: BonusEntry | None = None  # bonuses reserved for this payment (spec 4.5)
+    then_pay: ThenPaySnapshot | None = None  # «top up and pay» snapshot of a topup (spec 4.13)
+    credit_kop: int = 0  # what a topup credits to the main balance
+    accrual_kop: int = 0  # rubles a referral accrual counts from (spec 4.5: stars in rubles)
+    balance_shortfall_kop: int = 0  # topup money already spent when it was reversed (4.13)
+    refunded_kop: int = 0  # refunded to the balance by the owner, for a balance payment (4.13)
+    paid_at: datetime | None = None  # when the payment succeeded
+
+
+@dataclass(frozen=True)
+class Row[E]:
+    """A journal row as stored: the entry, its id and when it was written."""
+
+    entry: E
+    id: str
+    at: datetime
 
 
 @dataclass
@@ -72,10 +90,13 @@ class ShopState:
     promos: dict[str, Promo] = field(default_factory=dict)
     promo_used: set[tuple[str, str]] = field(default_factory=set)
     pending_promo: dict[str, str] = field(default_factory=dict)
-    balance_ledger: dict[str, list[LedgerEntry]] = field(default_factory=dict)
-    bonus_ledger: dict[str, list[LedgerEntry]] = field(default_factory=dict)
-    # Referral journal per customer: (kind, signed amount in kopecks).
-    referral_ledger: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
+    # Journals of spec 3.3: balance_ledger, the spend rows of bonus_ledger, and the referral rows
+    # of bonus_ledger and referral_ledger (`money.referrals.JournalEntry`).
+    balance_rows: list[Row[BalanceEntry]] = field(default_factory=list)
+    bonus_rows: list[Row[BonusEntry]] = field(default_factory=list)
+    journal_rows: list[Row[JournalEntry]] = field(default_factory=list)
+    # payment_refund_events: (payment id, ref) -> event (spec 3.3, 4.13, 4.14).
+    refund_events: dict[tuple[str, str], RefundEvent] = field(default_factory=dict)
     # Payout details by (customer id, method): (details, hint, updated_at).
     payout: dict[tuple[str, str], tuple[str, str, datetime]] = field(default_factory=dict)
     withdrawals: dict[str, tuple[str, WithdrawalRequest]] = field(default_factory=dict)

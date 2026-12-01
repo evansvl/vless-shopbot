@@ -39,7 +39,7 @@ async def open_repeats_by_request_key(h: Harness) -> None:
     s = await h.new_shop()
     b = h.backends(s)
     c = await customer(h, s)
-    quote = await new_quote(b, s, c.id)
+    quote = await new_quote(b, s, c.id, method="stars")
     request = PaymentRequest(request_key=key(s), quote_id=quote.id, method="stars")
     first = await b.payments.open(s, c.id, request)
     again = await b.payments.open(s, c.id, request)
@@ -99,7 +99,7 @@ async def pending_invoice_is_reused_for_15_minutes(h: Harness) -> None:
     await h.advance(timedelta(minutes=10))
     again = await open_payment(b, s, c, await new_quote(b, s, c.id))
     assert again.id == first.id, "the same order within 15 minutes reuses the invoice"
-    stars = await open_payment(b, s, c, await new_quote(b, s, c.id), "stars")
+    stars = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
     assert stars.id != first.id, "another method is another invoice"
     await h.advance(timedelta(minutes=6))
     later = await open_payment(b, s, c, await new_quote(b, s, c.id))
@@ -114,7 +114,7 @@ async def orders_are_paid_from_the_balance_when_it_is_on(h: Harness) -> None:
     c = await customer(h, s)
     for method in ("merchant", "stars"):
         with raises(Conflict) as caught:
-            await open_payment(b, s, c, await new_quote(b, s, c.id), method)
+            await open_payment(b, s, c, await new_quote(b, s, c.id, method=method), method)
         assert getattr(caught.value, "code", None) == "balance_only"
     assert await b.subscriptions.list(s, c.id) == []
 
@@ -124,7 +124,7 @@ async def for_payer_finds_only_the_payers_payment(h: Harness) -> None:
     s, other = await h.new_shop(), await h.new_shop()
     b = h.backends(s)
     c = await customer(h, s)
-    payment = await open_payment(b, s, c, await new_quote(b, s, c.id), "stars")
+    payment = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
     assert c.tg_user_id is not None
     found = await b.payments.for_payer(s, payment.id, c.tg_user_id)
     assert found is not None and found.id == payment.id
@@ -185,7 +185,7 @@ async def settle_survives_a_temporary_failure(h: Harness) -> None:
     s = await h.new_shop()
     b = h.backends(s)
     c = await customer(h, s)
-    payment = await open_payment(b, s, c, await new_quote(b, s, c.id), "stars")
+    payment = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
     confirmed = fact(payment, b.clock.now())
     await h.fail_next(s, "settle")
     with raises(TemporaryFailure):
@@ -213,7 +213,7 @@ async def stars_refund_is_recorded_once(h: Harness) -> None:
     s = await h.new_shop()
     b = h.backends(s)
     c = await customer(h, s)
-    payment = await open_payment(b, s, c, await new_quote(b, s, c.id), "stars")
+    payment = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
     charge = f"stxExampleRefund{payment.id}"
     await b.payments.settle(s, payment.id, fact(payment, b.clock.now(), charge))
     with raises(NotFound):

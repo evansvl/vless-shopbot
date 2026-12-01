@@ -27,14 +27,16 @@ from ...models import (
     Subscription,
     TariffGroup,
 )
+from ...money.referrals import is_first_purchase
 from ..data import SUBSCRIPTION_URL
-from .state import Base, ShopState
+from .ledgers import Ledgers
+from .state import ShopState
 
 CLAIM_ATTEMPTS = 5
 CLAIM_WINDOW = timedelta(days=1)
 
 
-class SubscriptionPorts(Base):
+class SubscriptionPorts(Ledgers):
     # Shared rules of the fakes
 
     def _check_can_buy(self, shop: ShopState, customer: Customer, new: bool) -> None:
@@ -226,6 +228,14 @@ class SubscriptionPorts(Base):
             raise InvalidInput("Промокод не найден или больше не действует.")
         if (customer_id, promo.code) in shop.promo_used:
             raise InvalidInput("Этот промокод уже применён.")
+        if promo.audience == "first_purchase" and not is_first_purchase(
+            self._paid_kinds(shop, customer_id)
+        ):
+            raise InvalidInput("Этот промокод только для первой покупки.")
+        if promo.audience == "renewal" and not any(
+            owner == customer_id for owner, _ in shop.subscriptions.values()
+        ):
+            raise InvalidInput("Этот промокод только для продления.")
         return promo
 
     async def active(self, s: ShopScope, customer_id: str) -> Promo | None:

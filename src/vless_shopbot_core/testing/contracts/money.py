@@ -1,7 +1,6 @@
-"""Contracts of Balance and Referrals that do not depend on the money rules of row 1.7.
+"""Contracts of Balance and Referrals: balances, topups, payments from the balance, withdrawal.
 
-The rules of spec 4.13 and 4.14 that 1.7 brings (accruals by levels, reversals, bonuses,
-«top up and pay») are listed in `TODO_1_7` and become contracts with that row.
+The money rules of row 1.7 (accruals, reversals, bonuses, «top up and pay») are in `money_rules`.
 """
 
 from __future__ import annotations
@@ -24,49 +23,6 @@ TOPUP_KOP = 100_000
 SMALL_TOPUP_KOP = 10_000  # 100 ₽: the standard shop accepts it and sells nothing that cheap
 # A Luhn-valid test card number: the hint may show only its last four digits.
 CARD = "4111 1111 1111 1111"
-
-TODO_1_7: tuple[str, ...] = (
-    "TODO(1.7) Referrals: each successful external payment or topup accrues the percent of every "
-    "level 1-3 up the referred_by chain, to bonuses or to the referral balance by the withdrawal "
-    "setting (spec 4.14)",
-    "TODO(1.7) Referrals: a refund or dispute reverses every accrual of that payment with a "
-    "mirror entry in the same journal, for the same customer and amount, without reading the "
-    "current settings or chain (spec 4.14)",
-    "TODO(1.7) Referrals: an owner's annulment and a later system reversal of the same payment and "
-    "level reverse once (shared uniqueness key, spec 4.14)",
-    "TODO(1.7) Referrals: the sum of referral journal entries equals referral_balance_kop after "
-    "any sequence of operations (property test, spec 4.14)",
-    "TODO(1.7) Referrals: paid and rejected leave pending exactly once under a race with "
-    "cancel_withdrawal; rejected releases the hold (spec 4.14)",
-    "TODO(1.7) Referrals: earned_kop per level in ReferralInfo equals the accruals minus "
-    "reversals of that level (spec 4.14)",
-    "TODO(1.7) Balance: a balance payment accrues no referral reward a second time (spec 4.14)",
-    "TODO(1.7) Balance.topup with then_pay_quote_id: a new «top up and pay» cancels the previous "
-    "pending one; then_pay runs only on pending -> succeeded when the requote matches the "
-    "snapshot, otherwise the money stays on the balance (spec 4.13)",
-    "TODO(1.7) Balance: bonuses on a balance payment follow bonus_cap and are charged in the same "
-    "operation (spec 4.13, 4.5)",
-    "TODO(1.7) Payments: bonuses are reserved on open (spend), released on cancel "
-    "(spend_release) and spent again on a late success (spend_late); a negative bonus balance "
-    "pays nothing (spec 4.5)",
-    "TODO(1.7) Payments.redeem: an order fully covered by bonuses is a bonus payment that "
-    "succeeds at once (spec 4.5)",
-    "TODO(1.7) Balance: a refund of a topup writes a reversal capped by the remaining balance and "
-    "records the shortfall (spec 4.13)",
-    "TODO(1.7) Balance.history: bonus entries interleave with balance entries, newest first "
-    "(spec 4.13)",
-    "TODO(1.7) Balance: with the balance on, every order kind (purchase, renewal, change, extra "
-    "devices) goes through Balance.pay or «top up and pay», never an external invoice (spec 4.13)",
-    "TODO(1.7) Balance.topup: the minimum is min_payment_kop by merchant link and 1 star by stars "
-    "(spec 4.13)",
-    "TODO(1.7) Balance.topup: no discounts, promo codes or bonuses apply to a topup (spec 4.13)",
-    "TODO(1.7) Promos and welcome discount: «first purchase» ignores topups and counts balance "
-    "payments (spec 4.5, 4.13)",
-    "TODO(1.7) Catalog.quote: the welcome discount applies to an order paid from the balance "
-    "(spec 4.13)",
-    "TODO(1.7) Referrals: with withdrawal off new rewards go to bonuses, while the referral "
-    "balance left stays withdrawable (spec 4.14)",
-)
 
 
 async def _balance_shop(h: Harness):
@@ -339,14 +295,14 @@ async def withdrawal_of_another_customer_is_not_found(h: Harness) -> None:
 async def concurrent_withdrawals_hold_once(h: Harness) -> None:
     s, b, referrals, c = await _referral_ready(h, 50_000)
     results = await asyncio.gather(
-        referrals.request_withdrawal(s, c.id, "card", 30_000, key(s)),
-        referrals.request_withdrawal(s, c.id, "card", 30_000, key(s)),
+        referrals.request_withdrawal(s, c.id, "card", 20_000, key(s)),
+        referrals.request_withdrawal(s, c.id, "card", 20_000, key(s)),
         return_exceptions=True,
     )
     made = [r for r in results if isinstance(r, WithdrawalRequest)]
     assert len(made) == 1, results
-    assert all(isinstance(r, (Conflict, InsufficientFunds)) for r in results if r not in made)
-    assert (await referrals.info(s, c.id)).referral_balance_kop == 20_000
+    assert all(isinstance(r, Conflict) for r in results if r not in made), results
+    assert (await referrals.info(s, c.id)).referral_balance_kop == 30_000
 
 
 @contract("Referrals")

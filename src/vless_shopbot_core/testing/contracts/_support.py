@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import itertools
+import traceback
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 
 from ...models import (
     Customer,
@@ -73,6 +75,21 @@ def raises(*expected: type[BaseException]) -> Iterator[Raised]:
         return
     names = ", ".join(e.__name__ for e in expected)
     raise AssertionError(f"expected {names}, nothing was raised")
+
+
+def failure_line(error: BaseException) -> str:
+    """The contract's own source line where `error` came from; "" if none.
+
+    Lets a test of a deliberately broken implementation check that the contract failed at the
+    rule it is about, not somewhere on the way there.
+    """
+    here = Path(__file__).parent
+    frames = [
+        frame
+        for frame in traceback.extract_tb(error.__traceback__)
+        if Path(frame.filename).parent == here and Path(frame.filename).name != "_support.py"
+    ]
+    return (frames[-1].line or "") if frames else ""
 
 
 _tg_ids = itertools.count(500_000_001)
@@ -173,7 +190,8 @@ async def buy(
 ) -> tuple[Payment, Settlement]:
     """A new subscription paid by merchant link or stars and settled."""
     b = h.backends(s)
-    payment = await open_payment(b, s, c, await new_quote(b, s, c.id), method)
+    quote = await new_quote(b, s, c.id, method=method)  # a stars order is priced in stars
+    payment = await open_payment(b, s, c, quote, method)
     settlement = await b.payments.settle(s, payment.id, fact(payment, b.clock.now()))
     assert settlement.subscription_id is not None
     return payment, settlement

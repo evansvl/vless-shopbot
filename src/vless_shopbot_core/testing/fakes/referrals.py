@@ -1,8 +1,7 @@
 """Fake referral screen, payout details and withdrawal requests (spec 4.14).
 
-Accruals by levels and their reversal are money rules of row 1.7 (`contracts.TODO_1_7`). Here
-the referral balance only grows through `MemoryHarness.credit_referral` and moves by hold and
-release of a withdrawal.
+Accruals and reversals are written where payments succeed and are refunded (`payments`);
+here are the screen, the details, the hold and the decisions, all by `money.referrals`.
 """
 
 from __future__ import annotations
@@ -11,16 +10,29 @@ import re
 from dataclasses import replace
 from datetime import datetime
 
-from ...errors import Conflict, InsufficientFunds, InvalidInput, NotFound, Stale
+from ...errors import InvalidInput, NotFound
 from ...models import (
     PayoutDetailsHint,
     PayoutMethod,
     ReferralInfo,
     ReferralLevel,
     ShopScope,
+    WithdrawalFlag,
     WithdrawalRequest,
 )
-from .state import Base, ShopState
+from ...money.referrals import (
+    ACCRUAL_KIND,
+    JournalEntry,
+    RewardSource,
+    WithdrawalAction,
+    annul,
+    decide_withdrawal,
+    earned_by_level,
+    withdrawal_flags,
+    withdrawal_hold,
+)
+from .ledgers import Ledgers
+from .state import ShopState
 
 
 def _luhn(digits: str) -> bool:
@@ -53,28 +65,29 @@ def payout_hint(method: PayoutMethod, details: str) -> str:
     return f"{text[:4]}…{text[-4:]}"
 
 
-class ReferralPorts(Base):
-    def _referral_balance(self, shop: ShopState, customer_id: str) -> int:
-        return sum(amount for _, amount in shop.referral_ledger.get(customer_id, []))
-
-    def _referral_entry(self, shop: ShopState, customer_id: str, kind: str, amount: int) -> None:
-        shop.referral_ledger.setdefault(customer_id, []).append((kind, amount))
-
+class ReferralPorts(Ledgers):
     async def info(self, s: ShopScope, customer_id: str) -> ReferralInfo:
-        """Own code, levels with invited counts and balances; earned sums come in 1.7."""
+        """Own code, levels with invited counts and earnings, balances (spec 4.14)."""
         shop = self._shop(s, "info")
         customer = self._customer(shop, customer_id)
         settings = shop.settings.referrals
+        earned = earned_by_level(self._journal(shop), customer_id)
         levels, invited = [], {customer_id}
         for number, percent in enumerate(settings.levels, start=1):
             invited = {c.id for c in shop.customers.values() if c.referred_by_id in invited}
-            levels.append(ReferralLevel(level=number, percent=percent, invited=len(invited)))
-        bonus = sum(e.amount_kop for e in shop.bonus_ledger.get(customer_id, []))
+            levels.append(
+                ReferralLevel(
+                    level=number,
+                    percent=percent,
+                    invited=len(invited),
+                    earned_kop=earned[number],
+                )
+            )
         return ReferralInfo(
             ref_code=customer.ref_code,
             levels=tuple(levels),
             payout="withdrawal" if settings.withdrawal.enabled else "bonus",
-            bonus_balance_kop=bonus,
+            bonus_balance_kop=self._bonus_balance(shop, customer_id),
             referral_balance_kop=self._referral_balance(shop, customer_id),
             welcome_percent=settings.welcome_percent,
         )
@@ -123,28 +136,32 @@ class ReferralPorts(Base):
 
         def make() -> WithdrawalRequest:
             self._customer(shop, customer_id)
-            if any(
-                owner == customer_id and w.status == "pending"
-                for owner, w in shop.withdrawals.values()
-            ):
-                raise Conflict("Заявка на вывод уже в работе.", "withdrawal_pending")
             saved = shop.payout.get((customer_id, method))
-            if saved is None:
-                raise InvalidInput("Сначала привяжите реквизиты.")
-            if amount_kop < shop.settings.referrals.withdrawal.min_kop.for_method(method):
-                raise InvalidInput("Сумма меньше минимальной для этого способа.")
-            balance = self._referral_balance(shop, customer_id)
-            if balance < amount_kop:
-                raise InsufficientFunds(amount_kop - balance)
+            withdrawal_id = self._id("withdrawal")
+            hold = withdrawal_hold(
+                customer_id=customer_id,
+                withdrawal_id=withdrawal_id,
+                method=method,
+                amount_kop=amount_kop,
+                balance_kop=self._referral_balance(shop, customer_id),
+                settings=shop.settings.referrals.withdrawal,
+                has_details=saved is not None,
+                has_pending=any(
+                    owner == customer_id and w.status == "pending"
+                    for owner, w in shop.withdrawals.values()
+                ),
+            )
+            assert saved is not None
             request = WithdrawalRequest(
-                id=self._id("withdrawal"),
+                id=withdrawal_id,
                 method=method,
                 amount_kop=amount_kop,
                 status="pending",
                 details_hint=saved[1],
                 created_at=self._now,
+                flags=self._flags(shop, customer_id),
             )
-            self._referral_entry(shop, customer_id, "hold", -amount_kop)
+            self._write_journal(shop, [hold])
             shop.withdrawals[request.id] = (customer_id, request)
             return request
 
@@ -161,12 +178,99 @@ class ReferralPorts(Base):
             row = shop.withdrawals.get(withdrawal_id)
             if row is None or row[0] != customer_id:
                 raise NotFound("Заявка не найдена.")
-            request = row[1]
-            if request.status != "pending":
-                raise Stale()
-            cancelled = replace(request, status="cancelled", decided_at=self._now)
-            self._referral_entry(shop, customer_id, "release", request.amount_kop)
-            shop.withdrawals[withdrawal_id] = (customer_id, cancelled)
-            return cancelled
+            return self._decide(shop, withdrawal_id, "cancel", None)
 
         return self._once(shop, "cancel_withdrawal", request_key, make)
+
+    def _flags(self, shop: ShopState, customer_id: str) -> tuple[WithdrawalFlag, ...]:
+        """Hints for the owner from the payments that accrued to the requester (spec 4.14)."""
+        accrued: dict[str, int] = {}
+        for e in self._journal(shop):
+            if e.customer_id == customer_id and e.kind == ACCRUAL_KIND[e.journal]:
+                assert e.payment_id is not None
+                accrued[e.payment_id] = accrued.get(e.payment_id, 0) + e.amount_kop
+        sources = []
+        for payment_id, reward in accrued.items():
+            row = shop.payments.get(payment_id)
+            if row is None:
+                continue  # a made-up reward of `credit_referral`
+            sources.append(
+                RewardSource(
+                    invitee_id=row.customer_id,
+                    payer_tg_user_id=row.payment.payer_tg_user_id,
+                    paid_at=row.paid_at or row.payment.created_at,
+                    reward_kop=reward,
+                    refunded=any(pid == payment_id for pid, _ in shop.refund_events),
+                )
+            )
+        return withdrawal_flags(
+            requester_tg_user_id=shop.customers[customer_id].tg_user_id,
+            sources=sources,
+            now=self._now,
+        )
+
+    def _decide(
+        self, shop: ShopState, withdrawal_id: str, action: WithdrawalAction, reason: str | None
+    ) -> WithdrawalRequest:
+        """pending → paid, rejected or cancelled by `decide_withdrawal` (spec 4.14)."""
+        customer_id, request = shop.withdrawals[withdrawal_id]
+        decision = decide_withdrawal(
+            request.status,
+            action,
+            customer_id=customer_id,
+            withdrawal_id=withdrawal_id,
+            amount_kop=request.amount_kop,
+            reason=reason,
+        )
+        decided = replace(
+            request,
+            status=decision.status,
+            decided_at=self._now,
+            reason=reason if action == "reject" else None,
+        )
+        self._write_journal(shop, [decision.entry])
+        shop.withdrawals[withdrawal_id] = (customer_id, decided)
+        return decided
+
+    def owner_decides_withdrawal(
+        self, s: ShopScope, withdrawal_id: str, action: WithdrawalAction, reason: str | None
+    ) -> WithdrawalRequest:
+        """The owner's «Выплачено» or «Отказ» (spec 4.14); not a port: web panel or cabinet."""
+        shop = self._shop(s)
+        if withdrawal_id not in shop.withdrawals:
+            raise NotFound("Заявка не найдена.")
+        return self._decide(shop, withdrawal_id, action, reason)
+
+    def owner_annuls(
+        self, s: ShopScope, payment_id: str, customer_id: str, level: int, comment: str
+    ) -> None:
+        """The owner annuls one accrual (spec 4.14 `referral-reversals`); not a port."""
+        shop = self._shop(s)
+        entries = self._journal(shop, payment_id)
+        accrual = next(
+            (
+                e
+                for e in entries
+                if e.kind == ACCRUAL_KIND[e.journal]
+                and e.customer_id == customer_id
+                and e.level == level
+            ),
+            None,
+        )
+        if accrual is None:
+            raise NotFound("Начисление не найдено.")
+        self._write_journal(shop, [annul(accrual, entries, comment=comment, actor="owner")])
+
+    def credit_referral(self, s: ShopScope, customer_id: str, amount_kop: int) -> None:
+        """A reward on the referral balance from a made-up payment of an invited customer."""
+        shop = self._shop(s)
+        self._customer(shop, customer_id)
+        entry = JournalEntry(
+            journal="referral",
+            kind="reward",
+            customer_id=customer_id,
+            amount_kop=amount_kop,
+            level=1,
+            payment_id=self._id("example-payment"),
+        )
+        self._write_journal(shop, [entry])

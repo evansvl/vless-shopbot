@@ -5,17 +5,21 @@ and `Clock`: port method names never repeat, so it fits every field. It keeps ma
 bots, and every call reads and writes only the shop of its `ShopScope`. Each call runs without
 awaiting anything, so it is atomic under asyncio like one database transaction.
 
-The fakes are deliberately simple: prices are not the real formula of `pricing`, the panel
-answers at once, money rules of spec 4.13 and 4.14 come with row 1.7. They satisfy the contracts
-in `testing.contracts`, and `MemoryHarness` is the harness those contracts run on.
+The fakes are deliberately simple: prices are not the real formula of `pricing` and the panel
+answers at once. Money is not simplified: every decision of spec 4.13 and 4.14 comes from
+`vless_shopbot_core.money`, the fakes only store its rows. They satisfy the contracts in
+`testing.contracts`, and `MemoryHarness` is the harness those contracts run on. Provider events
+and owner actions, which are not ports, are plain methods here (`provider_event`,
+`cancel_payment`, `owner_decides_withdrawal`, `owner_annuls`).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
 
-from ...models import CAPABILITIES, Device, JobRequest, Promo, ShopScope
+from ...models import CAPABILITIES, Device, JobRequest, Promo, ShopScope, TariffGroup
 from ...operations import OperationRecord
 from ...ports import Backends
 from .. import data
@@ -25,7 +29,7 @@ from .delivery import DeliveryPorts
 from .payments import PaymentPorts
 from .referrals import ReferralPorts, payout_hint
 from .shop import ShopPorts
-from .state import ShopState
+from .state import ShopState, store_path
 
 __all__ = [
     "MemoryHarness",
@@ -43,8 +47,15 @@ class MemoryPlatform(ShopPorts, PaymentPorts, ReferralPorts, DeliveryPorts):
         self,
         now: datetime = data.T0,
         capabilities: frozenset[str] | set[str] = frozenset(CAPABILITIES),
+        *,
+        tariffs: tuple[TariffGroup, ...] = data.TARIFFS,
+        settings: Mapping[str, object] | None = None,
     ):
+        """`tariffs` and `settings` (dotted paths of stored values) vary the standard shop
+        within what `contracts.Harness` allows, to show the contracts do not lean on one price."""
         super().__init__(now, frozenset(capabilities))
+        self._tariffs = tariffs
+        self._settings_patch = dict(settings or {})
 
     def add_shop(self) -> ShopScope:
         """A new standard shop (`contracts.Harness`) with its own bot; the scope is hosted-like."""
@@ -56,12 +67,15 @@ class MemoryPlatform(ShopPorts, PaymentPorts, ReferralPorts, DeliveryPorts):
             bot_code=f"exm{number:03d}",
             tg_bot_id=7_000_000_000 + number,
         )
-        self._shops[scope.shop_id] = ShopState(
+        shop = ShopState(
             scope=scope,
             stored=data.settings().model_dump(),
             legal=data.legal_set(),
-            tariffs=data.TARIFFS,
+            tariffs=self._tariffs,
         )
+        for path, value in self._settings_patch.items():
+            store_path(shop, path, value)
+        self._shops[scope.shop_id] = shop
         return scope
 
     def state(self, s: ShopScope) -> ShopState:
@@ -141,8 +155,46 @@ class MemoryHarness:
         self.platform.state(s).promos[code] = replace(promo, code=code)
 
     async def credit_referral(self, s: ShopScope, customer_id: str, amount_kop: int) -> None:
-        shop = self.platform.state(s)
-        shop.referral_ledger.setdefault(customer_id, []).append(("reward", amount_kop))
+        self.platform.credit_referral(s, customer_id, amount_kop)
+
+    async def provider_event(
+        self, s: ShopScope, payment_id: str, kind: str, ref: str, amount_kop: int
+    ) -> None:
+        self.platform.provider_event(s, payment_id, kind, ref, amount_kop)  # type: ignore[arg-type]
+
+    async def topup_shortfall(self, s: ShopScope, payment_id: str) -> int:
+        return self.platform.topup_shortfall(s, payment_id)
+
+    async def refund_to_balance(
+        self, s: ShopScope, payment_id: str, amount_kop: int, refund_id: str
+    ) -> None:
+        self.platform.refund_to_balance(s, payment_id, amount_kop, refund_id)
+
+    async def adjust_balance(
+        self, s: ShopScope, customer_id: str, delta_kop: int, comment: str, ref: str
+    ) -> None:
+        self.platform.adjust_balance(s, customer_id, delta_kop, comment, ref)
+
+    async def reassign_subscription(
+        self, s: ShopScope, subscription_id: str, customer_id: str
+    ) -> None:
+        self.platform.reassign_subscription(s, subscription_id, customer_id)
+
+    async def set_payer(self, s: ShopScope, payment_id: str, tg_user_id: int) -> None:
+        self.platform.set_payer(s, payment_id, tg_user_id)
+
+    async def cancel_payment(self, s: ShopScope, payment_id: str) -> None:
+        self.platform.cancel_payment(s, payment_id)
+
+    async def decide_withdrawal(
+        self, s: ShopScope, withdrawal_id: str, action: str, reason: str | None = None
+    ) -> None:
+        self.platform.owner_decides_withdrawal(s, withdrawal_id, action, reason)  # type: ignore[arg-type]
+
+    async def annul_referral(
+        self, s: ShopScope, payment_id: str, customer_id: str, level: int, comment: str
+    ) -> None:
+        self.platform.owner_annuls(s, payment_id, customer_id, level, comment)
 
     async def add_operation(self, s: ShopScope, record: OperationRecord) -> None:
         self.platform.state(s).operations[(record.kind, record.id)] = record

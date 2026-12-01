@@ -757,3 +757,62 @@ def history_page(
     page = tuple(ordered[:limit])
     more = len(ordered) > limit
     return LedgerPage(page, _cursor(page[-1]) if more else None)
+
+
+# Refund events of one payment
+
+
+@dataclass(frozen=True)
+class RefundTotals:
+    """What the recorded refund and dispute events of a payment add up to (spec 4.13, 4.14)."""
+
+    reversed_net_kop: int  # taken from the balance by reversals, minus what won disputes returned
+    refunded: int  # refund and dispute amounts, without disputes won since; the payment's unit
+
+
+def refund_totals(events: Iterable[RefundEvent], payment_id: str) -> RefundTotals:
+    """Totals over `payment_refund_events` of one payment (spec 3.3).
+
+    `reversed_net_kop` is `reversed_before_kop` of `topup_reversal`. `refunded` is
+    `refunded_total` of `referrals.reverse` (before adding a new event): a dispute that was won
+    no longer counts, as `restore_after_dispute` gave back what it reversed.
+    """
+    own = [e for e in events if e.payment_id == payment_id]
+    won = {e.ref for e in own if e.kind == "dispute_won"}
+    reversed_net = sum(-e.reversed_kop if e.kind == "dispute_won" else e.reversed_kop for e in own)
+    refunded = sum(
+        e.amount_kop for e in own if e.kind != "dispute_won" and won_ref(e.ref) not in won
+    )
+    return RefundTotals(reversed_net, refunded)
+
+
+def refund_status(
+    status: PaymentStatus,
+    kind: Literal["refund", "dispute"],
+    *,
+    refunded: int,
+    payment_amount: int,
+) -> PaymentStatus:
+    """The payment status after a refund or dispute event (spec 4.5).
+
+    A dispute makes a succeeded or refunded payment charged_back. A refund makes a succeeded
+    payment refunded once the refunds reach the whole amount; a partial refund keeps it
+    succeeded. Anything else leaves the status as it is.
+    """
+    if payment_amount <= 0 or refunded < 0:
+        raise ValueError("payment amount is positive, refunds are not negative")
+    if kind == "dispute":
+        return "charged_back" if status in ("succeeded", "refunded") else status
+    if status == "succeeded" and refunded >= payment_amount:
+        return "refunded"
+    return status
+
+
+def stars_for_kop(amount_kop: int, stars_rate: Decimal) -> int:
+    """Stars for a ruble amount at the team's rate: rounded up, at least one (spec 4.5).
+
+    «Итог делится на курс и округляется вверх до целой звезды, счёт не меньше 1 звезды».
+    """
+    if type(amount_kop) is not int or amount_kop <= 0:
+        raise ValueError("a stars invoice needs a positive amount of kopecks")
+    return max(1, math.ceil(Fraction(amount_kop) / _rate_kop(stars_rate)))
