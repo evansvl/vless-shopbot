@@ -319,9 +319,14 @@ class QuoteRequest(_Model):
     extra_devices: int = 0  # у extra_devices сколько докупается, иначе сколько сверх базовых
     use_bonus: bool = False
     method: PayMethod | None = None
+    # Merchant link method from MerchantGateway.methods: the quote is bound to it and gets its
+    # discount; only with method merchant (spec 4.5). None: the implementation's first method.
+    merchant_method: str | None = None
 
     def __post_init__(self) -> None:
         super().__post_init__()
+        if self.merchant_method is not None and self.method != "merchant":
+            raise ValueError("QuoteRequest: merchant_method только у оплаты по ссылке (merchant)")
         has_period = self.purpose in ("new", "renew")
         if has_period != (self.option_id is not None):
             raise ValueError(

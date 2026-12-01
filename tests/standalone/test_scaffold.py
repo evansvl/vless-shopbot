@@ -29,7 +29,9 @@ SCOPE = ShopScope(shop_id="instance", bot_id="shop", bot_code="std001", tg_bot_i
 
 
 def context() -> StandaloneContext:
-    return StandaloneContext(db=MagicMock(spec=Database), scope=SCOPE, env={})
+    # The store needs the installation's Commerce, which the runtime builder shares (row 3.1).
+    extra = {"store.commerce": MagicMock()}
+    return StandaloneContext(db=MagicMock(spec=Database), scope=SCOPE, env={}, extra=extra)
 
 
 async def test_missing_modules_are_stubs_that_raise_not_yet_implemented(monkeypatch):
@@ -87,8 +89,8 @@ async def test_fail_next_raises_once_before_the_port(standalone_harness):
     await standalone_harness.fail_next(s, "touch")
     with pytest.raises(TemporaryFailure):
         await b.customers.touch(s, TgUser(id=1), None)
-    with pytest.raises(NotYetImplemented):
-        await b.customers.touch(s, TgUser(id=1), None)
+    reached = await b.customers.touch(s, TgUser(id=1), None)  # the next call reaches the port
+    assert reached.tg_user_id == 1
     before = b.clock.now()
     await standalone_harness.advance(timedelta(days=1))
     assert b.clock.now() - before == timedelta(days=1)
