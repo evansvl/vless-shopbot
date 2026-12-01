@@ -9,6 +9,7 @@ from urllib.parse import parse_qsl
 from flask import flash, jsonify, redirect, render_template, request, url_for
 
 from shop_bot.core.exceptions import ServiceError
+from shop_bot.standalone.jobs import CombinedOperationsQueue, StoredOperationsQueue
 from shop_bot.web.routes.commerce_admin import _common, _configured_runtime
 from shop_bot.web.security import api_login_required, login_required
 from sunrise_core.errors import DomainError
@@ -29,7 +30,9 @@ FILTER_KEYS = ("kind", "state", "since")
 def _queue():
     runtime = _configured_runtime()
     actor = runtime.web.actor()
-    return StandaloneOperationsQueue(runtime.admin, actor), actor
+    legacy = StandaloneOperationsQueue(runtime.admin, actor)
+    # Records the standalone ports write (manual reviews, failed jobs and messages) join it.
+    return CombinedOperationsQueue(legacy, StoredOperationsQueue(legacy.db)), actor
 
 
 def _filters(values):

@@ -801,6 +801,17 @@ class OperationalMonitor:
                 with_labels=True,
                 newest_first=True,
             )
+            # Records the standalone ports store themselves (manual reviews, failed jobs and
+            # messages) count and alert like the monitor's own.
+            from shop_bot.standalone.jobs import add_to_alert
+
+            snapshot = add_to_alert(
+                session,
+                snapshot,
+                started - AUTO_DELIVERY_REVIEW_AFTER,
+                moment,
+                ALERT_RECORDS_SHOWN,
+            )
             labels, label_since = snapshot["labels"], snapshot["label_since"]
             permissions = StaffPermissions(SimpleNamespace(db=self.db, settings=self.settings))
             candidates = session.scalars(
