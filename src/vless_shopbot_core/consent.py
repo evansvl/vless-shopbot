@@ -7,6 +7,12 @@ from __future__ import annotations
 
 from .models import Customer, LegalEdition, LegalSet
 
+# The invoice edition of an order placed without documents: a standalone installation that has no
+# documents configured keeps selling without a consent step (owner decision 01.12.2026, plan 10.13).
+NO_DOCUMENTS = LegalEdition(
+    id="none", kind="terms", version=0, template_version=None, conditions_hash=""
+)
+
 
 def same_conditions(accepted: LegalEdition, current: LegalEdition) -> bool:
     """Условия совпадают: тот же вид, та же версия шаблона и тот же `conditions_hash` (spec 8.6)."""
@@ -26,6 +32,8 @@ def needs_consent(customer: Customer, current: LegalSet) -> bool:
 def checkout_allowed(accepted: LegalEdition | None, invoice: LegalEdition) -> bool:
     """Проверка на `pre_checkout_query`: принятая редакция соглашения совпадает с редакцией счёта
     по условиям или новее её (spec 8.6)."""
+    if invoice == NO_DOCUMENTS:
+        return True  # the order was placed without documents, so there was nothing to accept
     if accepted is None or accepted.kind != "terms" or invoice.kind != "terms":
         return False
     return same_conditions(accepted, invoice) or accepted.version > invoice.version

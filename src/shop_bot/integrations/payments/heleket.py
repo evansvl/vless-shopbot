@@ -1,3 +1,9 @@
+"""Heleket: only rechecks and webhooks of invoices made by older versions.
+
+Every call takes the merchant keys as `config` (`HeleketConfig`); without it they are read from
+the global settings of the installation, as before. `transport` replaces the network.
+"""
+
 import base64
 import hashlib
 import hmac
@@ -20,8 +26,8 @@ LABEL = "Heleket"
 Config = HeleketConfig
 
 
-async def call(path, payload, order):
-    config = load(Config)
+async def call(path, payload, order, config=None, transport=None):
+    config = config or load(Config)
     validate_order_context(order, config)
     body = serialize(payload)
     data = await request_json(
@@ -33,6 +39,7 @@ async def call(path, payload, order):
             "sign": sign(body, config.heleket_api_key.get_secret_value()),
             "Content-Type": "application/json",
         },
+        **({} if transport is None else {"transport": transport}),
     )
     if data.get("state") not in (0,):
         if data.get("state") is not None:
@@ -65,7 +72,7 @@ def verify_signature(data, key):
     )
 
 
-async def create_invoice(order):
+async def create_invoice(order, config=None, transport=None):
     username = get_setting("telegram_bot_username")
     payload = dict(
         amount=amount_string(order["amount_minor"]),
@@ -77,7 +84,7 @@ async def create_invoice(order):
         lifetime=1800,
         accuracy_payment_percent=0,
     )
-    data = await call("payment", payload, order)
+    data = await call("payment", payload, order, config, transport)
     try:
         return Invoice(data["uuid"], data["url"])
     except (KeyError, TypeError):
@@ -106,16 +113,16 @@ def normalize(data):
     )
 
 
-def webhook(data, raw, auth):
-    if not verify_signature(data, load(Config).heleket_api_key.get_secret_value()):
+def webhook(data, raw, auth, config=None):
+    if not verify_signature(data, (config or load(Config)).heleket_api_key.get_secret_value()):
         raise PaymentError("Invalid signature")
     if data.get("type") != "payment":
         raise PaymentError("Unexpected Heleket event type")
     return normalize(data)
 
 
-async def get_payment(order):
-    data = await call("payment/info", dict(order_id=order["id"]), order)
+async def get_payment(order, config=None, transport=None):
+    data = await call("payment/info", dict(order_id=order["id"]), order, config, transport)
     # The info API calls this field payment_status, webhook calls it status.
     event = normalize(dict(data, status=data["payment_status"]))
     return event, Invoice(data["uuid"], data["url"])

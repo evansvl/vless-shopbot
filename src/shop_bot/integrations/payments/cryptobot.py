@@ -1,3 +1,9 @@
+"""CryptoBot (Crypto Pay) fiat invoices.
+
+Every call takes the app token as `config` (`CryptoBotConfig`); without it it is read from the
+global settings of the installation, as before. `transport` replaces the network.
+"""
+
 import hashlib
 import hmac
 import json
@@ -29,8 +35,8 @@ def result(data):
     return data["result"]
 
 
-async def create_invoice(order):
-    config = load(Config)
+async def create_invoice(order, config=None, transport=None):
+    config = config or load(Config)
     validate_order_context(order, config)
     data = await request_json(
         "POST",
@@ -43,6 +49,7 @@ async def create_invoice(order):
             payload=order["id"],
             expires_in=3600,
         ),
+        **_transport(transport),
     )
     try:
         invoice = result(data)
@@ -72,11 +79,11 @@ def normalize(invoice):
     )
 
 
-def webhook(data, raw, auth):
+def webhook(data, raw, auth, config=None):
     if not verify_signature(
         raw,
         auth.get("crypto-pay-api-signature", ""),
-        load(Config).cryptobot_token.get_secret_value(),
+        (config or load(Config)).cryptobot_token.get_secret_value(),
     ):
         raise PaymentError("Invalid signature")
     # Authenticate and interpret the same bytes. A caller cannot substitute a parsed payload.
@@ -88,16 +95,17 @@ def webhook(data, raw, auth):
     return normalize(data["payload"])
 
 
-async def get_payment(order):
+async def get_payment(order, config=None, transport=None):
     if not order["provider_id"]:
         raise PaymentError("CryptoBot invoice identity requires reconciliation")
-    config = load(Config)
+    config = config or load(Config)
     validate_order_context(order, config)
     data = await request_json(
         "GET",
         config.base_url + "/getInvoices",
         headers=headers(config),
         params={"invoice_ids": order["provider_id"]},
+        **_transport(transport),
     )
     try:
         items = result(data)["items"]
@@ -108,3 +116,7 @@ async def get_payment(order):
         )
     except (KeyError, TypeError, ValueError):
         raise PaymentError("Malformed CryptoBot status") from None
+
+
+def _transport(transport):
+    return {} if transport is None else {"transport": transport}

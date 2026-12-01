@@ -29,7 +29,8 @@ class Invoice:
         if (
             not isinstance(self.id, str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", self.id)
-            or self.url is not None and not isinstance(self.url, str)
+            or self.url is not None
+            and not isinstance(self.url, str)
         ):
             raise PaymentError("Malformed provider invoice")
         if self.url is None:
@@ -83,9 +84,13 @@ def minor(value) -> int:
         raise PaymentError("Invalid payment amount") from None
 
 
-async def request_json(method, url, **kwargs):
+async def request_json(method, url, *, transport=None, **kwargs):
+    """JSON request to a provider; `transport` replaces the real network (tests, standalone)."""
+    client_options = {"timeout": get_settings().payment_timeout}
+    if transport is not None:
+        client_options["transport"] = transport
     try:
-        async with httpx.AsyncClient(timeout=get_settings().payment_timeout) as client:
+        async with httpx.AsyncClient(**client_options) as client:
             response = await client.request(method, url, **kwargs)
             if response.status_code in (400, 401, 403, 422):
                 raise PaymentRejected("Payment provider rejected request")

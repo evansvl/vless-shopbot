@@ -2152,6 +2152,10 @@ class Commerce:
                     )
                 )
                 return
+        # A cancelled invoice gave its reserve back; a late payment takes it again (row 2.3).
+        from shop_bot.port.payments import restore_reserve_in
+
+        restore_reserve_in(s, a, o)
         bonus = D(v["bonus_amount"])
         promo = s.get(PromoUse, o.id)
         if self.live:

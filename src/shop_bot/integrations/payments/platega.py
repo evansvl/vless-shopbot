@@ -1,4 +1,8 @@
-"""Platega one-time hosted checkout, documented merchant callback authentication."""
+"""Platega one-time hosted checkout, documented merchant callback authentication.
+
+Every call takes the merchant keys as `config` (`PlategaConfig`); without it they are read from
+the global settings of the installation, as before. `transport` replaces the network.
+"""
 
 import hmac
 import json
@@ -34,8 +38,8 @@ def headers(config=None):
     }
 
 
-async def create_invoice(order):
-    config = load(Config)
+async def create_invoice(order, config=None, transport=None, return_url=None):
+    config = config or load(Config)
     validate_order_context(order, config)
     # The API requires a JSON number. Insert an exact decimal literal, never a float.
     payload = dict(
@@ -48,7 +52,7 @@ async def create_invoice(order):
             userName=order["username"] or str(order["telegram_id"]),
         ),
     )
-    payload["return"] = payload["failedUrl"] = get_settings().application_url
+    payload["return"] = payload["failedUrl"] = return_url or get_settings().application_url
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     body = body.replace(
         '"paymentDetails":{',
@@ -60,6 +64,7 @@ async def create_invoice(order):
         config.platega_base_url + "/v2/transaction/process",
         headers=headers(config) | {"Content-Type": "application/json"},
         content=body.encode(),
+        **_transport(transport),
     )
     try:
         if data["status"] != "PENDING":
@@ -83,8 +88,8 @@ def normalize(data):
         raise PaymentError("Malformed Platega event") from None
 
 
-def webhook(data, raw, auth):
-    expected = headers()
+def webhook(data, raw, auth, config=None):
+    expected = headers(config)
     if not all(
         hmac.compare_digest(str(auth.get(name.lower(), "")).encode(), value.encode())
         for name, value in expected.items()
@@ -94,14 +99,19 @@ def webhook(data, raw, auth):
     return normalize(json.loads(raw, parse_float=Decimal) if raw else data)
 
 
-async def get_payment(order):
+async def get_payment(order, config=None, transport=None):
     if not order["provider_id"]:
         raise PaymentError("Platega transaction identity requires reconciliation")
-    config = load(Config)
+    config = config or load(Config)
     validate_order_context(order, config)
     data = await request_json(
         "GET",
         config.platega_base_url + "/transaction/" + quote(order["provider_id"], safe=""),
         headers=headers(config),
+        **_transport(transport),
     )
     return normalize(data), None
+
+
+def _transport(transport):
+    return {} if transport is None else {"transport": transport}

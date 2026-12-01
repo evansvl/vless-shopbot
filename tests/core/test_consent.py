@@ -76,3 +76,13 @@ def test_checkout_accepts_same_conditions_or_newer_edition():
     assert not checkout_allowed(edition(version=1, template=2), invoice)
     assert not checkout_allowed(None, invoice)
     assert not checkout_allowed(edition("policy", version=5), invoice)
+
+
+def test_an_order_placed_without_documents_passes_pre_checkout():
+    from vless_shopbot_core.consent import NO_DOCUMENTS, checkout_allowed
+
+    assert checkout_allowed(None, NO_DOCUMENTS)
+    other = NO_DOCUMENTS.__class__(
+        id="t1", kind="terms", version=0, template_version=None, conditions_hash=""
+    )
+    assert not checkout_allowed(None, other), "only the exact empty edition is exempt"

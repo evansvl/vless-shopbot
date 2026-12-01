@@ -1,6 +1,11 @@
-"""Telegram Stars invoices for digital subscriptions, settled in XTR."""
+"""Telegram Stars invoices for digital subscriptions, settled in XTR.
 
-from decimal import Decimal, ROUND_CEILING
+`create_invoice` is the old bot's sending of the invoice. Payments opened through the core ports
+never use it: the core sends the invoice from the update (plan 3.2, row 2.3). Calls take the bot
+token and rate as `config` (`TelegramStarsConfig`); without it they come from the global settings.
+"""
+
+from decimal import ROUND_CEILING, Decimal
 
 from aiogram import Bot
 from aiogram.types import LabeledPrice
@@ -17,27 +22,22 @@ def amount_for_rub(amount, rate):
     try:
         rubles = Decimal(str(amount))
         stars = (rubles / Decimal(rate)).to_integral_value(rounding=ROUND_CEILING)
-        if (
-            not rubles.is_finite()
-            or rubles <= 0
-            or stars < 1
-            or stars > MAX_STARS_PER_INVOICE
-        ):
+        if not rubles.is_finite() or rubles <= 0 or stars < 1 or stars > MAX_STARS_PER_INVOICE:
             raise ValueError
         return int(stars)
     except (ValueError, TypeError, ArithmeticError):
         raise PaymentError("Telegram Stars amount is outside the supported range") from None
 
 
-def settlement_amount(amount, currency):
+def settlement_amount(amount, currency, config=None):
     if currency != "RUB":
         raise PaymentError("Telegram Stars checkouts require RUB orders")
-    config = load(Config)
+    config = config or load(Config)
     return amount_for_rub(amount, config.telegram_stars_rub_per_star), "XTR"
 
 
-async def create_invoice(order):
-    config = load(Config)
+async def create_invoice(order, config=None):
+    config = config or load(Config)
     if order["currency"] != "RUB":
         raise PaymentError("Telegram Stars checkouts require RUB orders")
     stars = order.get("provider_amount") or amount_for_rub(
@@ -111,8 +111,8 @@ def normalize_successful_payment(payment, telegram_user_id):
         raise PaymentError("Malformed Telegram Stars payment") from None
 
 
-async def get_payment(order):
-    config = load(Config)
+async def get_payment(order, config=None):
+    config = config or load(Config)
     bot = Bot(token=config.telegram_bot_token.get_secret_value())
     try:
         transactions = await bot.get_star_transactions(limit=100)

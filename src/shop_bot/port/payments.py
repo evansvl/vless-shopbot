@@ -1,4 +1,11 @@
-"""Gateway transport/recovery around durable customer orders; no Telegram calls."""
+"""Gateway transport/recovery around durable customer orders.
+
+`Payments` without arguments is the old bot's: provider keys come from the global settings and
+stars invoices are sent by `create`. The standalone ports (`shop_bot.standalone.payments`,
+row 2.3) pass the keys as a parameter, their HTTP transport and order environment, and
+`stars_invoices=False`: the core sends the stars invoice itself, so `create` and `recover` never
+send one for them (plan 3.2).
+"""
 
 import asyncio
 import logging
@@ -10,34 +17,133 @@ from sqlalchemy import select, text
 
 from shop_bot.integrations.payments import PROVIDERS
 from shop_bot.integrations.payments.common import PaymentError, PaymentRejected, minor
-from shop_bot.integrations.payments.config import load
+from shop_bot.integrations.payments.config import build, load
 from shop_bot.port.models import Checkout, CheckoutEvent
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.billing import Billing, VerifiedPayment
-from sunrise_infrastructure.db import Account, Audit, Job, Order, Quote, Setting, Subscription, now
+from sunrise_infrastructure.db import (
+    Account,
+    Audit,
+    Job,
+    Order,
+    PromoUse,
+    Quote,
+    Setting,
+    Subscription,
+    now,
+)
+from vless_shopbot_core.money.bonuses import BonusEntry, on_transition
 
 log = logging.getLogger(__name__)
 TERMINAL = {"fulfilled", "canceled", "expired", "failed", "invoice_failed", "manual_review"}
 PAID = {"paid", "provisioning", "fulfilled"}
 
 
-class Payments:
-    def __init__(self, commerce):
-        self.commerce, self.db = commerce, commerce.db
+RESERVE_RELEASED, RESERVE_RESPENT = "reserve_released", "reserve_respent"
+"""`shop_checkout_events` marks: the invoice's reserve was given back, then taken again."""
 
-    @staticmethod
-    def context(provider):
+
+def release_reserve_in(session, account, order, status="cancelled"):
+    """pending → cancelled or failed: the order's bonus, credit and promo reserve go back once
+    (spec 4.5 `spend_release`). The caller holds the account lock."""
+    if _marked(session, order.id, RESERVE_RELEASED):
+        return
+    _move_reserve(session, account, order, "pending", status)
+    promo = session.get(PromoUse, order.id)
+    if promo is not None and promo.state == "reserved":
+        promo.state = "released"
+    session.add(CheckoutEvent(checkout_id=order.id, status=RESERVE_RELEASED))
+    session.flush()
+
+
+def restore_reserve_in(session, account, order):
+    """A released order is fulfilled after all: its reserve is taken again once, before the
+    engine spends it (spec 4.5 `spend_late`; the bonus balance may go below zero). Called by
+    `Commerce._fulfill` on every path: the ports, the old routes, recovery and the admin."""
+    if not _marked(session, order.id, RESERVE_RELEASED) or _marked(
+        session, order.id, RESERVE_RESPENT
+    ):
+        return
+    _move_reserve(session, account, order, "cancelled", "succeeded")
+    promo = session.get(PromoUse, order.id)
+    if promo is not None and promo.state == "released":
+        promo.state = "reserved"
+    session.add(CheckoutEvent(checkout_id=order.id, status=RESERVE_RESPENT))
+    session.flush()
+
+
+def _marked(session, order_id, status):
+    return (
+        session.scalar(
+            select(CheckoutEvent.id).where(
+                CheckoutEvent.checkout_id == order_id, CheckoutEvent.status == status
+            )
+        )
+        is not None
+    )
+
+
+def _move_reserve(session, account, order, prev, new):
+    snapshot = session.get(Quote, order.quote_id).snapshot
+    bonus = minor(snapshot.get("bonus_amount") or "0")
+    spend = BonusEntry(str(account.id), "spend", -bonus, order.id) if bonus else None
+    for entry in on_transition(prev, new, spend):
+        # spend_release (+x) gives the reserve back, spend_late (-x) takes it again
+        account.bonus_reserved -= Decimal(entry.amount_kop) / 100
+    credit = Decimal(str(snapshot.get("credit_amount") or "0"))
+    if credit:
+        account.credit_reserved += credit if new == "succeeded" else -credit
+
+
+class Payments:
+    def __init__(
+        self,
+        commerce,
+        *,
+        keys=None,
+        transport=None,
+        environment="live",
+        stars_invoices=True,
+        return_url=None,
+    ):
+        """`keys`: flat provider settings (`platega_secret`, ...) used instead of the global
+        ones; `transport`: httpx transport of the providers; `environment`: of the orders this
+        instance fulfils; `stars_invoices`: whether `create` sends stars invoices."""
+        self.commerce, self.db = commerce, commerce.db
+        self.keys, self.transport, self.environment = keys, transport, environment
+        self.stars_invoices, self.return_url = stars_invoices, return_url
+
+    def config(self, provider):
         if provider not in PROVIDERS:
             raise PaymentError("Unsupported provider")
-        return load(PROVIDERS[provider].Config).context()
+        model = PROVIDERS[provider].Config
+        return load(model) if self.keys is None else build(model, self.keys)
 
-    @staticmethod
-    def provider_amount(provider, amount, currency):
+    def context(self, provider):
+        return self.config(provider).context()
+
+    def provider_amount(self, provider, amount, currency):
         if provider == "telegram_stars":
             from shop_bot.integrations.payments.telegram_stars import settlement_amount
 
-            return settlement_amount(amount, currency)
+            if self.keys is None:
+                return settlement_amount(amount, currency)
+            return settlement_amount(amount, currency, self.config(provider))
         return None, None
+
+    def options(self, provider, *, create=False, network=True):
+        """Keyword arguments of a provider call: none for the global keys, as before.
+
+        `network=False` for `webhook`, which only checks a request and calls nobody.
+        """
+        if self.keys is None:
+            return {}
+        options = {"config": self.config(provider)}
+        if network and provider != "telegram_stars" and self.transport is not None:
+            options["transport"] = self.transport
+        if create and provider == "platega" and self.return_url:
+            options["return_url"] = self.return_url
+        return options
 
     def _wire_in(self, session, checkout):
         order = session.get(Order, checkout.id)
@@ -59,7 +165,13 @@ class Payments:
         with self.db.transaction() as session:
             order = session.scalar(select(Order).where(Order.id == identifier).with_for_update())
             quote = session.get(Quote, order.quote_id)
-            provider = (quote.snapshot.get("payment_method") or {}).get("id")
+            existing = session.get(Checkout, order.id)
+            # The checkout keeps its provider; quotes of the ports do not name one.
+            provider = (
+                existing.provider
+                if existing is not None
+                else (quote.snapshot.get("payment_method") or {}).get("id")
+            )
             if order.amount <= 0 or order.status != "awaiting_payment":
                 return
             context = self.context(provider)
@@ -78,10 +190,15 @@ class Payments:
                 raise DomainError("payment_review_required", "Платёж требует сверки.", 409)
             if checkout.state != "prepared":
                 return
+            if provider == "telegram_stars" and not self.stars_invoices:
+                # The core sends the stars invoice from the update (plan 3.2, row 2.3).
+                checkout.state = "pending"
+                return
             checkout.state, checkout.next_attempt = "creating", now() + timedelta(minutes=2)
             wire = self._wire_in(session, checkout)
+            options = self.options(provider, create=True)
         try:
-            invoice = asyncio.run(PROVIDERS[provider].create_invoice(wire))
+            invoice = asyncio.run(PROVIDERS[provider].create_invoice(wire, **options))
             self.attach(identifier, invoice)
         except Exception as exc:
             with self.db.transaction() as session:
@@ -121,10 +238,14 @@ class Payments:
         if provider not in PROVIDERS:
             raise PaymentError("Unsupported provider")
         event = PROVIDERS[provider].webhook(
-            data, raw, {key.lower(): value for key, value in headers.items()}
+            data,
+            raw,
+            {key.lower(): value for key, value in headers.items()},
+            **self.options(provider, network=False),
         )
         if event is not None:
             self.apply(provider, event)
+        return event
 
     def pre_checkout(self, payload, telegram_user_id, amount, currency):
         try:
@@ -164,7 +285,13 @@ class Payments:
         event = normalize_successful_payment(payment, telegram_user_id)
         self.apply("telegram_stars", event)
 
-    def apply(self, provider, event):
+    def apply(self, provider, event, *, allow_prepared=False, on_state=None):
+        """Records a provider event on its checkout; True when this status is new for it.
+
+        `allow_prepared`: a confirmed fact may pay a checkout whose link was never made (the
+        standalone ports); `on_state(session, account, order, checkout, old_state)` runs in this
+        transaction when the event moves the checkout to another state.
+        """
         context = self.context(provider)
         with self.db.transaction() as session:
             # Lock the owning account first, matching Billing and native identity operations.
@@ -209,9 +336,10 @@ class Payments:
                 or not valid_provider_amount
                 or minor(order.amount) != checkout.amount_minor
                 or order.currency != checkout.currency
-                or checkout.state == "prepared"
+                or (checkout.state == "prepared" and not allow_prepared)
             ):
                 raise PaymentError("Payment facts do not match the checkout")
+            old_state = checkout.state
             checkout.external_id = event.external_id
             new_event = not session.scalar(
                 select(CheckoutEvent.id).where(
@@ -252,6 +380,9 @@ class Payments:
             ):
                 checkout.state = event.status
             checkout.provider_status = event.status
+            if on_state is not None and checkout.state != old_state:
+                on_state(session, account, order, checkout, old_state)
+            return new_event
 
     def fulfill(self, identifier):
         with self.db.transaction() as session:
@@ -270,14 +401,16 @@ class Payments:
                 provider,
                 checkout.external_id,
                 context,
-                "live",
+                self.environment,
                 identifier,
                 Decimal(checkout.amount_minor) / 100,
                 checkout.currency,
                 now(),
             )
         try:
-            result = Billing(self.commerce, context, "live", provider=provider).accept(fact)
+            result = Billing(self.commerce, context, self.environment, provider=provider).accept(
+                fact
+            )
             with self.db.transaction() as session:
                 checkout = session.scalar(
                     select(Checkout).where(Checkout.id == identifier).with_for_update()
@@ -390,7 +523,10 @@ class Payments:
         elif state in {"paid", "provisioning"}:
             self.fulfill(identifier)
         else:
-            event, invoice = asyncio.run(PROVIDERS[wire["provider"]].get_payment(wire))
+            provider = wire["provider"]
+            event, invoice = asyncio.run(
+                PROVIDERS[provider].get_payment(wire, **self.options(provider))
+            )
             if event is not None:
                 self.apply(wire["provider"], event)
             if invoice:

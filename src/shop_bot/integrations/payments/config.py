@@ -65,13 +65,18 @@ class TelegramStarsConfig(Credentials):
 
     def context(self):
         # The rate is frozen per checkout; changing it must not invalidate already issued invoices.
-        return hashlib.sha256(
-            self.telegram_bot_token.get_secret_value().encode()
-        ).hexdigest()
+        return hashlib.sha256(self.telegram_bot_token.get_secret_value().encode()).hexdigest()
 
 
 def load(model, overrides=None):
-    settings = get_all_settings() | (overrides or {})
+    return build(model, get_all_settings() | (overrides or {}))
+
+
+def build(model, settings):
+    """Provider config from the given flat settings only, without the global ones.
+
+    Empty values count as missing, as in `load`; validation errors are those of the model.
+    """
     values = {}
     for name in model.model_fields:
         value = settings.get(name)
