@@ -74,6 +74,20 @@ def previous_schema(engine, target="v11_0019"):
         command.upgrade(config, target)
 
 
+def seed_account(session, account_id):
+    """An account in an older schema, without the columns later revisions add to the model."""
+    session.execute(
+        text(
+            "INSERT INTO v5_accounts (id, telegram_id, email_verified,"
+            " telegram_notifications_blocked, unlink_warnings, unlink_warnings_total,"
+            " unlink_blocked, credit_balance, credit_reserved, credit_provenance, bonus_balance,"
+            " bonus_reserved, created_at, legacy_consent)"
+            " VALUES (:id, :id, false, false, 0, 0, false, 0, 0, 'unverified', 0, 0, now(), '{}')"
+        ),
+        {"id": account_id},
+    )
+
+
 def test_empty_database_upgrade_is_repeatable_and_matches_models(postgres):
     upgrade(postgres)
     upgrade(postgres)
@@ -92,8 +106,7 @@ def test_empty_database_upgrade_is_repeatable_and_matches_models(postgres):
 def test_previous_schema_upgrade_preserves_subscription(postgres):
     previous_schema(postgres)
     with Session(postgres) as session, session.begin():
-        session.add(Account(id=1001, telegram_id=1001))
-        session.flush()
+        seed_account(session, 1001)
         session.add(Subscription(id="preserved", account_id=1001))
     upgrade(postgres)
     with Session(postgres) as session:
@@ -108,8 +121,7 @@ def test_previous_schema_upgrade_preserves_subscription(postgres):
 def test_inbox_cleanup_preserves_outbound_events_and_removes_ephemeral_news(postgres):
     previous_schema(postgres, "shop_0021")
     with Session(postgres) as session, session.begin():
-        session.add(Account(id=1001, telegram_id=1001))
-        session.flush()
+        seed_account(session, 1001)
         session.add(
             Notification(
                 id="preserved-notice",
@@ -182,8 +194,7 @@ def test_inbox_cleanup_preserves_outbound_events_and_removes_ephemeral_news(post
 def test_previous_payment_history_survives_upgrade(postgres, status, previous):
     previous_schema(postgres, previous)
     with Session(postgres) as session, session.begin():
-        session.add(Account(id=1001, telegram_id=1001))
-        session.flush()
+        seed_account(session, 1001)
         session.add(
             Quote(
                 id="snapshot",
@@ -193,20 +204,16 @@ def test_previous_payment_history_survives_upgrade(postgres, status, previous):
             )
         )
         session.flush()
-        session.add(
-            Order(
-                id="history",
-                account_id=1001,
-                quote_id="snapshot",
-                idempotency_key="click",
-                status=status,
-                fulfilled_at=now() if status == "paid" else None,
-                amount=Decimal("199.00"),
-                currency="RUB",
-                environment="sandbox",
-            )
+        # Without the order columns of shop_0025, which the older schema does not have.
+        session.execute(
+            text(
+                "INSERT INTO v5_orders (id, account_id, quote_id, idempotency_key, status, amount,"
+                " currency, source, environment, created_at, fulfilled_at) VALUES ('history',"
+                " 1001, 'snapshot', 'click', :status, 199.00, 'RUB', 'site', 'sandbox', now(),"
+                " :fulfilled)"
+            ),
+            {"status": status, "fulfilled": now() if status == "paid" else None},
         )
-        session.flush()
         if status == "paid":
             session.add(
                 Payment(
@@ -234,8 +241,7 @@ def test_previous_payment_history_survives_upgrade(postgres, status, previous):
 def test_duplicate_legacy_rows_abort_upgrade_without_deleting_anything(postgres):
     previous_schema(postgres)
     with Session(postgres) as session, session.begin():
-        session.add(Account(id=1001, telegram_id=1001))
-        session.flush()
+        seed_account(session, 1001)
         session.add_all([Subscription(id=value, account_id=1001) for value in ("first", "second")])
     with pytest.raises(RuntimeError, match="no rows were deleted"):
         upgrade(postgres)

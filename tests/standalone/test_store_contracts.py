@@ -4,7 +4,8 @@
 a subscription depends on payments (row 2.3) too. Here `Payments` and `MerchantGateway` are
 replaced by `StandInPayments`: it places an order for the engine quote of `Catalog.quote` and
 fulfils it with the engine's local test payment (`create_order`, `test_pay`), the path the real
-payments take without a provider. The store ports are checked on their own.
+payments take without a provider. The main balance (row 2.6) is built on the real payments, so
+it is a stub here and its contracts are skipped. The store ports are checked on their own.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from sunrise_infrastructure.commerce import Commerce
 from sunrise_infrastructure.db import Order, Quote, Setting, Subscription
 from vless_shopbot_core.errors import InvalidInput, NotFound
 from vless_shopbot_core.models import MerchantMethod, Payment, QuoteRequest, Settlement
-from vless_shopbot_core.ports import Backends, MerchantGateway, Payments
+from vless_shopbot_core.ports import Backends, Balance, MerchantGateway, Payments
 from vless_shopbot_core.testing.contracts import CONTRACTS, NotApplicable
 from vless_shopbot_core.testing.contracts._support import customer, first_option
 
@@ -104,6 +105,7 @@ class StoreHarness(StandaloneHarness):
             ports: dict[str, Any] = shop.ctx.ports
             ports["payments"] = StandInPayments(shop.ctx)
             ports["merchant"] = StandInMerchant()
+            ports["balance"] = stub(Balance, "tests", "2.6")
             wrapped = {
                 name: _wrap(port, shop, name)
                 for name, port in ports.items()

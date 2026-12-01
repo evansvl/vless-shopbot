@@ -23,11 +23,16 @@ The ports drive the commerce engine of `sunrise_infrastructure`, the storage of 
   winning (plan 2.4), never the process-wide settings;
 - stars: the core sends the invoice itself (plan 3.2). A stars checkout is opened as `pending`
   with its amount in stars, and the transport has `stars_invoices=False`, so the old `create`
-  and `recover` never send one for it.
+  and `recover` never send one for it;
+- the main balance (row 2.6, `balance.py`): a topup is an order of kind topup with its checkout,
+  credited in the transaction that records its payment (`_on_state`) and never applied as an
+  order; after a settlement its «top up and pay» runs (`Balance.run_then_pay`). An order paid
+  from the balance is placed by `create_order` with a `BalanceOpening`: no checkout, charged and
+  applied in the same transaction. With the balance on, `open` refuses orders (`balance_only`).
 
 The engine options (runtime policy, panel, settings) are those of `ctx.extra["store.commerce"]`,
-the engine the store shares. Not here yet: bonus and referral journals, refunds and disputes of
-link payments (row 2.6); the payer of a payment as a column (`payer_tg_user_id`, stage 6).
+the engine the store shares. Not here yet: referral journals of orders and their refunds and
+disputes (row 2.6, part b); the payer of a payment as a column (`payer_tg_user_id`, stage 6).
 """
 
 from __future__ import annotations
@@ -35,7 +40,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -45,6 +51,7 @@ from typing import Any, TypeVar
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.orm import object_session
 
 from shop_bot.integrations.payments import CHECKOUT_PROVIDERS, PROVIDERS, WEBHOOK_PROVIDERS
 from shop_bot.integrations.payments.common import (
@@ -97,7 +104,15 @@ from vless_shopbot_core.operations import OperationRecord
 
 from .context import StandaloneContext
 
-__all__ = ["PaymentsEngine", "StandalonePayments", "configured", "make", "provider_keys"]
+__all__ = [
+    "BalanceOpening",
+    "PaymentsEngine",
+    "StandalonePayments",
+    "configured",
+    "make",
+    "opening_balance",
+    "provider_keys",
+]
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -148,7 +163,7 @@ ENGINE_OPTIONS = (
 """`Commerce.__init__` options, copied from the engine the store shares."""
 
 KINDS = {"purchase": "purchase", "renew": "renewal", "upgrade": "upgrade", "devices": "devices"}
-QUOTE_KINDS = KINDS | {"downgrade": "downgrade"}
+QUOTE_KINDS = KINDS | {"downgrade": "downgrade", "topup": "topup"}
 CHECK_STATES: dict[str, CheckStatus] = {
     "canceled": "cancelled",
     "expired": "expired",
@@ -210,7 +225,37 @@ class _Opening:
     stars_rate: Decimal | None
 
 
-_OPENING: ContextVar[_Opening | None] = ContextVar("standalone_payment_opening", default=None)
+@dataclass
+class BalanceOpening:
+    """`Balance.pay` placing an order paid from the main balance (row 2.6).
+
+    `create_order` makes no checkout for it (`placing` is the new order) and the order is
+    charged and applied by `balance.charge_in` before `create_order`'s transaction ends.
+    """
+
+    at: datetime
+    quote_id: str
+    total_kop: int
+    bonus_kop: int
+    bonus_cap: Decimal
+    paying_topup_id: str | None = None
+    placing: str | None = None
+    charged: bool = False
+
+
+_OPENING: ContextVar[_Opening | BalanceOpening | None] = ContextVar(
+    "standalone_payment_opening", default=None
+)
+
+
+@contextmanager
+def opening_balance(opening: BalanceOpening) -> Iterator[BalanceOpening]:
+    """`create_order` calls inside place an order paid from the balance."""
+    token = _OPENING.set(opening)
+    try:
+        yield opening
+    finally:
+        _OPENING.reset(token)
 
 
 class _Reused(Exception):
@@ -227,10 +272,18 @@ class PaymentsEngine(PortCommerce):
     # The old bot's `create_order` also sends the invoice; the ports ask for a link separately.
     create_order = Engine.create_order
 
+    def _pays_without_method(self, quote) -> bool:
+        """An order paid from the balance needs no provider method, also on a live engine."""
+        return isinstance(_OPENING.get(), BalanceOpening)
+
     def prepare_checkout_in(self, session, order, quote) -> None:
         """The checkout of a new order with a price, inside `create_order`'s transaction."""
         opening = _OPENING.get()
-        if opening is None:  # only `open` places an order with a price
+        if isinstance(opening, BalanceOpening):
+            # No checkout: `_order_dto` charges it, after `create_order` reserved the promo code.
+            opening.placing = order.id
+            return
+        if opening is None:  # only `open` and `Balance.pay` place an order with a price
             raise DomainError("payment_method_required", "Выберите способ оплаты.", 409)
         bound = (quote.snapshot.get("payment_method") or {}).get("id")
         if bound is not None and bound != opening.provider:
@@ -275,6 +328,16 @@ class PaymentsEngine(PortCommerce):
             }
         quote.snapshot = quote.snapshot | {SNAPSHOT_KEY: {"terms": saved}}
         session.flush()
+
+    def _order_dto(self, o):
+        """`create_order` ends here, inside its transaction: an order of `Balance.pay` is
+        charged and applied now, after its bonus and promo code are reserved (row 2.6)."""
+        opening = _OPENING.get()
+        if isinstance(opening, BalanceOpening) and opening.placing == o.id and not opening.charged:
+            from .balance import charge_in
+
+            charge_in(self, object_session(o), o, opening)
+        return super()._order_dto(o)
 
 
 def reusable_in(
@@ -424,13 +487,27 @@ class StandalonePayments:
         return await self._run(self._for_payer, payment_id, payer_tg_id)
 
     async def settle(self, s: ShopScope, payment_id: str, fact: PaymentFact) -> Settlement:
-        """Records a confirmed payment and fulfils its order exactly once (spec 4.5)."""
+        """Records a confirmed payment and fulfils its order exactly once (spec 4.5).
+
+        A topup is credited instead, and its «top up and pay» runs after (spec 4.13).
+        """
         self._own(s)
-        return await self._run(self._settle, payment_id, fact)
+        settlement = await self._settling(self._settle, payment_id, fact)
+        await self._then_pay(s, settlement)
+        return settlement
 
     async def mark_refunded(self, s: ShopScope, payment_id: str, tg_charge_id: str) -> Payment:
-        """`refunded_payment` of stars: recorded once by `Billing.refund`, the term stays."""
+        """`refunded_payment` of stars: recorded once by `Billing.refund`, the term stays.
+
+        A stars topup is reversed as a provider refund of its whole credit (spec 4.13).
+        """
         self._own(s)
+        topup = await self._run(self._stars_topup, payment_id, tg_charge_id)
+        if topup is not None:
+            await self.ctx.port("balance").provider_event(
+                s, payment_id, "refund", tg_charge_id, topup
+            )
+            return await self._run(self._payment, payment_id)
         return await self._run(self._mark_refunded, payment_id, tg_charge_id)
 
     # --- MerchantGateway ---------------------------------------------------------------------
@@ -451,7 +528,9 @@ class StandalonePayments:
     async def request_check(self, s: ShopScope, payment_id: str) -> PaymentCheck:
         """«Проверить оплату»: asks the provider now and settles a paid invoice (spec 4.5)."""
         self._own(s)
-        return await self._run(self._request_check, payment_id)
+        check = await self._settling(self._request_check, payment_id)
+        await self._then_pay(s, check.settlement)
+        return check
 
     # --- not ports ---------------------------------------------------------------------------
 
@@ -471,13 +550,30 @@ class StandalonePayments:
         self._own(s)
         if provider not in WEBHOOK_PROVIDERS:
             raise NotFound("Провайдер не найден.")
-        return await self._run(self._webhook, provider, data, raw, headers)
+        settlement = await self._settling(self._webhook, provider, data, raw, headers)
+        await self._then_pay(s, settlement)
+        return settlement
 
     async def cancel(self, s: ShopScope, payment_id: str) -> None:
         """The system cancels a pending invoice and gives its reserve back; a later confirmed
         payment still settles it and takes the reserve again."""
         self._own(s)
         await self._run(self._cancel, payment_id)
+
+    async def _settling(self, fn: Callable[..., T], *args: Any) -> T:
+        """`_run` with the shop settings a topup credit needs inside the transport (row 2.6)."""
+        from .balance import SETTINGS
+
+        token = SETTINGS.set((await self.ctx.settings()).settings)
+        try:
+            return await self._run(fn, *args)
+        finally:
+            SETTINGS.reset(token)
+
+    async def _then_pay(self, s: ShopScope, settlement: Settlement | None) -> None:
+        """«Top up and pay» of a settled topup, once; nothing for other payments (spec 4.13)."""
+        if settlement is not None and settlement.kind == "topup" and settlement.payment_id:
+            await self.ctx.port("balance").run_then_pay(s, settlement.payment_id)
 
     # --- the engine and the transport ----------------------------------------------------------
 
@@ -608,7 +704,7 @@ class StandalonePayments:
             first = _First.of(order, session.get(Quote, order.quote_id))
         if other_charge:
             return self._second_charge(transport, payment_id, event, fact)
-        if order.fulfilled_at is not None:
+        if first.applied:
             return self._settlement(payment_id, repeated=True)  # idempotent by the payment id
         try:
             fresh = transport.apply(
@@ -631,9 +727,16 @@ class StandalonePayments:
 
         A database error here would make the repeat answer `repeated` and the core would never
         announce the payment; the answer is `pending` and the recovery loop finishes the work.
+        A topup is never fulfilled as an order: one credited by the transport's hook is done, a
+        paid one recorded without the hook is credited here (row 2.6).
         """
         try:
-            transport.fulfill(payment_id)
+            if first.kind == "topup":
+                from .balance import credit_paid_topup
+
+                credit_paid_topup(self.ctx.db, self.engine(), payment_id, self.ctx.clock.now())
+            else:
+                transport.fulfill(payment_id)
             return self._settlement(payment_id, repeated=not fresh)
         except DB_ERRORS as error:
             log.warning(
@@ -655,10 +758,17 @@ class StandalonePayments:
         """
         at = self.ctx.clock.now()
         with self.ctx.transaction() as session:
-            done = session.get(Order, payment_id).fulfilled_at is not None
+            order = session.get(Order, payment_id)
+            topup = order.kind == "topup"
+            done = _First.of(order, session.get(Quote, order.quote_id)).applied
         if not done:
             try:
-                transport.fulfill(payment_id)
+                if topup:
+                    from .balance import credit_paid_topup
+
+                    credit_paid_topup(self.ctx.db, self.engine(), payment_id, self.ctx.clock.now())
+                else:
+                    transport.fulfill(payment_id)
             except DB_ERRORS as error:
                 log.warning(
                     "operation=payment_fulfil payment_id=%s error_type=%s",
@@ -684,7 +794,8 @@ class StandalonePayments:
                 )
                 is not None
             )
-            if not known and order.fulfilled_at is None:
+            # A topup is never a `v5_payments` row: that would end the customer's first purchase.
+            if not known and (order.fulfilled_at is None or order.kind == "topup"):
                 session.add(
                     Setting(
                         key=_charge_key(order.id, event.external_id),
@@ -765,6 +876,10 @@ class StandalonePayments:
                 return
             checkout.state = "canceled"  # the order stays payable: cancelled → succeeded
             _event_in(session, order.id, "canceled")
+            if order.kind == "topup":
+                if order.then_pay_state == "waiting":
+                    order.then_pay_state = "kept"  # its «top up and pay» never runs now
+                return
             account = session.get(Account, order.account_id, populate_existing=True)
             release_reserve_in(session, account, order, "cancelled")
 
@@ -772,7 +887,13 @@ class StandalonePayments:
 
     def _on_state(self, session, account, order, checkout, old_state: str) -> None:
         """`apply` moved the checkout: a cancel or a failure gives the reserve back, under
-        `apply`'s locks; a late success takes it again in `Commerce._fulfill`."""
+        `apply`'s locks; a late success takes it again in `Commerce._fulfill`. A paid topup is
+        credited here, in the transaction that records its payment (row 2.6)."""
+        if order.kind == "topup":
+            from .balance import topup_state_in
+
+            topup_state_in(session, account, order, checkout, old_state, self.ctx.clock.now())
+            return
         if checkout.state in ("canceled", "expired"):
             release_reserve_in(session, account, order, "cancelled")
         elif checkout.state in FAILED_STATES:
@@ -901,10 +1022,10 @@ class StandalonePayments:
         with self.ctx.transaction() as session:
             order, checkout = self._order_in(session, payment_id)
             provider = checkout.provider
-            paid = order.fulfilled_at is not None or checkout.state in PAID
+            first = _First.of(order, session.get(Quote, order.quote_id))
+            paid = first.applied or checkout.state in PAID
             ask = not paid and provider != STARS and checkout.external_id is not None
             wire = transport._wire_in(session, checkout) if ask else None
-            first = _First.of(order, session.get(Quote, order.quote_id))
         if paid:
             settlement = self._fulfil(transport, payment_id, False, first)
             return PaymentCheck(status="paid", settlement=settlement)
@@ -941,10 +1062,30 @@ class StandalonePayments:
             order = session.get(Order, payment_id)
             if order is None:
                 return None
-            account = session.get(Account, order.account_id)
+            account = session.get(Account, _payer_id_in(session, order))
             if account is None or account.telegram_id != payer_tg_id:
                 return None
             return self._payment_in(session, order)
+
+    def _payment(self, payment_id: str) -> Payment:
+        with self.ctx.transaction() as session:
+            order, _ = self._order_in(session, payment_id)
+            return self._payment_in(session, order)
+
+    def _stars_topup(self, payment_id: str, tg_charge_id: str) -> int | None:
+        """The credit of a stars topup paid by this charge; None for any other payment."""
+        with self.ctx.transaction() as session:
+            order = session.get(Order, payment_id)
+            if order is None or order.kind != "topup":
+                return None
+            checkout = session.get(Checkout, payment_id)
+            if (
+                checkout is None
+                or checkout.provider != STARS
+                or checkout.external_id != tg_charge_id
+            ):
+                raise NotFound("Платёж не найден.")
+            return checkout.amount_minor
 
     def _settlement(self, payment_id: str, repeated: bool = False) -> Settlement:
         with self.ctx.transaction() as session:
@@ -954,8 +1095,10 @@ class StandalonePayments:
     def _payment_in(self, session, order: Order) -> Payment:
         checkout = session.get(Checkout, order.id)
         quote = session.get(Quote, order.quote_id)
-        account = session.get(Account, order.account_id)
         snapshot = quote.snapshot if quote else {}
+        if order.kind == "topup" or order.pay_method == "balance":
+            return self._balance_payment_in(session, order, checkout, snapshot)
+        account = session.get(Account, order.account_id)
         records = list(
             session.scalars(select(PaymentRecord).where(PaymentRecord.order_id == order.id))
         )
@@ -979,6 +1122,41 @@ class StandalonePayments:
             quote_id=order.quote_id,
             confirmation_url=checkout.url if checkout and status == "pending" else None,
             expires_at=order.created_at + STARS_TTL if stars else None,
+        )
+
+    def _balance_payment_in(self, session, order: Order, checkout, snapshot) -> Payment:
+        """A topup (`kind` topup) or an order paid from the balance as the port shows it."""
+        from .balance import balance_status, kop_exact, then_pay_quote_id, topup_status
+
+        payer = session.get(Account, _payer_id_in(session, order))
+        common = {
+            "id": order.id,
+            "payer_tg_user_id": payer.telegram_id if payer else None,
+            "created_at": order.created_at,
+            "terms": _terms(snapshot),
+        }
+        if order.pay_method == "balance":
+            return Payment(
+                kind=KINDS.get(snapshot.get("action"), "purchase"),  # type: ignore[arg-type]
+                method="balance",
+                status=balance_status(order),
+                amount_kop=kop_exact(order.amount),
+                subscription_id=order.subscription_id or snapshot.get("subscription_id"),
+                quote_id=order.quote_id,
+                **common,
+            )
+        stars = checkout is not None and checkout.provider == STARS
+        status = topup_status(order, checkout)
+        return Payment(
+            kind="topup",
+            method="stars" if stars else "merchant",
+            status=status,
+            amount_kop=None if stars else kop_exact(order.amount),
+            amount_stars=checkout.provider_amount if stars else None,
+            confirmation_url=checkout.url if checkout and status == "pending" else None,
+            expires_at=order.created_at + STARS_TTL if stars else None,
+            then_pay_quote_id=then_pay_quote_id(order),
+            **common,
         )
 
     # --- helpers -------------------------------------------------------------------------------
@@ -1065,7 +1243,10 @@ class _First:
     @classmethod
     def of(cls, order: Order, quote: Quote) -> _First:
         kind = QUOTE_KINDS[quote.snapshot["action"]]
-        applied = order.fulfilled_at is not None
+        # A credited topup is never `fulfilled_at`: the engine's reports read those as orders.
+        applied = order.fulfilled_at is not None or (
+            kind == "topup" and order.status != "awaiting_payment"
+        )
         ends = quote.snapshot.get("resulting_expires_at")
         grants = applied and kind in ("purchase", "renewal") and ends
         return cls(
@@ -1094,6 +1275,16 @@ class _First:
             subscription_id=self.subscription_id,
             repeated=repeated,
         )
+
+
+def _payer_id_in(session, order: Order) -> int:
+    """Whose payment this is: the account charged for a balance payment (it stays when the
+    subscription moves, spec 4.4), else the order's account."""
+    if order.pay_method == "balance":
+        from .balance import charged_account_in
+
+        return charged_account_in(session, order.id)
+    return order.account_id
 
 
 def _core_error(error: DomainError) -> DomainError:

@@ -369,7 +369,8 @@ class Payments:
                         row.value = value
                     else:
                         session.add(Setting(key=key, value=value))
-                if order.fulfilled_at is None:
+                # A topup is never fulfilled as an order; its status is the balance's (row 2.6).
+                if order.fulfilled_at is None and order.kind != "topup":
                     order.status = "reconciliation_required"
             elif event.status == "paid" and checkout.state not in PAID and not checkout.review:
                 checkout.state, checkout.next_attempt = "paid", now()
@@ -396,6 +397,16 @@ class Payments:
                     "provider_context_changed",
                 )
                 return
+            topup = session.get(Order, identifier).kind == "topup"
+        if topup:
+            # A main balance topup is credited, never applied as an order (row 2.6): also when
+            # recovery, the old webhook or `accept_stars_payment` recorded it as paid.
+            from shop_bot.standalone.balance import credit_paid_topup
+
+            credit_paid_topup(self.db, self.commerce, identifier, now())
+            return
+        with self.db.transaction() as session:
+            checkout = session.get(Checkout, identifier)
             provider, context = checkout.provider, checkout.context
             fact = VerifiedPayment(
                 provider,

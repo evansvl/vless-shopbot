@@ -19,6 +19,7 @@ from .db import (
     Agreement,
     Alias,
     Audit,
+    BalanceLedger,
     Block,
     CampaignVisit,
     Challenge,
@@ -33,13 +34,16 @@ from .db import (
     NotificationDelivery,
     Order,
     Payment,
+    PayoutDetail,
     PromoClaim,
     PromoUse,
     Quote,
+    ReferralLedger,
     Session,
     Setting,
     StaffRole,
     Subscription,
+    WithdrawalRequest,
     now,
     uid,
 )
@@ -47,6 +51,54 @@ from .legal import LEGAL_LOCK
 from .mail import SMTPProductionMail, SMTPTestMail, synthetic_mail_address, valid_mail_address
 from .referral_attribution import assign_new_referrer
 from .security import digest
+
+
+def merge_balances_in(session, target, source):
+    """The main and referral balances of `source` move to `target` with their journals, payout
+    details and withdrawal requests (row 2.6, shop_0025).
+
+    Keys scoped to one account keep both namespaces, as order keys do: adjustment refs (both may
+    hold the `credit_balance` transfer) and withdrawal request keys get the `merged:` prefix. Of
+    two payout details of one method the newer stays. Two withdrawal requests in work stop the
+    merge: the owner decides one first.
+    """
+    pending = session.scalar(
+        select(func.count())
+        .select_from(WithdrawalRequest)
+        .where(
+            WithdrawalRequest.account_id.in_([target.id, source.id]),
+            WithdrawalRequest.status == "pending",
+        )
+    )
+    if pending > 1:
+        raise DomainError(
+            "withdrawal_merge_review",
+            "У обоих аккаунтов есть заявки на вывод в работе. Решите одну из них и повторите.",
+            409,
+        )
+    target.balance_kop += source.balance_kop
+    target.referral_balance_kop += source.referral_balance_kop
+    prefix = "merged:" + str(source.id) + ":"
+    session.execute(
+        update(BalanceLedger)
+        .where(BalanceLedger.account_id == source.id, BalanceLedger.kind == "adjustment")
+        .values(ref=prefix + func.coalesce(BalanceLedger.ref, ""))
+    )
+    for request in session.scalars(
+        select(WithdrawalRequest).where(WithdrawalRequest.account_id == source.id)
+    ):
+        request.request_key = prefix + digest(request.request_key)
+    kept = {
+        detail.method: detail
+        for detail in session.scalars(select(PayoutDetail).where(PayoutDetail.account_id == target.id))
+    }
+    for detail in session.scalars(select(PayoutDetail).where(PayoutDetail.account_id == source.id)):
+        current = kept.get(detail.method)
+        if current is not None:
+            session.delete(current if detail.updated_at > current.updated_at else detail)
+    session.flush()
+    for model in (BalanceLedger, ReferralLedger, WithdrawalRequest, PayoutDetail):
+        session.execute(update(model).where(model.account_id == source.id).values(account_id=target.id))
 
 
 def require_account_access_in(session, account, policy):
@@ -1061,6 +1113,7 @@ class Accounts:
             a.bonus_reserved += b.bonus_reserved
             a.credit_balance += b.credit_balance
             a.credit_reserved += b.credit_reserved
+            merge_balances_in(s, a, b)
             if b.legacy_consent:
                 a.legacy_consent = {**a.legacy_consent, "merged:" + str(b.id): b.legacy_consent}
             # Caller keys were scoped to two independent accounts. Preserve both namespaces.

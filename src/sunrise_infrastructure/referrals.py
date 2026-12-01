@@ -16,8 +16,12 @@ def referral_operation_condition():
         )
         .exists()
     )
+    # Rows of shop_0025 and later carry their spec kind: accruals, reversals and restores of
+    # referral rewards in bonuses, from topups and orders alike (row 2.6).
     return or_(
-        Ledger.operation.like("referral_payment:%"), Ledger.operation.like("reversal:%") & reversal_has_reward
+        Ledger.operation.like("referral_payment:%"),
+        Ledger.operation.like("reversal:%") & reversal_has_reward,
+        Ledger.kind.in_(("referral", "referral_reversal", "referral_restore")),
     )
 
 

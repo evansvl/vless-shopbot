@@ -229,7 +229,10 @@ class StandaloneJobs:
 
         A `TemporaryFailure` puts the job back with a delay until `GIVE_UP_AFTER` past its
         `run_at`; any other error fails it at once. A failed job is a record of the queue.
+        Each tick also runs the main balance's pass over «top up and pay» left due or untold
+        (row 2.6, `Balance.run_due`): a topup credited by the old recovery has nobody else.
         """
+        await self._balance_pass(limit)
         with temporary_errors():
             claims = await self.ctx.run(self._claim, limit)
         done = 0
@@ -255,6 +258,16 @@ class StandaloneJobs:
             with temporary_errors():
                 await self.ctx.run(self._finish, claim, *outcome)
         return done
+
+    async def _balance_pass(self, limit: int) -> None:
+        balance = self.ctx.ports.get("balance")
+        run_due = getattr(balance, "run_due", None)
+        if run_due is None:  # not built, or a stub
+            return
+        try:
+            await run_due(self.ctx.scope, limit)
+        except Exception as error:  # the jobs still run
+            log.error("operation=then_pay_pass error_type=%s", type(error).__name__)
 
     def _claim(self, limit: int) -> list[_Claim]:
         moment = self.ctx.clock.now()

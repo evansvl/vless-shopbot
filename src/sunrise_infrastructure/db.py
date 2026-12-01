@@ -12,11 +12,14 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
     create_engine,
+    func,
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -58,6 +61,10 @@ class Account(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     legacy_consent: Mapped[dict] = mapped_column(JSON, default=dict)
     pending_promo: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Main and referral balances in kopecks (shop_0025, spec 4.13, 4.14).
+    balance_kop: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    referral_balance_kop: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    __table_args__ = (CheckConstraint("balance_kop >= 0", name="ck_v5_accounts_balance_kop"),)
 
 
 class LegalConsent(Base):
@@ -162,7 +169,34 @@ class Order(Base):
     subscription_id: Mapped[str | None] = mapped_column(ForeignKey(Subscription.id))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     fulfilled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    __table_args__ = (UniqueConstraint("account_id", "idempotency_key"),)
+    # The payment of spec 3.3 on an engine order (shop_0025): `kind` topup is a main balance
+    # topup, `pay_method` balance an order paid from the main balance; NULL for every other.
+    kind: Mapped[str | None] = mapped_column(String(16))
+    pay_method: Mapped[str | None] = mapped_column(String(16))
+    then_pay: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    then_pay_state: Mapped[str | None] = mapped_column(String(16))
+    balance_shortfall_kop: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    refunded_kop: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    __table_args__ = (
+        UniqueConstraint("account_id", "idempotency_key"),
+        CheckConstraint("kind IS NULL OR kind = 'topup'", name="ck_v5_orders_kind"),
+        CheckConstraint("pay_method IS NULL OR pay_method = 'balance'", name="ck_v5_orders_pay_method"),
+        CheckConstraint(
+            "(then_pay IS NULL) = (then_pay_state IS NULL) AND (then_pay IS NULL OR kind = 'topup')"
+            " AND (then_pay_state IS NULL OR then_pay_state IN ('waiting', 'due', 'done', 'kept', 'notify'))",
+            name="ck_v5_orders_then_pay",
+        ),
+        CheckConstraint(
+            "balance_shortfall_kop >= 0 AND (coalesce(kind, '') = 'topup' OR balance_shortfall_kop = 0)",
+            name="ck_v5_orders_balance_shortfall",
+        ),
+        CheckConstraint("refunded_kop >= 0", name="ck_v5_orders_refunded"),
+        Index(
+            "ix_v5_orders_then_pay_open",
+            "account_id",
+            postgresql_where=text("then_pay_state IN ('waiting', 'due', 'notify')"),
+        ),
+    )
 
 
 class Payment(Base):
@@ -239,6 +273,27 @@ class Ledger(Base):
     operation: Mapped[str] = mapped_column(String(200), unique=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(24, 6))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # The bonus_ledger fields of spec 3.3 (shop_0025). `operation` stays the idempotency key;
+    # rows of older versions keep these NULL and their kind follows from `operation`.
+    kind: Mapped[str | None] = mapped_column(String(24))
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey(Order.id))
+    level: Mapped[int | None] = mapped_column(SmallInteger)
+    ref: Mapped[str | None] = mapped_column(Text)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    __table_args__ = (
+        CheckConstraint(
+            "kind IS NULL OR kind IN ('referral', 'referral_reversal', 'referral_restore',"
+            " 'spend', 'spend_release', 'spend_late')",
+            name="ck_v5_bonus_ledger_kind",
+        ),
+        CheckConstraint("level IS NULL OR level BETWEEN 1 AND 3", name="ck_v5_bonus_ledger_level"),
+        Index(
+            "ix_v5_bonus_ledger_payment",
+            "payment_id",
+            postgresql_where=text("payment_id IS NOT NULL"),
+        ),
+    )
 
 
 class Job(Base):
@@ -582,6 +637,192 @@ class RecurringAttempt(Base):
     state: Mapped[str] = mapped_column(String(32))
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+LEDGER_ID = BigInteger().with_variant(Integer, "sqlite")
+
+
+class BalanceLedger(Base):
+    """`balance_ledger` of spec 3.3: the main balance; the sum of a customer's rows is
+    `v5_accounts.balance_kop` (shop_0025)."""
+
+    __tablename__ = "v5_balance_ledger"
+    id: Mapped[int] = mapped_column(LEDGER_ID, primary_key=True, autoincrement=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
+    kind: Mapped[str] = mapped_column(String(16))
+    amount_kop: Mapped[int] = mapped_column(BigInteger)
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey(Order.id))
+    ref: Mapped[str | None] = mapped_column(Text)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        CheckConstraint("amount_kop <> 0", name="ck_v5_balance_ledger_amount"),
+        CheckConstraint(
+            "(kind IN ('topup', 'refund', 'dispute_won') AND amount_kop > 0)"
+            " OR (kind IN ('charge', 'reversal') AND amount_kop < 0) OR kind = 'adjustment'",
+            name="ck_v5_balance_ledger_kind",
+        ),
+        CheckConstraint("(kind = 'adjustment') = (payment_id IS NULL)", name="ck_v5_balance_ledger_payment"),
+        CheckConstraint(
+            "kind <> 'adjustment' OR trim(coalesce(comment, '')) <> ''",
+            name="ck_v5_balance_ledger_comment",
+        ),
+        CheckConstraint(
+            "kind NOT IN ('refund', 'reversal', 'dispute_won', 'adjustment') OR coalesce(ref, '') <> ''",
+            name="ck_v5_balance_ledger_ref",
+        ),
+        Index(
+            "uq_v5_balance_ledger_event",
+            "payment_id",
+            "kind",
+            func.coalesce(text("ref"), ""),
+            unique=True,
+            postgresql_where=text("payment_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_v5_balance_ledger_adjustment",
+            "account_id",
+            func.coalesce(text("ref"), ""),
+            unique=True,
+            postgresql_where=text("kind = 'adjustment'"),
+        ),
+        Index("ix_v5_balance_ledger_history", "account_id", text("created_at DESC"), text("id DESC")),
+    )
+
+
+class PaymentRefundEvent(Base):
+    """`payment_refund_events` of spec 3.3: one provider refund or dispute event of a topup or
+    of a payment with referral accruals (shop_0025). Amounts are in the payment's own unit."""
+
+    __tablename__ = "v5_payment_refund_events"
+    id: Mapped[int] = mapped_column(LEDGER_ID, primary_key=True, autoincrement=True)
+    payment_id: Mapped[str] = mapped_column(ForeignKey(Order.id))
+    kind: Mapped[str] = mapped_column(String(16))
+    ref: Mapped[str] = mapped_column(Text)
+    amount_kop: Mapped[int] = mapped_column(BigInteger)
+    reversed_kop: Mapped[int] = mapped_column(BigInteger)
+    shortfall_kop: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        UniqueConstraint("payment_id", "ref", name="uq_v5_payment_refund_events_ref"),
+        CheckConstraint(
+            "kind IN ('refund', 'dispute', 'dispute_won')", name="ck_v5_payment_refund_events_kind"
+        ),
+        CheckConstraint(
+            "ref <> '' AND amount_kop > 0 AND reversed_kop >= 0 AND shortfall_kop >= 0"
+            " AND reversed_kop + shortfall_kop <= amount_kop",
+            name="ck_v5_payment_refund_events_amounts",
+        ),
+    )
+
+
+class WithdrawalRequest(Base):
+    """`withdrawal_requests` of spec 3.3: a request to pay out the referral balance."""
+
+    __tablename__ = "v5_withdrawal_requests"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=uid)
+    account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
+    request_key: Mapped[str] = mapped_column(String(128))
+    method: Mapped[str] = mapped_column(String(16))
+    details_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    details_hint: Mapped[str] = mapped_column(Text)
+    amount_kop: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    reason: Mapped[str | None] = mapped_column(Text)
+    decided_by: Mapped[str | None] = mapped_column(String(64))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        UniqueConstraint("account_id", "request_key", name="uq_v5_withdrawal_requests_key"),
+        CheckConstraint(
+            "method IN ('sbp', 'card', 'usdt_trc20', 'ton')", name="ck_v5_withdrawal_requests_method"
+        ),
+        CheckConstraint("amount_kop > 0", name="ck_v5_withdrawal_requests_amount"),
+        CheckConstraint(
+            "status IN ('pending', 'paid', 'rejected', 'cancelled')",
+            name="ck_v5_withdrawal_requests_status",
+        ),
+        Index(
+            "uq_v5_withdrawal_requests_pending",
+            "account_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index("ix_v5_withdrawal_requests_status", "status", "created_at"),
+    )
+
+
+class ReferralLedger(Base):
+    """`referral_ledger` of spec 3.3: the referral balance; the sum of a customer's rows is
+    `v5_accounts.referral_balance_kop` (shop_0025)."""
+
+    __tablename__ = "v5_referral_ledger"
+    id: Mapped[int] = mapped_column(LEDGER_ID, primary_key=True, autoincrement=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
+    kind: Mapped[str] = mapped_column(String(16))
+    amount_kop: Mapped[int] = mapped_column(BigInteger)
+    level: Mapped[int | None] = mapped_column(SmallInteger)
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey(Order.id))
+    withdrawal_id: Mapped[str | None] = mapped_column(ForeignKey(WithdrawalRequest.id))
+    ref: Mapped[str | None] = mapped_column(Text)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        CheckConstraint(
+            "(kind IN ('reward', 'restore', 'release') AND amount_kop > 0)"
+            " OR (kind IN ('reversal', 'hold') AND amount_kop < 0)",
+            name="ck_v5_referral_ledger_kind",
+        ),
+        CheckConstraint(
+            "(kind IN ('reward', 'reversal', 'restore') AND level BETWEEN 1 AND 3"
+            " AND payment_id IS NOT NULL AND withdrawal_id IS NULL)"
+            " OR (kind IN ('hold', 'release') AND withdrawal_id IS NOT NULL"
+            " AND payment_id IS NULL AND level IS NULL)",
+            name="ck_v5_referral_ledger_fields",
+        ),
+        CheckConstraint(
+            "(kind IN ('reversal', 'restore') AND coalesce(ref, '') <> '')"
+            " OR (kind NOT IN ('reversal', 'restore') AND ref IS NULL)",
+            name="ck_v5_referral_ledger_ref",
+        ),
+        Index(
+            "uq_v5_referral_ledger_payment",
+            "payment_id",
+            "kind",
+            "account_id",
+            func.coalesce(text("level"), 0),
+            func.coalesce(text("ref"), ""),
+            unique=True,
+            postgresql_where=text("payment_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_v5_referral_ledger_withdrawal",
+            "withdrawal_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("withdrawal_id IS NOT NULL"),
+        ),
+        Index("ix_v5_referral_ledger_account", "account_id", text("id DESC")),
+    )
+
+
+class PayoutDetail(Base):
+    """`payout_details` of spec 3.3: encrypted payout details with a visible hint."""
+
+    __tablename__ = "v5_payout_details"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=uid)
+    account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
+    method: Mapped[str] = mapped_column(String(16))
+    details_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    details_hint: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        UniqueConstraint("account_id", "method", name="uq_v5_payout_details_method"),
+        CheckConstraint("method IN ('sbp', 'card', 'usdt_trc20', 'ton')", name="ck_v5_payout_details_method"),
+    )
 
 
 class Database:

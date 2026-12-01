@@ -146,6 +146,9 @@ async def test_every_old_value_lands_in_its_field(fca70ae: URL) -> None:
     try:
         before = _rows(ctx)
         site = {key.removeprefix("site:") for key in before if key.startswith("site:")}
+        # shop_0025 moved the dump's cash credit into the main balance and switched it on.
+        assert before["site:shop.balance.enabled"] == {"value": "true"}
+        site.discard("shop.balance.enabled")
         assert site - standalone.REMOVED_KEYS == set(EXPECTED), "a dump key has no expectation"
         assert set(EXPECTED) <= set(standalone.OLD_KEYS)
 
@@ -161,6 +164,7 @@ async def test_every_old_value_lands_in_its_field(fca70ae: URL) -> None:
         for path, expected in EXPECTED_ROWS.items():
             assert _value(both, path) == expected, path
         assert set(loaded.settings.texts.overrides) == {"support_text", "about"}
+        assert loaded.settings.balance.enabled is True
         assert loaded.settings.instructions.macos is None  # no old key: the default
         assert _rows(ctx) == before, "loading changes nothing in storage"
     finally:

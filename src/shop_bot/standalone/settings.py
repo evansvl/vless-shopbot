@@ -560,13 +560,27 @@ class Snapshot:
 
 def _snapshot(ctx: StandaloneContext) -> Snapshot:
     with ctx.transaction() as session:
-        old = Configuration(ctx.db).all()
-        rows = {}
-        for key in JSON_ROWS:
-            row = session.get(Setting, key)
-            if row is not None:
-                rows[key] = row.value
-        return Snapshot(old, rows)
+        return _snapshot_in(session, ctx.db)
+
+
+def _snapshot_in(session: Any, db: Any) -> Snapshot:
+    old = Configuration(db).all()
+    rows = {}
+    for key in JSON_ROWS:
+        row = session.get(Setting, key)
+        if row is not None:
+            rows[key] = row.value
+    return Snapshot(old, rows)
+
+
+def stored_shop_settings(db: Any) -> ShopSettings:
+    """The shop settings as stored, read synchronously from a `Database`.
+
+    For code that runs outside the ports without a context: the old payment transport credits
+    a paid topup with the referral levels of these settings (row 2.6).
+    """
+    with db.transaction() as session:
+        return load_stored(_snapshot_in(session, db).raw(SHOP)).settings
 
 
 def _referral_defaults() -> dict[str, str]:

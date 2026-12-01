@@ -1812,6 +1812,13 @@ class Commerce:
             "provisioning_status": readiness,
         }
 
+    def _pays_without_method(self, quote):
+        """Whether the caller settles this paid order itself, without a provider method.
+
+        The standalone ports pay an order from the main balance this way (row 2.6).
+        """
+        return False
+
     def create_order(self, account_id, quote_id, idempotency_key, source="site"):
         if not 1 <= len(idempotency_key) <= 128:
             raise DomainError("key_invalid", "Неверный ключ операции.", 400)
@@ -1858,7 +1865,7 @@ class Commerce:
                 current, binding = self._payment_method_in(s, selected_method["id"], q.snapshot["currency"])
                 if binding != q.snapshot.get("payment_method_policy") or current != selected_method:
                     raise DomainError("quote_stale", "Способ оплаты изменился. Обновите расчёт.", 409)
-            elif self.live and D(q.snapshot["total"]) > 0:
+            elif self.live and D(q.snapshot["total"]) > 0 and not self._pays_without_method(q):
                 raise DomainError("payment_method_required", "Выберите способ оплаты.", 409)
             if (q.snapshot.get("selected_secondary") or {}).get(
                 "source"
