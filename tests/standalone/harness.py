@@ -16,8 +16,10 @@ named method raises `TemporaryFailure` before reaching the implementation.
 
 from __future__ import annotations
 
+import base64
 import functools
 import inspect
+import os
 from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -25,7 +27,6 @@ from uuid import uuid4
 
 import fakeredis
 import httpx
-from cryptography.fernet import Fernet
 from sqlalchemy import text
 
 from shop_bot.standalone import StandaloneContext, build_backends
@@ -120,7 +121,7 @@ class StandaloneHarness:
             env={},
             panel_transport=httpx.MockTransport(remnawave.handle),
             provider_transport=providers.transport(),
-            secrets_key=Fernet.generate_key().decode(),
+            secrets_key=base64.b64encode(os.urandom(32)).decode(),
         )
         shop = Shop(number, scope, url.database or "", ctx, remnawave, providers)
         self.shops[scope.shop_id] = shop

@@ -733,6 +733,8 @@ class WithdrawalRequest(Base):
     reason: Mapped[str | None] = mapped_column(Text)
     decided_by: Mapped[str | None] = mapped_column(String(64))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The request key of the decision: a repeated «Отменить заявку» returns the same result.
+    decided_key: Mapped[str | None] = mapped_column(String(128))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
         UniqueConstraint("account_id", "request_key", name="uq_v5_withdrawal_requests_key"),

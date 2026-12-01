@@ -273,6 +273,24 @@ def test_concurrent_subscription_inserts_cannot_break_single_subscription_rule(p
         assert len(list(session.scalars(select(Subscription)))) == 1
 
 
+def test_shop_0025_upgrades_to_the_withdrawal_decision_key(postgres):
+    def columns():
+        return {
+            column["name"] for column in inspect(postgres).get_columns("v5_withdrawal_requests")
+        }
+
+    previous_schema(postgres, "shop_0025")
+    assert "decided_key" not in columns()
+    upgrade(postgres)
+    assert "decided_key" in columns()
+    upgrade(postgres)
+    with postgres.connect() as connection:
+        assert (
+            connection.scalar(text("SELECT version_num FROM v5_alembic_version"))
+            == migration_head()
+        )
+
+
 def test_concurrent_upgrade_attempts_serialize(postgres):
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(lambda _: upgrade(postgres), range(2)))

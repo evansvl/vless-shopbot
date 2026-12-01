@@ -31,8 +31,9 @@ The ports drive the commerce engine of `sunrise_infrastructure`, the storage of 
   applied in the same transaction. With the balance on, `open` refuses orders (`balance_only`).
 
 The engine options (runtime policy, panel, settings) are those of `ctx.extra["store.commerce"]`,
-the engine the store shares. Not here yet: referral journals of orders and their refunds and
-disputes (row 2.6, part b); the payer of a payment as a column (`payer_tg_user_id`, stage 6).
+the engine the store shares. Referral rewards of orders are paid by the engine's fulfilment
+(`referrals.accrue_order_in`); `provider_event` reverses and restores them (row 2.6). Not here
+yet: the payer of a payment as a column (`payer_tg_user_id`, stage 6).
 """
 
 from __future__ import annotations
@@ -100,6 +101,7 @@ from vless_shopbot_core.models import (
     ShopScope,
 )
 from vless_shopbot_core.money.balance import stars_for_kop
+from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.operations import OperationRecord
 
 from .context import StandaloneContext
@@ -553,6 +555,25 @@ class StandalonePayments:
         settlement = await self._settling(self._webhook, provider, data, raw, headers)
         await self._then_pay(s, settlement)
         return settlement
+
+    async def provider_event(
+        self, s: ShopScope, payment_id: str, kind: str, ref: str, amount_kop: int
+    ) -> ManualReview | None:
+        """A provider refund, dispute or won dispute of a link payment (spec 4.5, 4.13, 4.14).
+
+        For the provider routes once a provider reports refund ids and amounts; the core never
+        calls it. A topup goes to `Balance.provider_event`; an order writes the event row and
+        reverses its referral rewards in proportion, a won dispute restores them. A dispute
+        after a won one goes to the operations queue.
+        """
+        self._own(s)
+        if kind not in ("refund", "dispute", "dispute_won"):
+            raise ValueError(f"unknown provider event {kind!r}")
+        if await self._run(self._is_topup, payment_id):
+            return await self.ctx.port("balance").provider_event(
+                s, payment_id, kind, ref, amount_kop
+            )
+        return await self._run(self._order_event, payment_id, kind, ref, amount_kop)
 
     async def cancel(self, s: ShopScope, payment_id: str) -> None:
         """The system cancels a pending invoice and gives its reserve back; a later confirmed
@@ -1099,15 +1120,8 @@ class StandalonePayments:
         if order.kind == "topup" or order.pay_method == "balance":
             return self._balance_payment_in(session, order, checkout, snapshot)
         account = session.get(Account, order.account_id)
-        records = list(
-            session.scalars(select(PaymentRecord).where(PaymentRecord.order_id == order.id))
-        )
-        main = next(
-            (r for r in records if checkout and r.provider_id == checkout.external_id),
-            records[0] if records else None,
-        )
         stars = checkout is not None and checkout.provider == STARS
-        status = _status(order, checkout, main)
+        status = self._status_in(session, order, checkout)
         return Payment(
             id=order.id,
             kind=KINDS.get(snapshot.get("action"), "purchase"),  # type: ignore[arg-type]
@@ -1123,6 +1137,47 @@ class StandalonePayments:
             confirmation_url=checkout.url if checkout and status == "pending" else None,
             expires_at=order.created_at + STARS_TTL if stars else None,
         )
+
+    @staticmethod
+    def _base_status_in(session, order: Order, checkout) -> PaymentStatus:
+        """The status of an order by its checkout and `v5_payments` rows only."""
+        records = list(
+            session.scalars(select(PaymentRecord).where(PaymentRecord.order_id == order.id))
+        )
+        main = next(
+            (r for r in records if checkout and r.provider_id == checkout.external_id),
+            records[0] if records else None,
+        )
+        return _status(order, checkout, main)
+
+    def _status_in(self, session, order: Order, checkout) -> PaymentStatus:
+        """With its provider refund and dispute events replayed (row 2.6)."""
+        from .referrals import order_status_in
+
+        return order_status_in(session, order, self._base_status_in(session, order, checkout))
+
+    def _order_event(self, payment_id: str, kind: str, ref: str, amount_kop: int):
+        from .referrals import PAID_STATUSES, order_event_in, order_won_in
+
+        now = self.ctx.clock.now()
+        with self.ctx.transaction() as session:
+            order, checkout = self._order_in(session, payment_id)
+            if checkout.provider == STARS:
+                raise Conflict("Провайдер сообщает только об оплатах по ссылке.", "not_merchant")
+            base = self._base_status_in(session, order, checkout)
+            if kind == "dispute_won":
+                order_won_in(session, payment_id, ref, base, now)
+                return None
+            if self._status_in(session, order, checkout) not in PAID_STATUSES:
+                raise Conflict("Платёж не оплачен.", "not_paid")
+            return order_event_in(session, payment_id, kind, ref, amount_kop, now)
+
+    def _is_topup(self, payment_id: str) -> bool:
+        with self.ctx.transaction() as session:
+            order = session.get(Order, payment_id)
+            if order is None:
+                raise NotFound("Платёж не найден.")
+            return order.kind == "topup"
 
     def _balance_payment_in(self, session, order: Order, checkout, snapshot) -> Payment:
         """A topup (`kind` topup) or an order paid from the balance as the port shows it."""

@@ -17,10 +17,8 @@ from typing import TYPE_CHECKING
 import httpx
 from sqlalchemy import select
 
-from shop_bot.standalone.balance import StandaloneBalance
 from shop_bot.standalone.payments import StandalonePayments
-from sunrise_infrastructure.db import Order, Setting
-from vless_shopbot_core.errors import NotFound
+from sunrise_infrastructure.db import Setting
 from vless_shopbot_core.testing.contracts import NotApplicable
 
 if TYPE_CHECKING:
@@ -154,21 +152,8 @@ async def provider_paid(shop: Shop, payment_id: str) -> None:
 
 
 async def provider_event(shop: Shop, payment_id: str, kind: str, ref: str, amount_kop: int) -> None:
-    """A refund, dispute or won dispute (`kind`) reported by the provider, as its webhook would.
-
-    Topups go through `Balance.provider_event` (row 2.6); events of orders reverse referral
-    accruals, which come with the referral journals of orders (row 2.6, part b).
-    """
-    with shop.db.transaction() as session:
-        order = session.get(Order, payment_id)
-        if order is None:
-            raise NotFound("Платёж не найден.")
-        topup = order.kind == "topup"
-    if not topup:
-        raise NotApplicable(
-            "refunds and disputes of orders reverse the referral journals: row 2.6, part b"
-        )
-    await StandaloneBalance(shop.ctx).provider_event(shop.scope, payment_id, kind, ref, amount_kop)
+    """A refund, dispute or won dispute (`kind`) reported by the provider, as its webhook would."""
+    await ports(shop).provider_event(shop.scope, payment_id, kind, ref, amount_kop)
 
 
 async def set_payer(shop: Shop, payment_id: str, tg_user_id: int) -> None:

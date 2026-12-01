@@ -121,6 +121,31 @@ class Commerce(CustomerCommerce):
         )
         session.flush()
 
+    def _referral_rewards_in(self, s, a, o, payment_id, referral_percent):
+        """Rewards by the levels of spec 4.14 instead of the one-level bonus (row 2.6).
+
+        In `_fulfill`, which runs once per order on every path (the ports, the old webhook
+        routes, recovery): withdrawal off pays bonuses as before, on the referral balance.
+        """
+        from shop_bot.standalone.referrals import accrue_order_in
+        from shop_bot.standalone.settings import stored_shop_settings
+        from sunrise_infrastructure import commerce as engine
+
+        accrue_order_in(s, a.id, o, stored_shop_settings(self.db), engine.now())
+
+    def _refund_referrals_in(self, s, order, payment, operation_id, kind, amount):
+        """A refund or chargeback recorded by `Billing.refund` reverses the rewards by levels in
+        proportion, once per event (spec 4.14, row 2.6)."""
+        from shop_bot.standalone.balance import kop_exact
+        from shop_bot.standalone.referrals import order_event_in
+        from sunrise_infrastructure import commerce as engine
+
+        checkout = s.get(Checkout, order.id)
+        if checkout is not None and payment.provider_id != checkout.external_id:
+            return  # a second charge of one invoice: the rewards came from the first one
+        event = "dispute" if kind == "chargeback" else "refund"
+        order_event_in(s, order.id, event, operation_id, kop_exact(amount), engine.now())
+
     def _paid_order_timing_in(self, session, order, quote, payment_id):
         checkout = session.get(Checkout, order.id)
         if checkout is None:

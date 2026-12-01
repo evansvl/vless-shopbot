@@ -1812,6 +1812,24 @@ class Commerce:
             "provisioning_status": readiness,
         }
 
+    def _referral_rewards_in(self, s, a, o, payment_id, referral_percent):
+        """The referral reward of an order paid outside the bot, in `_fulfill`'s transaction.
+
+        One level, to bonuses. The application's `Commerce` pays by the levels of spec 4.14
+        instead (row 2.6); `_fulfill` runs once per order, so the reward is paid once.
+        """
+        ref = self._account(s, a.referrer_id, True, customer=False)
+        reward = money(o.amount * referral_percent / 100)
+        ref.bonus_balance += reward
+        s.add(Ledger(account_id=ref.id, operation="referral_payment:" + payment_id, amount=reward))
+
+    def _refund_referrals_in(self, s, order, payment, operation_id, kind, amount):
+        """Reversals of referral rewards that `Billing.refund` does not know (row 2.6).
+
+        `Billing.refund` reverses the one-level reward of older versions itself; the
+        application's `Commerce` reverses the rewards by levels here.
+        """
+
     def _pays_without_method(self, quote):
         """Whether the caller settles this paid order itself, without a provider method.
 
@@ -2297,7 +2315,6 @@ class Commerce:
             )
         )
         if a.referrer_id and a.referrer_id != a.id and o.amount > 0 and payment_id:
-            ref = self._account(s, a.referrer_id, True, customer=False)
             if self.live:
                 self.runtime_policy.require_current(s, "financial_apply")
             if self.scoped_payments:
@@ -2305,9 +2322,7 @@ class Commerce:
                 self.runtime_policy.require_account_in(s, a)
                 if o.amount > 0:
                     self.runtime_policy.require_order_in(s, o)
-            reward = money(o.amount * referral_percent / 100)
-            ref.bonus_balance += reward
-            s.add(Ledger(account_id=ref.id, operation="referral_payment:" + payment_id, amount=reward))
+            self._referral_rewards_in(s, a, o, payment_id, referral_percent)
         if self.public_settings is not None:
             from .notifications import NotificationService
             from .sale_notifications import paid_staff_sale_content

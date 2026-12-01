@@ -534,6 +534,7 @@ class Billing:
                         account_id=ref.id, operation="reversal:" + p.id + ":" + operation_id, amount=-reverse
                     )
                 )
+            self.commerce._refund_referrals_in(s, o, p, operation_id, kind, amount)
             return {
                 "status": "recorded",
                 "entitlement_action": decision["action"],

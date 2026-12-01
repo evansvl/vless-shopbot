@@ -577,8 +577,14 @@ def stored_shop_settings(db: Any) -> ShopSettings:
     """The shop settings as stored, read synchronously from a `Database`.
 
     For code that runs outside the ports without a context: the old payment transport credits
-    a paid topup with the referral levels of these settings (row 2.6).
+    a paid topup, and the engine pays referral rewards of an order, by these settings (row 2.6).
+    Inside a transaction of `db` it reads in that transaction.
     """
+    from sunrise_infrastructure.db import active_transaction
+
+    current = active_transaction.get()
+    if current is not None and current[0] is db:
+        return load_stored(_snapshot_in(current[1], db).raw(SHOP)).settings
     with db.transaction() as session:
         return load_stored(_snapshot_in(session, db).raw(SHOP)).settings
 
