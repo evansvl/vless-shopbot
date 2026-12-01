@@ -308,6 +308,21 @@ def test_stars_rate_limits(rate, code):
     assert only_error(ShopSettings, {"payments": {"stars_rate": rate}}).code == code
 
 
+@pytest.mark.parametrize(
+    ("kop", "valid"), [(0, False), (1, True), (100, True), (1_000_000, True), (1_000_001, False)]
+)
+def test_min_payment_kop(kop, valid):
+    assert ShopSettings().payments.min_payment_kop == 100  # spec 3.7
+    data = {"payments": {"min_payment_kop": kop}}
+    if valid:
+        assert ShopSettings.model_validate(data).payments.min_payment_kop == kop
+    else:
+        error = only_error(ShopSettings, data)
+        assert (error.path, error.code) == ("payments.min_payment_kop", "out_of_range")
+    leaf = next(leaf for leaf in leaves(ShopSettings) if leaf.path == "payments.min_payment_kop")
+    assert leaf.widget == "money" and not leaf.shown_in("hosted")  # a platform constant there
+
+
 def test_merchant_methods_are_toggles_by_id():
     shop = ShopSettings.model_validate({"payments": {"methods": {"sbp": True, "card": False}}})
     assert shop.payments.methods == {"sbp": True, "card": False}

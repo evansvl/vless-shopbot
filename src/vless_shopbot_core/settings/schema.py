@@ -60,6 +60,8 @@ SCHEMA_VERSION = 1
 PAYOUT_METHODS: tuple[str, ...] = get_args(PayoutMethod)
 DEFAULT_WITHDRAWAL_MIN_KOP = 10_000  # 100 ₽, the old `minimum_withdrawal` default
 MAX_WITHDRAWAL_MIN_KOP = 3_650_000  # 36 500 ₽, the old upper limit
+DEFAULT_MIN_PAYMENT_KOP = 100  # spec 3.7 `min_payment_kop`: 1 ₽
+MAX_MIN_PAYMENT_KOP = 1_000_000  # 10 000 ₽
 
 
 class _Group(BaseModel):
@@ -233,6 +235,24 @@ class PaymentSettings(_Group):
             "payments",
             40,
             "Перед оплатой по ссылке бот спросит почту для чека. Шаг можно пропустить.",
+        ),
+    )
+    # A platform constant in hosted (spec 3.7), so only the standalone screen shows it.
+    min_payment_kop: Annotated[
+        int,
+        AfterValidator(
+            int_range(1, MAX_MIN_PAYMENT_KOP, "Минимальный платёж: от 0,01 до 10 000 ₽.")
+        ),
+    ] = Field(
+        DEFAULT_MIN_PAYMENT_KOP,
+        json_schema_extra=ui(
+            "Минимальный платёж по ссылке",
+            "payments",
+            50,
+            "Меньше этой суммы по ссылке не платят: бонусов берётся меньше, а заказ дешевле "
+            "минимума и без бонусов проводится без счёта. Пополнение начинается с этой суммы.",
+            widget="money",
+            modes="standalone",
         ),
     )
 

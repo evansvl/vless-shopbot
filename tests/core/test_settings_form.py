@@ -66,8 +66,10 @@ def test_every_leaf_has_hints_from_the_catalog():
 
 
 def test_modes_shop_is_shared_install_is_standalone_only():
+    platform_constants = {"shop.payments.min_payment_kop"}  # spec 3.7: fixed in hosted
     for leaf in leaves(StandaloneSettings):
-        expected = "both" if leaf.path.startswith("shop.") else "standalone"
+        shared = leaf.path.startswith("shop.") and leaf.path not in platform_constants
+        expected = "both" if shared else "standalone"
         assert leaf.ui.modes == expected, leaf.path
 
 
