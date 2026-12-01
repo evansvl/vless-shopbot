@@ -78,9 +78,11 @@ def digest_sql(table, columns, *, where="TRUE", replace=None):
 # `balance_transfer` row per customer in the credit journal, and `balance.enabled` is switched on.
 TRANSFER = "provenance = 'balance_transfer'"
 BALANCE_SETTING = "site:shop.balance.enabled"
+# shop_0027 adds the bot ID of the installation (row 2.5).
+BOT_CODE_SETTING = "site:install.telegram.bot_code"
 ADDED = {
     "v5_credit_ledger": f"NOT ({TRANSFER})",
-    "v5_settings": f"key <> '{BALANCE_SETTING}'",
+    "v5_settings": f"key NOT IN ('{BALANCE_SETTING}', '{BOT_CODE_SETTING}')",
 }
 # A moved credit is credit_balance before the upgrade minus its transfer row (a negative amount).
 CREDIT_BEFORE = {

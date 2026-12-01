@@ -11,6 +11,20 @@ from shop_bot.services.payments import payment_diagnostics
 from shop_bot.services.settings import public_settings, save_settings
 from shop_bot.services.subscriptions import relink_subscription, revoke_user
 from shop_bot.web.security import login_required
+from vless_shopbot_core.errors import DomainError
+
+RENAME_ACTOR = "веб-панель"
+
+
+def _rename_service():
+    """The panel rename of the running installation; None before the customer runtime starts."""
+    from shop_bot.port.context import current
+    from shop_bot.standalone.panel import rename_service
+
+    runtime = current()
+    if runtime is None or getattr(runtime, "db", None) is None:
+        return None
+    return rename_service(runtime.db, runtime.instance_id)
 
 
 def register(app, controller):
@@ -46,6 +60,44 @@ def register(app, controller):
                 "telegram_stars": "Telegram Stars",
             },
         )
+
+    @app.get("/panel-rename")
+    @login_required
+    def panel_rename_page():
+        from shop_bot.standalone.panel import LIVE_CHECK, RENAME_ENV, STEP_LABELS
+        from shop_bot.web.routes.commerce_admin import _common
+
+        service = _rename_service()
+        if service is None:
+            flash("Сначала настройте Telegram и Remnawave в разделе настроек.", "warning")
+            return redirect(url_for("settings_page"))
+        return render_template(
+            "panel_rename.html",
+            preview=service.preview(),
+            live_check=LIVE_CHECK,
+            env_name=RENAME_ENV,
+            steps=STEP_LABELS,
+            **_common(controller),
+        )
+
+    @app.post("/panel-rename")
+    @login_required
+    def panel_rename_start():
+        service = _rename_service()
+        if service is None:
+            return redirect(url_for("settings_page"))
+        try:
+            queued = service.start(
+                request.form.get("plan", ""), request.form.get("confirm") == "yes", RENAME_ACTOR
+            )
+        except DomainError as error:
+            flash(error.message, "danger")
+        else:
+            flash(
+                f"Переименование запущено, в очереди: {queued}. Ошибки появятся в очереди операций.",
+                "success",
+            )
+        return redirect(url_for("panel_rename_page"))
 
     @app.route("/add-plan", methods=["POST"])
     @login_required

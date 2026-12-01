@@ -10,6 +10,7 @@ stored rows; saving writes the old keys through `Configuration.update`.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from decimal import Decimal
 from fnmatch import fnmatch
@@ -28,6 +29,7 @@ from vless_shopbot_core.models import ShopScope
 from vless_shopbot_core.texts import html_escape
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fca70ae"
+BOT_CODE = "site:install.telegram.bot_code"
 INSTANCE = "dd17817a-10b7-470f-bdc2-0e1c7de5c380"  # application_instance of the dump
 
 # The dump never stored secrets: the installation passed them in env, and so does the test.
@@ -149,6 +151,9 @@ async def test_every_old_value_lands_in_its_field(fca70ae: URL) -> None:
         # shop_0025 moved the dump's cash credit into the main balance and switched it on.
         assert before["site:shop.balance.enabled"] == {"value": "true"}
         site.discard("shop.balance.enabled")
+        # shop_0027 generated the bot ID (row 2.5); it has no old key.
+        assert re.fullmatch(r'"[b-df-hj-np-tv-xz0-9]{6}"', before[BOT_CODE]["value"])
+        site.discard(BOT_CODE.removeprefix("site:"))
         assert site - standalone.REMOVED_KEYS == set(EXPECTED), "a dump key has no expectation"
         assert set(EXPECTED) <= set(standalone.OLD_KEYS)
 

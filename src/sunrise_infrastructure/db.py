@@ -64,6 +64,8 @@ class Account(Base):
     # Main and referral balances in kopecks (shop_0025, spec 4.13, 4.14).
     balance_kop: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     referral_balance_kop: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Panel name base by spec 5.4, set at the first subscription named by the rule (shop_0027).
+    rw_name_base: Mapped[str | None] = mapped_column(Text)
     __table_args__ = (CheckConstraint("balance_kop >= 0", name="ck_v5_accounts_balance_kop"),)
 
 
@@ -130,6 +132,17 @@ class Subscription(Base):
     connection_url: Mapped[str | None] = mapped_column(Text)
     version: Mapped[int] = mapped_column(Integer, default=1)
     environment: Mapped[str] = mapped_column(String(30), default="local_test")
+    # Panel username by spec 5.4 and the transfer fields of `rw.user.rename` (shop_0027, row 2.5).
+    rw_username: Mapped[str | None] = mapped_column(Text)
+    rw_rename_step: Mapped[str | None] = mapped_column(String(16))
+    rw_old_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    rw_old_username: Mapped[str | None] = mapped_column(Text)
+    rw_old_short_uuid: Mapped[str | None] = mapped_column(Text)
+    rw_old_vless_uuid: Mapped[str | None] = mapped_column(Text)
+    rw_old_trojan_password: Mapped[str | None] = mapped_column(Text)
+    rw_old_ss_password: Mapped[str | None] = mapped_column(Text)
+    rw_old_devices: Mapped[list | None] = mapped_column(JSON)
+    rw_rename: Mapped[dict | None] = mapped_column(JSON)
 
 
 class Segment(Base):

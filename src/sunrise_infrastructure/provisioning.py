@@ -279,13 +279,17 @@ class Provisioning:
             from .panel_contacts import panel_username, profile_contacts
 
             prefix = getattr(self.commerce.public_settings, "panel_username_prefix", "")
+            # A Commerce that names panel users by spec 5.4 (standalone row 2.5) gives the name,
+            # its tag and description; the legacy `<prefix>_…_<n>` name is the fallback.
+            naming_hook = getattr(self.commerce, "panel_naming", None)
+            named = naming_hook(session, account, sub) if callable(naming_hook) else None
             binding = {
                 "scope_id": policy.scope.scope_id,
                 "generation": 1,
                 "origin_nonce": nonce,
                 "user_id": None,
                 "uuid": None,
-                "username": panel_username(prefix, account, 1),
+                "username": named["username"] if named else panel_username(prefix, account, 1),
                 "short_uuid": uuid4().hex,
             }
             record = Setting(
@@ -301,8 +305,11 @@ class Provisioning:
                     "environment": "live",
                     "binding": binding,
                     "connection_url": None,
-                    "naming": {"version": 1, "prefix": prefix, "sequence": 1},
+                    "naming": named["naming"]
+                    if named
+                    else {"version": 1, "prefix": prefix, "sequence": 1},
                     "creation_contacts": profile_contacts(account),
+                    **({"creation_extras": named["extras"]} if named else {}),
                 },
             )
             session.add(record)
@@ -320,8 +327,11 @@ class Provisioning:
 
             naming = record.value.get("naming")
             if naming:
+                # A spec 5.4 name (version 2) is fixed when it is reserved; only contacts follow.
                 candidate = record.value["binding"] | {
-                    "username": panel_username(naming["prefix"], account, naming["sequence"])
+                    "username": naming["username"]
+                    if naming.get("version") == 2
+                    else panel_username(naming["prefix"], account, naming["sequence"])
                 }
                 record.value = record.value | {
                     "binding": candidate,
@@ -453,6 +463,10 @@ class Provisioning:
                 job = s.scalar(select(Job).where(Job.id == jid).with_for_update())
                 sub = s.get(Subscription, sid)
             if job.state not in {"pending", "in_flight"} or job.available_at > now():
+                return 0
+            if sub is not None and sub.rw_rename_step in ("saved", "revoked"):
+                # `rw.user.rename` holds the panel user between its snapshot and the new user
+                # (row 2.5): the job waits, it would change or miss the user being moved.
                 return 0
             from .retention import fenced_in
 
@@ -615,6 +629,9 @@ class Provisioning:
                         ):
                             raise PanelReview("panel_creation_scope_changed")
                         naming = dict(record.value["naming"])
+                        if naming.get("version") == 2:
+                            # Spec 5.4 item 4: a user we do not know holds the name; stop.
+                            raise PanelReview("panel_username_foreign")
                         naming["sequence"] += 1
                         candidate = previous | {
                             "username": panel_username(naming["prefix"], actor, naming["sequence"])
@@ -758,6 +775,8 @@ class Provisioning:
                     with self.db.transaction() as session:
                         record = session.get(Setting, production_binding_key(sid))
                         live_kwargs["create_contacts"] = record.value.get("creation_contacts")
+                        if record.value.get("creation_extras") is not None:
+                            live_kwargs["create_extras"] = record.value["creation_extras"]
                 if self.numeric_panel and create and payload.get("order_id"):
 
                     def mark_creation():

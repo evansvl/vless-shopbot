@@ -88,6 +88,17 @@ def seed_account(session, account_id):
     )
 
 
+def seed_subscription(session, subscription_id, account_id):
+    """A subscription in an older schema, without the columns later revisions add (shop_0027)."""
+    session.execute(
+        text(
+            "INSERT INTO v5_subscriptions (id, account_id, name, status, version, environment)"
+            " VALUES (:id, :account, 'Моя подписка', 'provisioning_pending', 1, 'local_test')"
+        ),
+        {"id": subscription_id, "account": account_id},
+    )
+
+
 def test_empty_database_upgrade_is_repeatable_and_matches_models(postgres):
     upgrade(postgres)
     upgrade(postgres)
@@ -107,7 +118,7 @@ def test_previous_schema_upgrade_preserves_subscription(postgres):
     previous_schema(postgres)
     with Session(postgres) as session, session.begin():
         seed_account(session, 1001)
-        session.add(Subscription(id="preserved", account_id=1001))
+        seed_subscription(session, "preserved", 1001)
     upgrade(postgres)
     with Session(postgres) as session:
         assert session.get(Subscription, "preserved").account_id == 1001
@@ -242,11 +253,12 @@ def test_duplicate_legacy_rows_abort_upgrade_without_deleting_anything(postgres)
     previous_schema(postgres)
     with Session(postgres) as session, session.begin():
         seed_account(session, 1001)
-        session.add_all([Subscription(id=value, account_id=1001) for value in ("first", "second")])
+        for value in ("first", "second"):
+            seed_subscription(session, value, 1001)
     with pytest.raises(RuntimeError, match="no rows were deleted"):
         upgrade(postgres)
     with Session(postgres) as session:
-        assert len(list(session.scalars(select(Subscription)))) == 2
+        assert session.scalar(text("SELECT count(*) FROM v5_subscriptions")) == 2
     with postgres.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM v5_alembic_version")) == "v11_0019"
 

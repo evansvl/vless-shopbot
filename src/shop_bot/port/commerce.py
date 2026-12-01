@@ -28,6 +28,17 @@ class Commerce(CustomerCommerce):
     payments = None
     trial_runtime = None
 
+    def panel_naming(self, session, account, sub):
+        """Name, tag and description of a new panel user by spec 5.4 (row 2.5).
+
+        Provisioning calls it when it creates the binding of a subscription that has no panel
+        user yet; the name is reserved in `rw_username` in the caller's transaction.
+        """
+        from shop_bot.standalone.panel import new_user_naming_in
+
+        bot = getattr(self.public_settings, "telegram_bot_username", None)
+        return new_user_naming_in(session, account, sub, bot)
+
     def _help_center(self, session):
         from shop_bot.db.settings import get_setting
 

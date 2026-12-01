@@ -14,7 +14,7 @@
 <div class="form-group password-wrapper"><label>API токен (пусто — не менять):</label><input type="password" name="remnawave_api_token" autocomplete="new-password"><button type="button" class="toggle-password">👁️</button></div>
 <div class="form-group"><label>Секрет вебхука Remnawave (пусто — не менять):</label><input type="password" name="remnawave_webhook_secret" autocomplete="new-password" minlength="32" maxlength="256"></div>
 <p>Для уведомлений об устройствах настройте в Remnawave WEBHOOK_ENABLED=true, WEBHOOK_URL=https://ваш-домен/remnawave-webhook и WEBHOOK_SECRET_HEADER с тем же секретом (32–256 латинских букв/цифр). Уведомления не меняют доступ пользователей.</p>
-<button class="button button-primary">Сохранить</button></form></div><h2>Тарифы</h2>
+<button class="button button-primary">Сохранить</button></form></div>{% if customer_runtime %}<p><a href="{{ url_for('panel_rename_page') }}">ID бота и имена пользователей в панели</a></p>{% endif %}<h2>Тарифы</h2>
 {% include "settings/tariffs.html" %}</section>
 {% if not customer_runtime %}<section class="settings-section"><h2>Перенос подписки</h2><form action="{{ url_for('relink_route') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <div class="form-group"><label>Локальный ID ключа:</label><input name="key_id" type="number" min="1" required></div>

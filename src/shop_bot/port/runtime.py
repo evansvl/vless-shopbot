@@ -283,6 +283,7 @@ class Runtime:
 
     async def work(self):
         from shop_bot.core.asyncio import run_sync
+        from shop_bot.standalone.panel import rename_service
         from sunrise_infrastructure.broadcasts import BroadcastService
         from sunrise_infrastructure.operational_monitor import OperationalMonitor
         from sunrise_infrastructure.panel_contacts import PanelContactSync
@@ -310,6 +311,8 @@ class Runtime:
                         "payments": (self.payments.recover,),
                         "access": (
                             self.refresh_mappings,
+                            # Renames first: provisioning waits on a move in progress (row 2.5).
+                            lambda: rename_service(self.db, self.instance_id).run_due(),
                             self.commerce.run_jobs,
                             lambda: PanelContactSync(self.commerce).run_pending(),
                         ),

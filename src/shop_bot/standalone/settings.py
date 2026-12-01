@@ -70,6 +70,7 @@ __all__ = [
     "StandaloneSettingsEditor",
     "StandaloneSettingsSource",
     "make",
+    "stored_install_settings",
     "store_values",
     "write_raw",
     "write_values",
@@ -587,6 +588,13 @@ def stored_shop_settings(db: Any) -> ShopSettings:
         return load_stored(_snapshot_in(current[1], db).raw(SHOP)).settings
     with db.transaction() as session:
         return load_stored(_snapshot_in(session, db).raw(SHOP)).settings
+
+
+def stored_install_settings(ctx: StandaloneContext) -> InstallSettings:
+    """The install settings with env overrides, read synchronously (row 2.5 background work)."""
+    with ctx.transaction() as session:
+        snapshot = _snapshot_in(session, ctx.db)
+    return _install_state(ctx.env, snapshot)[0]
 
 
 def _referral_defaults() -> dict[str, str]:

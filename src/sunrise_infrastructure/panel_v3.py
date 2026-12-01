@@ -717,6 +717,19 @@ def explicit_null_evidence(value):
     return True
 
 
+def creation_extras_valid(extras):
+    """Tag and description of a new panel user by spec 5.4: `^[A-Z0-9_]{1,16}$`, short text."""
+    return (
+        isinstance(extras, dict)
+        and set(extras) == {"tag", "description"}
+        and isinstance(extras["tag"], str)
+        and re.fullmatch(r"[A-Z0-9_]{1,16}", extras["tag"]) is not None
+        and isinstance(extras["description"], str)
+        and 1 <= len(extras["description"]) <= 200
+        and all(ord(c) >= 32 and ord(c) != 127 for c in extras["description"])
+    )
+
+
 class RemnawaveProduction(RemnawaveV3):
     """Approved project bindings; test identities and nullable Telegram are unrelated."""
 
@@ -735,6 +748,7 @@ class RemnawaveProduction(RemnawaveV3):
         self.runtime_policy = runtime_policy
         self._mutation_authority = ContextVar("production_panel_mutation", default=None)
         self._creation_contacts = ContextVar("production_panel_contacts", default=None)
+        self._creation_extras = ContextVar("production_panel_extras", default=None)
         scope = runtime_policy.scope.panel
         self.api_host = urlparse(scope.origin).hostname
         self.squads, self.external_squads = set(scope.internal_squads), set(scope.external_squads)
@@ -839,15 +853,27 @@ class RemnawaveProduction(RemnawaveV3):
             body = body | {
                 key: value for key, value in self._creation_contacts.get().items() if value is not None
             }
+        if method == "POST" and path == "users" and self._creation_extras.get() is not None:
+            body = body | self._creation_extras.get()
         result = RemnawaveTest._request(self, method, path, body, missing)
         self.runtime_policy.require()
         return result
 
     def apply(
-        self, binding, target, *, before_mutation=None, create_contacts=None, select_candidate=None, **kwargs
+        self,
+        binding,
+        target,
+        *,
+        before_mutation=None,
+        create_contacts=None,
+        create_extras=None,
+        select_candidate=None,
+        **kwargs,
     ):
         if not callable(before_mutation):
             raise PanelReview("panel_mutation_authorization_missing")
+        if create_extras is not None and not creation_extras_valid(create_extras):
+            raise PanelReview("panel_contact_invalid")
         if create_contacts is not None:
             from types import SimpleNamespace
 
@@ -908,11 +934,13 @@ class RemnawaveProduction(RemnawaveV3):
 
         token = self._mutation_authority.set(authorize)
         contacts_token = self._creation_contacts.set(create_contacts)
+        extras_token = self._creation_extras.set(create_extras)
         try:
             return super().apply(binding, target, **kwargs)
         finally:
             self._mutation_authority.reset(token)
             self._creation_contacts.reset(contacts_token)
+            self._creation_extras.reset(extras_token)
 
     def recover_creation(self, binding, target=None):
         self.validate_binding(binding)
