@@ -9,7 +9,7 @@ from aiogram.types import (
 from shop_bot.bot.appearance import InlineKeyboardBuilder
 from shop_bot.core.time import parse_date, utcnow
 from shop_bot.db.settings import get_setting
-from shop_bot.integrations.payments import PROVIDERS
+from shop_bot.integrations.payments import CHECKOUT_PROVIDERS
 
 main_reply_keyboard = ReplyKeyboardMarkup(
     keyboard=[[KeyboardButton(text="🏠 Главное меню")]], resize_keyboard=True
@@ -125,7 +125,7 @@ def create_payment_method_keyboard(
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
-    for provider, module in PROVIDERS.items():
+    for provider, module in CHECKOUT_PROVIDERS.items():
         if payment_methods and payment_methods.get(provider):
             builder.button(text=module.LABEL, callback_data="pay_" + provider)
     builder.button(text="⬅️ Назад", callback_data="back_to_email_prompt")
