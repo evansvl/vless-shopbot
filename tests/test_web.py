@@ -49,12 +49,11 @@ def test_web_initializes_and_renders_every_page(app, customer):
 
 def test_csrf_and_password_hash(app):
     client = app.test_client()
-    assert (
-        client.post(
-            "/login", data={"username": "admin", "password": "test-password-123456"}
-        ).status_code
-        == 400
-    )
+    # A login form without a CSRF token goes back to the login page and never signs in.
+    response = client.post("/login", data={"username": "admin", "password": "test-password-123456"})
+    assert response.status_code == 302 and response.location.endswith("/login")
+    assert "Сессия формы входа устарела" in client.get("/login").text
+    assert client.get("/dashboard").status_code == 302
     login(client)
     assert client.post("/settings", data={"panel_login": "attacker"}).status_code == 400
     assert get_setting("panel_password") is None
@@ -151,7 +150,10 @@ def test_settings_page_only_contains_current_provider_fields(app):
     client = app.test_client()
     login(client)
     text = client.get("/settings").text.lower()
-    assert "cryptobot_token" in text and "heleket_api_key" in text
+    assert "platega_secret" in text and "cryptobot_token" in text
+    assert "telegram_stars_rub_per_star" in text
+    # Heleket opens no new invoices, so the page has no fields for it.
+    assert "heleket" not in text
     for obsolete in (
         "yookassa",
         "tonconnect",

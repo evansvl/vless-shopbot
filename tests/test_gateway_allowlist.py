@@ -1,4 +1,4 @@
-"""The active application and copied bot share the same three gateway identities."""
+"""The active application and copied bot share the same three checkout gateway identities."""
 
 from copy import deepcopy
 from decimal import Decimal
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from shop_bot.integrations.payments import PROVIDERS
+from shop_bot.integrations.payments import CHECKOUT_PROVIDERS, PROVIDERS, WEBHOOK_PROVIDERS
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.billing import Billing, VerifiedPayment
 from sunrise_infrastructure.commerce import Commerce, validate_payment_methods
@@ -29,7 +29,7 @@ def methods():
                 "currencies": ["RUB"],
                 "mapping_contract": "v1",
             }
-            for name, module in PROVIDERS.items()
+            for name, module in CHECKOUT_PROVIDERS.items()
         ],
     }
 
@@ -39,7 +39,10 @@ def test_native_imports_and_registry():
     import sunrise_worker.main
 
     assert sunrise_bot.runtime and sunrise_worker.main
-    assert set(PROVIDERS) == {"platega", "cryptobot", "heleket"}
+    assert set(CHECKOUT_PROVIDERS) == {"platega", "cryptobot", "telegram_stars"}
+    # Heleket only confirms invoices created before 3.0.0, through its old callback route.
+    assert set(WEBHOOK_PROVIDERS) == {"platega", "cryptobot", "heleket"}
+    assert set(PROVIDERS) == set(CHECKOUT_PROVIDERS) | set(WEBHOOK_PROVIDERS)
     assert validate_payment_methods(methods()) == methods()
 
 
@@ -59,9 +62,12 @@ def test_native_methods_hide_unconfigured_gateways(monkeypatch):
     commerce._setting = lambda *args: config
     monkeypatch.setattr(
         "shop_bot.services.payments.payment_methods",
-        lambda: {"platega": True, "cryptobot": False, "heleket": True},
+        lambda: {"platega": True, "cryptobot": False, "telegram_stars": True},
     )
-    assert [item["id"] for item in commerce._payment_methods_in(None)] == ["platega", "heleket"]
+    assert [item["id"] for item in commerce._payment_methods_in(None)] == [
+        "platega",
+        "telegram_stars",
+    ]
     with pytest.raises(DomainError) as error:
         commerce._payment_method_in(None, "cryptobot", "RUB")
     assert error.value.code == "payment_method_unavailable"

@@ -10,7 +10,7 @@ from shop_bot.db import commerce
 from shop_bot.db.migrations import initialize_db
 from shop_bot.db.session import connect
 from shop_bot.db.settings import get_all_settings, update_setting
-from shop_bot.integrations.payments import PROVIDERS
+from shop_bot.integrations.payments import CHECKOUT_PROVIDERS, PROVIDERS
 from shop_bot.integrations.payments.common import Invoice, PaymentError
 from shop_bot.services import orders, payments, subscriptions
 from shop_bot.services.settings import public_settings, save_settings
@@ -27,12 +27,28 @@ OLD_SETTINGS = (
 
 
 def test_registry_and_keyboard_ignore_unsupported_entries():
-    assert set(PROVIDERS) == {"platega", "cryptobot", "heleket"}
+    assert set(PROVIDERS) == {"platega", "cryptobot", "heleket", "telegram_stars"}
+    assert set(CHECKOUT_PROVIDERS) == {"platega", "cryptobot", "telegram_stars"}
     keyboard = create_payment_method_keyboard(
-        dict(platega=True, cryptobot=True, heleket=True, yookassa=True, tonconnect=True), "new", 0
+        dict(
+            platega=True,
+            cryptobot=True,
+            heleket=True,
+            telegram_stars=True,
+            yookassa=True,
+            tonconnect=True,
+        ),
+        "new",
+        0,
     )
     callbacks = [b.callback_data for row in keyboard.inline_keyboard for b in row]
-    assert callbacks == ["pay_platega", "pay_cryptobot", "pay_heleket", "back_to_email_prompt"]
+    # Heleket keeps only old callback routes: it never gets a payment button.
+    assert callbacks == [
+        "pay_platega",
+        "pay_cryptobot",
+        "pay_telegram_stars",
+        "back_to_email_prompt",
+    ]
     assert all(len(row) == 1 for row in keyboard.inline_keyboard)
     empty = create_payment_method_keyboard({}, "extend", 1)
     assert [[b.callback_data for b in row] for row in empty.inline_keyboard] == [
@@ -59,7 +75,7 @@ def test_removed_settings_not_saved_or_exposed():
     assert not any(key in get_all_settings() for key in OLD_SETTINGS)
     update_setting("unknown_historical_secret", "private-value")
     assert "unknown_historical_secret" not in public_settings()
-    assert set(payments.payment_methods()) == set(PROVIDERS)
+    assert set(payments.payment_methods()) == set(CHECKOUT_PROVIDERS)
     assert not any(payments.payment_methods().values())
 
 
@@ -138,7 +154,7 @@ def test_cleanup_migration_rolls_back_atomically(monkeypatch):
 
 
 async def test_purchase_renewal_callbacks_and_persistent_replay(
-    customer, remote, payment_provider, monkeypatch
+    customer, remote, checkout_provider, monkeypatch
 ):
     created = []
 
@@ -146,7 +162,7 @@ async def test_purchase_renewal_callbacks_and_persistent_replay(
         created.append(order["id"])
         return Invoice(order["id"], "https://pay.example/" + order["id"])
 
-    monkeypatch.setattr(PROVIDERS[payment_provider], "create_invoice", create)
+    monkeypatch.setattr(PROVIDERS[checkout_provider], "create_invoice", create)
     bot, dp, session = await setup_bot()
     try:
         for callback in (
@@ -157,22 +173,27 @@ async def test_purchase_renewal_callbacks_and_persistent_replay(
             "skip_email",
             "back_to_email_prompt",
             "skip_email",
-            "pay_" + payment_provider,
+            "pay_" + checkout_provider,
         ):
             await dp.feed_update(bot, update(callback=callback))
         assert len(created) == 1
         first = created[0]
         await payments.accept_webhook(
-            payment_provider, *signed_payment(payment_provider, first, provider_id=first)
+            checkout_provider, *signed_payment(checkout_provider, first, provider_id=first)
         )
         await subscriptions.recover_payments()
-        for callback in ("extend_key_1", "buy_1_extend_1", "skip_email", "pay_" + payment_provider):
+        for callback in (
+            "extend_key_1",
+            "buy_1_extend_1",
+            "skip_email",
+            "pay_" + checkout_provider,
+        ):
             await dp.feed_update(bot, update(callback=callback))
         assert len(created) == 2
         renewal = created[1]
         before = remote.users[1]["expireAt"]
         await payments.accept_webhook(
-            payment_provider, *signed_payment(payment_provider, renewal, provider_id=renewal)
+            checkout_provider, *signed_payment(checkout_provider, renewal, provider_id=renewal)
         )
         await subscriptions.recover_payments()
         assert remote.users[1]["expireAt"] > before
@@ -181,7 +202,7 @@ async def test_purchase_renewal_callbacks_and_persistent_replay(
         await dp.storage.close()
     bot, dp, session = await setup_bot()
     try:
-        await dp.feed_update(bot, update(callback="pay_" + payment_provider))
+        await dp.feed_update(bot, update(callback="pay_" + checkout_provider))
         assert len(created) == 2
         assert commerce.get_order(renewal)["status"] == "fulfilled"
     finally:

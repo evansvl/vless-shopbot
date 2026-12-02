@@ -1,14 +1,16 @@
 import asyncio
 
 from aiogram import Bot
+from aiogram.client.session.aiohttp import AiohttpSession
 
 from shop_bot.bot_controller import BotController
+from shop_bot.core.config import get_settings
 from shop_bot.db.settings import update_setting
 
 
-async def test_bot_start_stop_restart_closes_session(monkeypatch):
-    controller = BotController()
-    controller.set_loop(asyncio.get_running_loop())
+def configure(monkeypatch):
+    monkeypatch.setenv("APPLICATION_URL", "https://shop.example")
+    get_settings.cache_clear()
     for key, value in dict(
         telegram_bot_token="123456:test-token",
         telegram_bot_username="shop",
@@ -17,27 +19,57 @@ async def test_bot_start_stop_restart_closes_session(monkeypatch):
         remnawave_api_token="secret",
     ).items():
         update_setting(key, value)
-    closed = []
 
-    async def poll(name):
-        controller.bots[name] = Bot("123456:test-token")
-        try:
-            await asyncio.Event().wait()
-        finally:
-            await controller.bots.pop(name).session.close()
-            closed.append(name)
 
-    monkeypatch.setattr(controller, "_poll", poll)
+class Telegram:
+    """Webhook registration and session closing, without the network."""
+
+    def __init__(self, monkeypatch):
+        self.calls, self.closed, self.delete_ok = [], 0, True
+        close = AiohttpSession.close
+
+        async def set_webhook(bot, url, **kwargs):
+            self.calls.append(("set", url, kwargs["secret_token"]))
+            return True
+
+        async def delete_webhook(bot, **kwargs):
+            self.calls.append(("delete", kwargs["drop_pending_updates"]))
+            return self.delete_ok
+
+        async def closing(session):
+            self.closed += 1
+            await close(session)
+
+        monkeypatch.setattr(Bot, "set_webhook", set_webhook)
+        monkeypatch.setattr(Bot, "delete_webhook", delete_webhook)
+        monkeypatch.setattr(AiohttpSession, "close", closing)
+
+
+def assert_released(controller):
+    assert not controller.bots and not controller.control_bots
+    assert not controller.dispatchers and not controller.webhook_secrets
+
+
+async def test_bot_start_stop_restart_closes_session(monkeypatch):
+    configure(monkeypatch)
+    telegram = Telegram(monkeypatch)
+    controller = BotController()
+    controller.set_loop(asyncio.get_running_loop())
     assert (await controller.start("shop"))["status"] == "success"
-    await asyncio.sleep(0)
     assert controller.get_status()["shop_bot_running"]
     assert (await controller.start("shop"))["status"] == "error"
-    await controller.stop("shop")
+    assert (await controller.stop("shop"))["status"] == "success"
     assert not controller.get_status()["shop_bot_running"]
-    await controller.start("shop")
-    await asyncio.sleep(0)
+    assert_released(controller)
+    # The bot and its control bot each own a session.
+    assert telegram.closed == 2
+    assert (await controller.start("shop"))["status"] == "success"
     await controller.close()
-    assert closed == ["shop", "shop"]
+    assert telegram.closed == 4
+    assert_released(controller)
+    assert not controller.tasks
+    # Shutdown keeps the webhook registered so Telegram holds updates until the next start.
+    assert [call[0] for call in telegram.calls] == ["set", "delete", "set"]
 
 
 async def test_invalid_token_never_starts():
@@ -46,35 +78,25 @@ async def test_invalid_token_never_starts():
     assert not controller.get_status()["shop_bot_running"]
 
 
-async def test_real_dispatcher_stops_without_orphan_polling(monkeypatch):
-    from aiogram import Dispatcher
-
+async def test_real_dispatcher_stops_without_orphan_webhook(monkeypatch):
+    configure(monkeypatch)
+    telegram = Telegram(monkeypatch)
     controller = BotController()
-    for key, value in dict(
-        telegram_bot_token="123456:test-token",
-        telegram_bot_username="shop",
-        admin_telegram_id="100",
-        remnawave_base_url="https://panel.example",
-        remnawave_api_token="secret",
-    ).items():
-        update_setting(key, value)
-    polling = asyncio.Event()
-    stopped = asyncio.Event()
-
-    async def fake_poll(self, bot, **kwargs):
-        polling.set()
-        try:
-            await asyncio.Event().wait()
-        finally:
-            stopped.set()
-
-    monkeypatch.setattr(Dispatcher, "_polling", fake_poll)
-    await controller.start("shop")
-    await asyncio.wait_for(polling.wait(), 2)
-    await asyncio.wait_for(controller.stop("shop"), 2)
-    assert stopped.is_set()
-    assert not controller.bots
-    assert not controller.dispatchers
+    controller.set_loop(asyncio.get_running_loop())
+    assert (await controller.start("shop"))["status"] == "success"
+    _, url, secret = telegram.calls[0]
+    assert url == "https://shop.example/telegram-webhook?bot=shop"
+    assert controller.receive_webhook("shop", {}, "wrong-secret") == 403
+    telegram.delete_ok = False
+    assert (await controller.stop("shop"))["status"] == "error"
+    assert controller.get_status()["shop_bot_running"]
+    assert controller.webhook_secrets["shop"] == secret
+    telegram.delete_ok = True
+    assert (await asyncio.wait_for(controller.stop("shop"), 2))["status"] == "success"
+    assert telegram.calls[1:] == [("delete", False), ("delete", False)]
+    assert not controller.tasks
+    assert_released(controller)
+    assert controller.receive_webhook("shop", {}, secret) == 403
 
 
 async def test_shutdown_keeps_ownership_until_web_workers_finish(monkeypatch):

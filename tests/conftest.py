@@ -125,4 +125,11 @@ def payment_credentials():
 
 @pytest.fixture(params=["platega", "cryptobot", "heleket"])
 def payment_provider(request, payment_credentials):
+    """Providers that confirm payments by webhook; Heleket only for invoices made before 3.0.0."""
+    return request.param
+
+
+@pytest.fixture(params=["platega", "cryptobot"])
+def checkout_provider(request, payment_credentials):
+    """Webhook providers that open new invoices: Heleket keeps only its old callback routes."""
     return request.param

@@ -5,19 +5,19 @@ import pytest
 from shop_bot.core.exceptions import ServiceError
 from shop_bot.db.session import connect
 from shop_bot.db.settings import update_setting
-from shop_bot.integrations.payments import cryptobot, heleket
+from shop_bot.integrations.payments import cryptobot, heleket, platega
 from shop_bot.integrations.payments.common import PaymentError
 from shop_bot.services.payments import checkout
 
 
-@pytest.mark.parametrize("provider,module", [("cryptobot", cryptobot), ("heleket", heleket)])
+@pytest.mark.parametrize("provider,module", [("cryptobot", cryptobot), ("platega", platega)])
 async def test_checkout_uses_saved_order_and_provider_formats(
     customer, provider, module, monkeypatch
 ):
     for key, value in dict(
         cryptobot_token="crypto",
-        heleket_merchant_id="11111111-1111-4111-8111-111111111111",
-        heleket_api_key="heleket",
+        platega_merchant_id="11111111-1111-4111-8111-111111111111",
+        platega_secret="platega",
         telegram_bot_username="shop_bot",
     ).items():
         update_setting(key, value)
@@ -30,7 +30,7 @@ async def test_checkout_uses_saved_order_and_provider_formats(
                 "ok": True,
                 "result": {"invoice_id": 42, "bot_invoice_url": "https://pay.example"},
             }
-        return {"state": 0, "result": {"uuid": "external", "url": "https://pay.example"}}
+        return {"status": "PENDING", "transactionId": "external", "url": "https://pay.example"}
 
     monkeypatch.setattr(module, "request_json", request)
     invoice = await checkout(
@@ -45,9 +45,25 @@ async def test_checkout_uses_saved_order_and_provider_formats(
     if provider == "cryptobot":
         assert payload["payload"] == row["id"] and payload["fiat"] == "RUB"
     else:
-        raw = calls[0][2]["content"].decode()
-        assert calls[0][2]["headers"]["sign"] == heleket.sign(raw, "heleket")
-        assert json.loads(raw)["order_id"] == row["id"]
+        sent = json.loads(calls[0][2]["content"])
+        assert calls[0][2]["headers"]["X-Secret"] == "platega"
+        assert sent["payload"] == sent["orderId"] == row["id"]
+        assert sent["paymentDetails"] == {"amount": 100.0, "currency": "RUB"}
+
+
+async def test_heleket_opens_no_new_invoices(customer, monkeypatch):
+    # Heleket keeps only the callback routes of invoices created before 3.0.0.
+    update_setting("heleket_merchant_id", "11111111-1111-4111-8111-111111111111")
+    update_setting("heleket_api_key", "heleket")
+
+    async def request(*args, **kwargs):
+        raise AssertionError("Heleket must not be called for a new invoice")
+
+    monkeypatch.setattr(heleket, "request_json", request)
+    with pytest.raises(ServiceError):
+        await checkout(customer, dict(plan_id=1, action="new", key_id=0), "heleket")
+    with connect() as conn:
+        assert conn.execute("SELECT count(*) FROM payments").fetchone()[0] == 0
 
 
 async def test_checkout_records_provider_failure(customer, monkeypatch):

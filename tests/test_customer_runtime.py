@@ -19,7 +19,7 @@ from test_port_postgres import postgres as postgres
 
 from shop_bot.core.config import get_settings
 from shop_bot.db.settings import update_setting
-from shop_bot.integrations.payments import PROVIDERS
+from shop_bot.integrations.payments import CHECKOUT_PROVIDERS, PROVIDERS, WEBHOOK_PROVIDERS
 from shop_bot.integrations.payments.common import Invoice, PaymentError
 from shop_bot.port.context import install
 from shop_bot.port.models import Checkout, CheckoutEvent
@@ -35,6 +35,11 @@ from sunrise_infrastructure.db import (
     StaffRole,
     Subscription,
 )
+
+# Heleket only confirms invoices opened before 3.0.0, by webhook.
+PAYMENT_PROVIDERS = list(CHECKOUT_PROVIDERS) + [
+    name for name in WEBHOOK_PROVIDERS if name not in CHECKOUT_PROVIDERS
+]
 
 
 def configure(monkeypatch):
@@ -283,23 +288,52 @@ def checkout(runtime, provider, monkeypatch):
     product_id = plan(runtime)
     account = runtime.commerce.resolve_telegram(101)
 
-    async def create(order):
+    async def create(order, **options):
+        if provider == "telegram_stars":
+            # The bot sends the invoice to the chat; its identity names chat and message.
+            return Invoice("stars-invoice-101-7", None)
         return Invoice("42", "https://pay.example/42")
 
     monkeypatch.setattr(PROVIDERS[provider], "create_invoice", create)
+    if provider in CHECKOUT_PROVIDERS:
+        quote = runtime.commerce.quote(
+            account["id"], product_id, 30, "purchase", payment_method=provider
+        )
+        return runtime.commerce.create_order(account["id"], quote["id"], str(uuid4()))
+    # Heleket opens no new invoices: this is one opened before 3.0.0 and still pending.
     quote = runtime.commerce.quote(
-        account["id"], product_id, 30, "purchase", payment_method=provider
+        account["id"], product_id, 30, "purchase", payment_method="cryptobot"
     )
-    return runtime.commerce.create_order(account["id"], quote["id"], str(uuid4()))
+    with monkeypatch.context() as patch:
+        patch.setattr(runtime.payments, "create", lambda identifier: None)
+        order = runtime.commerce.create_order(account["id"], quote["id"], str(uuid4()))
+    with runtime.db.transaction() as session:
+        saved = session.get(Checkout, order["id"])
+        saved.provider, saved.context = provider, runtime.payments.context(provider)
+        saved.external_id, saved.url = "42", "https://pay.example/42"
+        saved.state = "pending"
+    return order
 
 
 def webhook(runtime, provider, identifier, **changes):
+    if provider == "telegram_stars":
+        # Stars arrive as a successful_payment update, not as a webhook.
+        with runtime.db.transaction() as session:
+            stars = session.get(Checkout, identifier).provider_amount
+        payment = SimpleNamespace(
+            currency=changes.get("currency", "XTR"),
+            total_amount=changes.get("amount", stars),
+            telegram_payment_charge_id="stars-charge-42",
+            invoice_payload=identifier,
+        )
+        runtime.payments.accept_stars_payment(payment, changes.get("payer", 101))
+        return
     data, raw, auth = signed_payment(provider, identifier, **changes)
     headers = auth if isinstance(auth, dict) else {"crypto-pay-api-signature": auth}
     runtime.payments.webhook(provider, data, raw, headers)
 
 
-@pytest.mark.parametrize("provider", list(PROVIDERS))
+@pytest.mark.parametrize("provider", PAYMENT_PROVIDERS)
 def test_actual_paid_fulfillment_and_duplicate_webhooks(customer_runtime, monkeypatch, provider):
     runtime, remote = customer_runtime, Panel()
     runtime.panel.client.close()
@@ -347,10 +381,15 @@ def test_trial_repeats_and_races_use_one_durable_entitlement(customer_runtime):
     assert remote.creates == 1
 
 
-@pytest.mark.parametrize("provider", list(PROVIDERS))
+@pytest.mark.parametrize("provider", PAYMENT_PROVIDERS)
 def test_wrong_amount_or_currency_cannot_confirm(customer_runtime, monkeypatch, provider):
     order = checkout(customer_runtime, provider, monkeypatch)
-    for changes in ({"amount": "0.01"}, {"currency": "USD"}, {"provider_id": "unknown"}):
+    mismatches = (
+        ({"amount": 1}, {"currency": "USD"}, {"payer": 102})
+        if provider == "telegram_stars"
+        else ({"amount": "0.01"}, {"currency": "USD"}, {"provider_id": "unknown"})
+    )
+    for changes in mismatches:
         with pytest.raises(PaymentError):
             webhook(customer_runtime, provider, order["id"], **changes)
     with customer_runtime.db.transaction() as session:
@@ -380,7 +419,7 @@ def test_order_and_checkout_commit_together_before_transport(customer_runtime, m
         assert saved.state == "prepared" and saved.amount_minor == 10000
 
 
-@pytest.mark.parametrize("provider", list(PROVIDERS))
+@pytest.mark.parametrize("provider", PAYMENT_PROVIDERS)
 def test_lost_panel_response_recovery_does_not_duplicate_access(
     customer_runtime, monkeypatch, provider
 ):

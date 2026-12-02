@@ -128,7 +128,7 @@ async def test_authenticated_webhook_replays_across_threads(customer, remote, pa
 
 @pytest.mark.parametrize("same_checkout", [False, True])
 async def test_checkout_network_calls_do_not_block_other_customers_or_duplicate_invoices(
-    customer, monkeypatch, same_checkout, payment_provider
+    customer, monkeypatch, same_checkout, checkout_provider
 ):
     update_setting("cryptobot_token", "token")
     started, release = asyncio.Event(), asyncio.Event()
@@ -140,12 +140,12 @@ async def test_checkout_network_calls_do_not_block_other_customers_or_duplicate_
         await release.wait()
         return Invoice(order["id"], "https://pay.example/" + order["id"])
 
-    monkeypatch.setattr(PROVIDERS[payment_provider], "create_invoice", create)
+    monkeypatch.setattr(PROVIDERS[checkout_provider], "create_invoice", create)
     data = dict(plan_id=1, action="new", key_id=0, checkout_key="first")
-    first = asyncio.create_task(payments.checkout(customer, data, payment_provider))
+    first = asyncio.create_task(payments.checkout(customer, data, checkout_provider))
     await asyncio.wait_for(started.wait(), 2)
     other = data if same_checkout else data | {"checkout_key": "second"}
-    second = asyncio.create_task(payments.checkout(customer, other, payment_provider))
+    second = asyncio.create_task(payments.checkout(customer, other, checkout_provider))
     if same_checkout:
         with pytest.raises(ServiceError):
             await second
@@ -160,5 +160,5 @@ async def test_checkout_network_calls_do_not_block_other_customers_or_duplicate_
     if not same_checkout:
         await second
     else:
-        await payments.checkout(customer, data, payment_provider)
+        await payments.checkout(customer, data, checkout_provider)
     assert len(calls) == (1 if same_checkout else 2)

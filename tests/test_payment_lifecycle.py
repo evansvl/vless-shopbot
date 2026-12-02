@@ -13,7 +13,7 @@ from shop_bot.db import catalog, commerce, payment_events, payment_recovery, pro
 from shop_bot.db.repositories import get_user
 from shop_bot.db.session import connect
 from shop_bot.db.settings import get_setting, update_setting
-from shop_bot.integrations.payments import PROVIDERS
+from shop_bot.integrations.payments import CHECKOUT_PROVIDERS, PROVIDERS
 from shop_bot.integrations.payments.common import Invoice, PaymentError, PaymentEvent
 from shop_bot.services import orders, payments, subscriptions
 from shop_bot.services.payment_recovery import recover_invoices
@@ -224,7 +224,21 @@ async def test_configuration_changes_cannot_mix_accounts_or_networks(
 
     monkeypatch.setattr(PROVIDERS[provider], "create_invoice", create)
     data = dict(plan_id=1, action="new", key_id=0, checkout_key="stable")
-    await payments.checkout(customer, data, provider)
+    if provider in CHECKOUT_PROVIDERS:
+        await payments.checkout(customer, data, provider)
+    else:
+        # Heleket opens no new invoices: this is one created before 3.0.0, still awaiting payment.
+        order = orders.create_order(
+            customer,
+            1,
+            "new",
+            0,
+            provider,
+            checkout_key="stable",
+            provider_context=payments.provider_context(provider),
+        )
+        commerce.attach_invoice(order["id"], await create(order))
+        commerce.set_payment_state(order["id"], "pending")
     key = {
         "platega": "platega_secret",
         "cryptobot": "cryptobot_environment",
@@ -244,7 +258,7 @@ def test_settings_partial_credentials_do_not_expose_secrets_or_break_startup():
     save_settings(MultiDict(dict(platega_secret="   ", cryptobot_environment="testnet")))
     assert get_setting("platega_secret") == "private-value"
     assert "platega_secret" not in public_settings()
-    assert payments.payment_methods() == dict(platega=False, cryptobot=False, heleket=False)
+    assert payments.payment_methods() == dict(platega=False, cryptobot=False, telegram_stars=False)
     assert all(payments.payment_diagnostics().values())
     with pytest.raises(ServiceError):
         save_settings(MultiDict(dict(cryptobot_environment="fallback")))
