@@ -61,6 +61,7 @@ from vless_shopbot_core.settings.validation import nest
 from vless_shopbot_core.texts import OLD_SETTING_KEYS, html_escape
 
 from .context import StandaloneContext
+from .jobs import temporary_errors
 
 __all__ = [
     "BY_PATH",
@@ -861,7 +862,9 @@ class _Settings:
             raise LookupError(f"shop {s.shop_id} is not served by this installation")
 
     async def snapshot(self) -> Snapshot:
-        return await self.ctx.run(_snapshot, self.ctx)
+        """Stored values of the shop and the installation; a database outage is temporary."""
+        with temporary_errors():
+            return await self.ctx.run(_snapshot, self.ctx)
 
     def shop(self, snapshot: Snapshot) -> LoadedSettings:
         """Warnings are not logged: settings load on every update, the form shows them."""

@@ -1,0 +1,332 @@
+"""Standalone build of the core `ShopApp` behind `SHOPBOT_CORE_APP` (plan 3.4, row 3.1)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import fakeredis
+import pytest
+from aiogram import Bot, F
+from aiogram.filters import Command
+from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
+from aiogram.fsm.storage.redis import RedisEventIsolation
+from aiogram.types import CallbackQuery, Message
+from core.test_app import FakeSession, message, press, successful_payment
+
+from shop_bot.standalone.compose import (
+    FLAG_ENV,
+    StandaloneShop,
+    application_for,
+    compose,
+    context_for,
+    conversation_storage,
+    core_app_enabled,
+)
+from shop_bot.standalone.store import COMMERCE_KEY
+from sunrise_bot.safety import GuardedSession
+from vless_shopbot_core.app import ShopApp
+from vless_shopbot_core.conversations import OnAction
+from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_core.testing import data
+
+
+def test_flag_is_off_unless_set():
+    assert not core_app_enabled({})
+    assert not core_app_enabled({FLAG_ENV: "0"})
+    assert not core_app_enabled({FLAG_ENV: "maybe"})
+    assert core_app_enabled({FLAG_ENV: "1"})
+    assert core_app_enabled({FLAG_ENV: " On "})
+
+
+def test_flag_off_keeps_the_old_application():
+    old = object()
+    calls = []
+
+    def old_application_for(bot):
+        calls.append(bot)
+        return old
+
+    runtime = SimpleNamespace(application_for=old_application_for)
+    bot = Bot("7100000001:example-token", session=FakeSession())
+    assert application_for(runtime, bot, env={}) is old
+    assert application_for(runtime, bot, env={FLAG_ENV: "false"}) is old
+    assert calls == [bot, bot]
+
+
+def dummy_screen(seen):
+    def register(router, deps):
+        @router.message(Command("start"))
+        async def start(message: Message, ctx):
+            seen.append(ctx)
+            await ctx.send("меню", [[ctx.button("Дальше", "next")]])
+
+        @router.callback_query(OnAction("next"))
+        async def next_(query: CallbackQuery, ctx):
+            await ctx.show("дальше")
+
+    return register
+
+
+async def test_compose_serves_the_installation_bot_on_postgres(standalone_harness):
+    scope = await standalone_harness.new_shop()
+    ctx = standalone_harness.shop(scope).ctx
+    seen = []
+    app = compose(ctx, storage=MemoryStorage(), screens=[dummy_screen(seen)])
+    assert isinstance(app, ShopApp)
+    assert isinstance(app.dispatcher.fsm.events_isolation, SimpleEventIsolation)
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=FakeSession())
+    update = message("/start")
+
+    await app.feed(bot, update)
+
+    [got] = seen
+    assert got.scope == scope
+    assert got.settings.brand.name == data.settings().brand.name
+    assert got.customer.tg_user_id == 501
+    assert got.request_key() == f"tg:shop:{update['update_id']}"
+    again = []
+    await compose(ctx, storage=MemoryStorage(), screens=[dummy_screen(again)]).feed(
+        bot, message("/start")
+    )
+    assert again[0].customer.id == got.customer.id  # the same row in Postgres
+
+    # Another bot token is not this installation's bot.
+    stranger = Bot("7999999999:example-token", session=FakeSession())
+    await app.feed(stranger, message("/start"))
+    assert len(seen) == 1
+    await app.close()
+
+
+async def test_flag_on_builds_the_core_app_with_redis_state(standalone_harness):
+    scope = await standalone_harness.new_shop()
+    shop = standalone_harness.shop(scope)
+    redis = fakeredis.FakeAsyncRedis()
+    policy = SimpleNamespace(
+        production=True,
+        scope=SimpleNamespace(bot_id=str(scope.tg_bot_id)),
+        require=lambda *args: None,
+    )
+    runtime = SimpleNamespace(
+        db=shop.db,
+        instance_id=scope.shop_id,
+        redis=shop.ctx.redis,
+        policy=policy,
+        commerce=shop.ctx.extra[COMMERCE_KEY],
+    )
+    session = FakeSession()
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=session)
+
+    application = application_for(runtime, bot, env={FLAG_ENV: "1"}, redis=redis)
+
+    assert isinstance(application, StandaloneShop)
+    assert isinstance(bot.session, GuardedSession)
+    assert application.ctx.scope.bot_code == context_for(runtime, bot, {}).scope.bot_code
+    assert application.ctx.scope.tg_bot_id == scope.tg_bot_id
+    assert application.conversations.redis is redis
+    assert application.ctx.extra[COMMERCE_KEY] is runtime.commerce
+    assert await application.deliver_owner_alerts() == 0
+    # Without screens yet (rows 3.2+), an update passes the middleware and changes nothing.
+    await application.dispatcher.feed_update(bot, _update(bot, "/start"))
+    assert session.calls == []
+    await application.app.close()
+
+
+def _update(bot, text):
+    from aiogram.types import Update
+
+    return Update.model_validate(message(text), context={"bot": bot})
+
+
+async def test_conversation_keys_carry_the_installation_and_the_bot(standalone_harness):
+    scope = await standalone_harness.new_shop()
+    ctx = standalone_harness.shop(scope).ctx
+    redis = fakeredis.FakeAsyncRedis()
+    seen = []
+    app = compose(ctx, storage=conversation_storage(redis, ctx), screens=[dummy_screen(seen)])
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=FakeSession())
+
+    # Updates of one user are serialized by a Redis lock, not a lock in process memory.
+    assert isinstance(app.dispatcher.fsm.events_isolation, RedisEventIsolation)
+    await app.feed(bot, message("/start"))
+    keys = [key.decode() for key in await redis.keys("*")]
+    assert keys == [f"shopbot:{scope.shop_id}:conversations:{scope.tg_bot_id}:501:501:data"]
+    assert 0 < await redis.ttl(keys[0]) <= 900
+
+    # The stored menu is read back by the next update.
+    callback = bot.session.sent()[-1].reply_markup.inline_keyboard[0][0].callback_data
+    await app.feed(bot, press(callback))
+    assert bot.session.sent()[-1].text == "дальше"
+    await app.close()
+
+
+# --- the real controller path (BotController._serve_webhook) ----------------------------------
+
+CONTROLLER_TOKEN = "700001:" + "x" * 35
+
+
+@pytest.fixture
+def running_installation(standalone_database, monkeypatch, payment_credentials):
+    """A real `Runtime` on a fresh standalone database, installed like `python -m shop_bot`."""
+    from aiogram.client.session.aiohttp import AiohttpSession
+
+    from shop_bot.core.config import get_settings
+    from shop_bot.db.settings import update_setting
+    from shop_bot.port.context import install
+    from shop_bot.port.runtime import Runtime
+
+    monkeypatch.setenv("APPLICATION_URL", "https://shop.example")
+    get_settings.cache_clear()
+    for key, value in dict(
+        telegram_bot_token=CONTROLLER_TOKEN,
+        telegram_bot_username="example_shop_bot",
+        admin_telegram_id="101",
+        remnawave_base_url="https://panel.example",
+        remnawave_api_token="test-panel-secret",
+        force_subscription="false",
+    ).items():
+        update_setting(key, value)
+    server = fakeredis.FakeServer()
+    monkeypatch.setattr(
+        "shop_bot.port.runtime.Redis.from_url", lambda *a, **k: fakeredis.FakeRedis(server=server)
+    )
+    monkeypatch.setattr(
+        "shop_bot.port.runtime.AsyncRedis.from_url",
+        lambda *a, **k: fakeredis.FakeAsyncRedis(server=server),
+    )
+    monkeypatch.setattr(
+        "redis.asyncio.Redis.from_url", lambda *a, **k: fakeredis.FakeAsyncRedis(server=server)
+    )
+
+    async def set_webhook(bot, url, **kwargs):
+        return True
+
+    async def delete_webhook(bot, **kwargs):
+        return True
+
+    monkeypatch.setattr(Bot, "set_webhook", set_webhook)
+    monkeypatch.setattr(Bot, "delete_webhook", delete_webhook)
+    monkeypatch.setattr(AiohttpSession, "make_request", _no_network)
+    stores = SimpleNamespace(
+        postgres_url=lambda: standalone_database, redis_url=lambda: "redis://localhost/0"
+    )
+    runtime = Runtime(stores)
+    install(runtime)
+    try:
+        yield runtime
+    finally:
+        install(None)
+        runtime.close()
+
+
+async def _no_network(self, bot, method, timeout=None):
+    raise AssertionError(f"unexpected Telegram call {type(method).__name__}")
+
+
+async def _start_shop_bot():
+    import asyncio
+
+    from shop_bot.bot_controller import BotController
+
+    controller = BotController()
+    controller.set_loop(asyncio.get_running_loop())
+    result = await controller.start("shop")
+    assert result["status"] == "success", result
+    return controller
+
+
+async def test_controller_uses_the_old_application_without_the_flag(
+    running_installation, monkeypatch
+):
+    from sunrise_bot.adapter import BotApplication
+
+    monkeypatch.delenv(FLAG_ENV, raising=False)
+    controller = await _start_shop_bot()
+    try:
+        application = controller.applications["shop"]
+        assert isinstance(application, BotApplication)
+        assert controller.dispatchers["shop"] is application.dispatcher
+    finally:
+        await controller.close()
+
+
+async def test_controller_uses_the_core_app_with_the_flag(running_installation, monkeypatch):
+    from sqlalchemy import select
+
+    from sunrise_infrastructure.db import Account
+
+    monkeypatch.setenv(FLAG_ENV, "1")
+    controller = await _start_shop_bot()
+    try:
+        application = controller.applications["shop"]
+        assert isinstance(application, StandaloneShop)
+        assert controller.dispatchers["shop"] is application.app.dispatcher
+        assert application.ctx.scope.shop_id == str(running_installation.instance_id)
+        assert application.ctx.scope.tg_bot_id == 700001
+
+        # An update goes through the core middleware: the customer is touched in Postgres.
+        await controller._feed_update("shop", message("/start", uid=777001))
+        with running_installation.db.transaction() as session:
+            assert session.scalar(select(Account.id).where(Account.telegram_id == 777001))
+    finally:
+        await controller.close()
+
+
+# --- outages while the context is built are temporary (spec 8.5) ---------------------------------
+
+
+def paid_screen(recorded):
+    def register(router, deps):
+        @router.message(F.successful_payment)
+        async def paid(message: Message, ctx):
+            recorded.append(message.successful_payment.telegram_payment_charge_id)
+
+    return register
+
+
+async def test_database_outage_in_settings_repeats_the_update(standalone_harness, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    from shop_bot.standalone import settings as standalone_settings
+
+    scope = await standalone_harness.new_shop()
+    ctx = standalone_harness.shop(scope).ctx
+    recorded = []
+    app = compose(ctx, storage=MemoryStorage(), screens=[paid_screen(recorded)])
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=FakeSession())
+
+    def outage(*args, **kwargs):
+        raise OperationalError("SELECT 1", {}, Exception("server closed the connection"))
+
+    monkeypatch.setattr(standalone_settings, "_snapshot", outage)
+    with pytest.raises(TemporaryFailure):
+        await app.feed(bot, successful_payment())
+    assert recorded == []
+    assert bot.session.calls == []
+
+    monkeypatch.undo()
+    await app.feed(bot, successful_payment())  # the repeat is recorded
+    assert recorded == ["charge-1"]
+    await app.close()
+
+
+async def test_redis_outage_repeats_the_update(standalone_harness):
+    scope = await standalone_harness.new_shop()
+    ctx = standalone_harness.shop(scope).ctx
+    server = fakeredis.FakeServer()
+    recorded = []
+    app = compose(
+        ctx,
+        storage=conversation_storage(fakeredis.FakeAsyncRedis(server=server), ctx),
+        screens=[paid_screen(recorded)],
+    )
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=FakeSession())
+
+    server.connected = False
+    with pytest.raises(TemporaryFailure):
+        await app.feed(bot, successful_payment())
+    assert recorded == []
+
+    server.connected = True
+    await app.feed(bot, successful_payment())
+    assert recorded == ["charge-1"]
+    await app.close()

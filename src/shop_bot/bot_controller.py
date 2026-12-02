@@ -16,6 +16,7 @@ from shop_bot.bot.storage import SQLiteStorage
 from shop_bot.bot.support_handlers import get_support_router
 from shop_bot.core.config import get_settings
 from shop_bot.db.settings import get_setting
+from shop_bot.standalone import compose
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +70,8 @@ class BotController:
             from shop_bot.port.context import current
 
             runtime = current() if name == "shop" else None
-            application = runtime.application_for(bot) if runtime else None
+            # The core ShopApp behind SHOPBOT_CORE_APP, otherwise the old BotApplication.
+            application = compose.application_for(runtime, bot) if runtime else None
             if application:
                 self.applications[name] = application
             dp = (
