@@ -1,0 +1,14 @@
+# Intentional differences of the core screens from the stage 0 snapshots (plan 10.14).
+#
+# One array of tables per scenario. Each entry is reviewed with the screen row that adds it,
+# and every test run lists the applied entries in the pytest terminal summary.
+#
+#   [[main_menu]]
+#   path = "steps[0].calls[0].text"   # where it differs: steps[i].calls[j].<field>, keyboard[r][c]
+#   row = "3.12"                      # the plan row that changes the screen
+#   reason = "«Документы» and «Поддержка» are always in the menu (spec 8.3)"
+#   now = "<b>🌐 Меню Example VPN</b>\n\n…"   # optional: the accepted new value, pinned
+#   backend = "standalone"            # optional: only on this backend
+#
+# A path covers everything below it (`steps[0].calls` covers the whole step). An entry that
+# matches no difference fails the test: delete it when the screen returns to the reference.
