@@ -1,6 +1,6 @@
 # Validation
 
-- Windows Python: `.venv/Scripts/python`. Minimum Python 3.12, CI checks 3.12/3.14 on Windows/Linux. `pip install -e '.[dev]'`; `pytest`; `ruff check src tests`; `ruff format --check src tests`; `pip check`; `python -m build`.
+- Windows Python: `.venv/Scripts/python`. Minimum Python 3.12, CI checks 3.12/3.14 on Windows/Linux. `pip install -e '.[dev]'`; `make test-full` (or `pytest --level=full -n auto`; a bare `pytest` runs only the fast level, see README «Тесты»); `ruff check src tests`; `ruff format --check src tests`; `pip check`; `python -m build`.
 - `bash -n install.sh`; `bash -n deployment/postgres-init.sh`; `docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:stable install.sh deployment/postgres-init.sh tests/installer_smoke.sh`.
 - Docker CLI is unavailable in the Windows PATH. Current remote validation uses a disposable source tree under `/tmp/shopbot-port-validation` on the documented staging host, not the deployed project/data. Linux CI uses Docker directly.
 - `python tests/deployment_smoke.py`: unique image/Compose project, no production ports/volumes. Checks interrupted PostgreSQL bootstrap, concurrent bootstrap, wrong-password rejection without rotation, non-superuser app role, migrations, app health, SQLite/PG/Redis restart persistence, shutdown, private-data backup permissions, no leaked test secrets and installer harness. Cleans only its own resources.

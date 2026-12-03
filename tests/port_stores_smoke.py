@@ -72,7 +72,14 @@ def main():
                 for volume in volumes:
                     run("docker", "volume", "create", volume, stdout=subprocess.DEVNULL)
                 for name, volume, mount, service_image, command in (
-                    (db, volumes[0], "/var/lib/postgresql/data", "postgres:17-alpine", []),
+                    # Parallel workers (-n auto) hold more connections than the default 100.
+                    (
+                        db,
+                        volumes[0],
+                        "/var/lib/postgresql/data",
+                        "postgres:17-alpine",
+                        ["-c", "max_connections=500"],
+                    ),
                     (
                         redis,
                         volumes[1],

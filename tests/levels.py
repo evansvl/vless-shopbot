@@ -21,7 +21,7 @@ Levels (`--level`; commands in the Makefile and the README):
 - full: every test.
 - money: the money and mutation tests.
 
-Hypothesis profiles: `dev` (20 examples) for fast and commit, `ci` (100 examples, the Hypothesis
+Hypothesis profiles: `dev` (20 examples) for fast and commit, `full` (100 examples, the Hypothesis
 default the suite had before the levels) for full and for `pytest <paths>`, `money` (500) for
 money. Tests that asked for more examples than the default ask for a multiple of the profile's
 count. `HYPOTHESIS_PROFILE=<name>` chooses a profile for any level.
@@ -50,7 +50,7 @@ SNAPSHOT_PATHS = (
 )
 MONEY_PATHS = ("tests/core/test_money_", "tests/test_device_terms.py")
 MUTATION_PATHS = ("tests/core/test_contracts_money_mutants.py",)
-HYPOTHESIS_PROFILES = {"fast": "dev", "commit": "dev", "full": "ci", "money": "money"}
+HYPOTHESIS_PROFILES = {"fast": "dev", "commit": "dev", "full": "full", "money": "money"}
 NOT_FAST = ("postgres", "slow", "snapshot", "mutation")
 CONTRACT_ID = re.compile(r"\[(?:[^\]]*-)?([A-Z][A-Za-z]+)\.[a-z_0-9]+\]$")
 """Contract area in a parametrized contract test id: `test_contract[Balance.rule]`."""
@@ -94,12 +94,17 @@ def _hypothesis_profile(config: pytest.Config) -> None:
     # core busy. The money profile runs long and has none.
     settings.register_profile("dev", max_examples=20, deadline=timedelta(seconds=1))
     settings.register_profile(
-        "ci", max_examples=100, deadline=timedelta(seconds=1), print_blob=True
+        "full", max_examples=100, deadline=timedelta(seconds=1), print_blob=True
     )
     settings.register_profile("money", max_examples=500, deadline=None, print_blob=True)
-    if config.getoption("hypothesis_profile", None) is None:
-        name = os.environ.get("HYPOTHESIS_PROFILE") or HYPOTHESIS_PROFILES[config.option.level]
-        settings.load_profile(name)
+    if config.getoption("hypothesis_profile", None) is not None:
+        return
+    name = os.environ.get("HYPOTHESIS_PROFILE") or HYPOTHESIS_PROFILES[config.option.level]
+    if name == "full" and os.environ.get("CI"):
+        # On a CI server Hypothesis loads its own `ci` profile (100 examples, derandomized, no
+        # deadline, no example database): CI keeps it, as before the levels.
+        name = "ci"
+    settings.load_profile(name)
 
 
 @pytest.hookimpl(optionalhook=True)

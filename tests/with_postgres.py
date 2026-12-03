@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import signal
 import subprocess
 import sys
 import time
@@ -56,9 +57,8 @@ def _wait(base: str, container: str) -> None:
             time.sleep(0.2)
 
 
-def _container() -> tuple[str, str]:
-    """Starts the container; returns its name and the base URL."""
-    name = f"shopbot-test-pg-{uuid4().hex[:10]}"
+def _container(name: str) -> str:
+    """Starts the container `name`; returns the base URL."""
     password = secrets.token_hex(24)
     subprocess.run(
         [
@@ -81,22 +81,29 @@ def _container() -> tuple[str, str]:
     )
     base = f"postgresql+psycopg://{USER}:{password}@127.0.0.1:{port}"
     _wait(base, name)
-    return name, base
+    return base
 
 
 def main(command: list[str]) -> int:
     if not command:
         raise SystemExit(__doc__)
+    from sqlalchemy.engine import make_url
+
+    # Killed by make or the terminal: clean up as on any other exit.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     env = dict(os.environ)
     container = database = None
     try:
         if not env.get(BASE_ENV) and not env.get(DATABASE_ENV):
-            container, env[BASE_ENV] = _container()
+            # Named before it starts, so a failed start is removed too.
+            container = f"shopbot-test-pg-{uuid4().hex[:10]}"
+            env[BASE_ENV] = _container(container)
             print(f"Disposable Postgres container {container} started.", flush=True)
         if env.get(BASE_ENV) and not env.get(DATABASE_ENV):
             database = f"shopbot_test_port_{uuid4().hex[:10]}"
             _sql(env[BASE_ENV], f'CREATE DATABASE "{database}"')
-            env[DATABASE_ENV] = f"{env[BASE_ENV].rstrip('/')}/{database}"
+            url = make_url(env[BASE_ENV]).set(database=database)
+            env[DATABASE_ENV] = url.render_as_string(hide_password=False)
         return subprocess.run(command, env=env).returncode
     finally:
         if database and not container:
