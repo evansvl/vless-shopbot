@@ -416,6 +416,18 @@ now = "🔗 Сбросить ссылку"
 
 # Row 3.6a: «Поддержка» in the main menu step of every scenario that shows the menu
 
+[[catalog]]
+path = "steps[0].calls[0].keyboard[4]"
+row = "3.6a"
+reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
+now = [{text = "💬 Поддержка", callback = "<callback>"}]
+
+[[catalog_closed]]
+path = "steps[0].calls[0].keyboard[4]"
+row = "3.6a"
+reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
+now = [{text = "💬 Поддержка", callback = "<callback>"}]
+
 [[help]]
 path = "steps[0].calls[0].keyboard[4]"
 row = "3.6a"
@@ -535,3 +547,17 @@ path = "steps[0].calls[0].keyboard[1][0].text"
 row = "3.3"
 reason = "the list names subscriptions by their own name («Для семьи»), «#N» when names repeat, «Подписка #N» without a name (owner, row 3.3)"
 now = "🎫 Для семьи (осталось 3 дня)"
+
+# Row 3.4: catalog, purchase, renewal
+
+[[catalog]]
+path = "steps[2].calls[1].text"
+row = "3.4"
+reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
+now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
+
+[[renewal_reminder]]
+path = "steps[0].calls[1].text"
+row = "3.4"
+reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
+now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."

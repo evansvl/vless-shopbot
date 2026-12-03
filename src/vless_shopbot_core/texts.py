@@ -293,6 +293,23 @@ _CATALOG = (
     _plain(
         "period_price_pending", "catalog", "Цена периода неизвестна", "цена уточняется в расчёте"
     ),
+    # Devices of a tariff on its screen (spec 3.3, row 3.4).
+    _html(
+        "tariff_devices_extra",
+        "catalog",
+        "Устройства тарифа с докупкой",
+        "{devices} включено, +{amount}/мес за каждое следующее.",
+        "devices",
+        "amount",
+    ),
+    _html(
+        "tariff_devices_included",
+        "catalog",
+        "Устройства тарифа без докупки",
+        "{devices} включено.",
+        "devices",
+    ),
+    _html("tariff_devices_unlimited", "catalog", "Тариф без лимита", "Без лимита устройств."),
     # --- checkout: payment sources, method, quote
     _html("payment_sources_title", "checkout", "Заголовок источников оплаты", "Источники оплаты"),
     _html(
@@ -361,7 +378,7 @@ _CATALOG = (
         "Остатка не хватает",
         "Денежный остаток не покрывает заказ целиком. Для оплаты нужен доступный способ оплаты.",
     ),
-    _button("pay_stars", "checkout", "Способ оплаты звёздами", "Telegram Stars"),
+    _button("pay_stars", "checkout", "Способ оплаты звёздами", "Звёзды Telegram"),
     _button("button_pay_balance", "checkout", "Способ оплаты с баланса", "С баланса"),
     _button(
         "button_topup_and_pay",
@@ -400,12 +417,43 @@ _CATALOG = (
         "checkout_legal",
         "checkout",
         "Согласие при заказе",
-        "Создавая заказ, вы подтверждаете согласие с текущим Пользовательским соглашением и "
-        "Политикой конфиденциальности.",
+        "Оплачивая, вы принимаете пользовательское соглашение.",
     ),
     _button("button_create_order", "checkout", "Кнопка создания заказа", "Создать заказ"),
     _button("button_change_method", "checkout", "Кнопка смены способа", "Изменить способ оплаты"),
     _html("checkout_stale_title", "checkout", "Расчёт устарел", "Расчёт устарел"),
+    # Lines of a quote by `QuoteLine.kind` and its warnings (spec 3.3, 8.5, row 3.4).
+    _html("quote_line_devices", "checkout", "Строка доп. устройств", "Доп. устройства"),
+    _html(
+        "quote_line_devices_midterm",
+        "checkout",
+        "Строка доп. устройств за остаток срока",
+        "Доп. устройства до конца срока",
+    ),
+    _html("quote_line_welcome", "checkout", "Строка скидки приглашённому", "Скидка приглашённому"),
+    _html("quote_line_promo", "checkout", "Строка промокода", "Промокод {code}", "code"),
+    _html("quote_line_upgrade", "checkout", "Строка доплаты за тариф", "Доплата за смену тарифа"),
+    _html(
+        "quote_line_minimum",
+        "checkout",
+        "Строка до минимального платежа",
+        "До минимального платежа",
+    ),
+    _html("quote_line_other", "checkout", "Строка без подписи", "Прочее"),
+    _html(
+        "quote_warning_fewer_devices",
+        "checkout",
+        "Лимит устройств уменьшится",
+        "Лимит устройств уменьшится до {n}.",
+        "n",
+    ),
+    _html(
+        "quote_warning_no_refund",
+        "checkout",
+        "Без возврата за устройства",
+        "Новое число устройств начнёт действовать сразу. Деньги за остаток срока не возвращаются.",
+    ),
+    _button("button_confirm_order", "checkout", "Кнопка заказа без оплаты", "Подтвердить"),
     # --- order and payment result (spec 8.3 «результат оплаты»)
     _html("order_title", "order", "Заголовок заказа", "Ваш заказ"),
     _html(
@@ -677,6 +725,34 @@ _CATALOG = (
     _button("button_rotate", "devices", "Кнопка новой ссылки", "Сбросить ссылку"),
     _button("button_refresh_list", "devices", "Кнопка обновления списка", "Обновить список"),
     _button("button_device_add", "devices", "Кнопка докупки", "Докупить устройство"),
+    # «Сколько устройств?» of a purchase, a renewal and a mid-term purchase (spec 3.3, row 3.4).
+    _html("devices_choice_title", "devices", "Выбор числа устройств", "Сколько устройств?"),
+    _html("devices_choice_body", "devices", "Выбрано устройств", "Выбрано устройств: {n}.", "n"),
+    _html("devices_buy_title", "devices", "Докупка: заголовок", "Сколько устройств докупить?"),
+    _html(
+        "devices_buy_body",
+        "devices",
+        "Докупка: текст",
+        "Сейчас в подписке: {limit}. Докупить: {n}.\nЦена считается за остаток срока подписки.",
+        "limit",
+        "n",
+    ),
+    _html(
+        "devices_max_reached",
+        "devices",
+        "Докупать некуда",
+        "В подписке уже наибольшее число устройств для этого тарифа.",
+    ),
+    _html(
+        "devices_below_minimum",
+        "devices",
+        "Докупка меньше минимального платежа",
+        "Докупка на такую сумму меньше минимального платежа. Устройства можно добавить при "
+        "продлении.",
+    ),
+    _button("button_fewer", "devices", "Кнопка «Меньше»", "Меньше"),
+    _button("button_more", "devices", "Кнопка «Больше»", "Больше"),
+    _button("button_continue", "devices", "Кнопка «Продолжить»", "Продолжить"),
     _button("button_prev", "devices", "Кнопка «Предыдущие»", "Предыдущие"),
     _button("button_next", "devices", "Кнопка «Далее»", "Далее"),
     _html("revoke_confirm_title", "devices", "Подтверждение отключения", "Отключить устройства?"),

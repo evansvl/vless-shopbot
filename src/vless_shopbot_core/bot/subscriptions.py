@@ -9,7 +9,7 @@ the behaviour of the current bot (`sunrise_bot.adapter`: `subscriptions`, `subsc
 - the card shows the tariff, term, device limit and state and, where the backend keeps them
   (port `SubscriptionExtrasSource`), the traffic of the panel's last report. Its «Продлить»,
   «Повысить тариф», «Понизить тариф» and the devices screen's «Докупить устройство» are stable
-  buttons `a:renew|upgrade|downgrade|extra_devices:<id>` that row 3.4 handles with
+  buttons `a:renew|upgrade|downgrade|extra_devices:<id>` that `purchase` handles with
   `OnStable(..., owner="subscription")`, like the «Продлить» of a reminder;
 - «Сбросить ссылку» (on the card, spec 8.3, and on the devices screen) asks for confirmation; the confirmation button carries the request key of
   the screen that drew it, so a second tap does not reset the link twice;
@@ -67,7 +67,7 @@ ROTATE = "rotate"
 CLAIM = "claim"
 CLAIM_INPUT = "claim_link"
 
-# Stable actions of the card that row 3.4 (purchase) handles; the id is the subscription's.
+# Stable actions of the card that `purchase` handles; the id is the subscription's.
 RENEW = "renew"
 UPGRADE = "upgrade"
 DOWNGRADE = "downgrade"

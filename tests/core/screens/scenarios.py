@@ -31,6 +31,7 @@ RENAMED: dict[str, str] = {
     "Мои подписки": "Подписки",  # row 3.2, pressed in a scenario of row 3.3
     "Сбросить ссылку": "Перевыпустить ссылку",  # row 3.3
     "Подтвердить сброс": "Подтвердить перевыпуск",  # row 3.3
+    "Звёзды Telegram": "Telegram Stars",  # row 3.4, spec 8.3
 }
 """Button labels renamed by the owner (plan 10.14 п. 6): a step presses the new label, the
 snapshot names the step with the old one, and the scenario declares `steps[i].step`."""
@@ -123,7 +124,7 @@ _ALL = (
     ),
     Scenario(
         "checkout_stars",
-        (*CHECKOUT, ("press", "Telegram Stars"), ("press", "Создать заказ")),
+        (*CHECKOUT, ("press", "Звёзды Telegram"), ("press", "Создать заказ")),
         ("3.2", "3.4", "3.5"),
         NO_SUBSCRIPTIONS,
     ),

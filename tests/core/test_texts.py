@@ -340,8 +340,15 @@ def labels(call):
 
 def stage0(text):
     """The catalog text in the wording of the stage 0 snapshots: the owner renamed «Подписки»
-    and «Принять» for stage 3 (plan 10.14 item 6, row 3.2)."""
+    and «Принять» for stage 3 (plan 10.14 item 6, row 3.2), and «Telegram Stars» and the
+    checkout sentence follow spec 8.3 (row 3.4)."""
     text = re.sub(r"^Мои подписки \(\d+\)$", "Подписки", text)
+    text = text.replace("Звёзды Telegram", "Telegram Stars")
+    text = text.replace(
+        "Оплачивая, вы принимаете пользовательское соглашение.",
+        "Создавая заказ, вы подтверждаете согласие с текущим Пользовательским соглашением "
+        "и Политикой конфиденциальности.",
+    )
     return text.replace("Принимаю условия", "Принять")
 
 
@@ -438,7 +445,7 @@ def quote(method):
     return (
         f"<b>🧾 {r('quote_title')}</b>\n\n{lines}\n\n"
         f"{r('quote_payment_method', method=method, amount='0,00 ₽')}\n\n"
-        f"{r('checkout_legal')}\n\n{LINKS}"
+        f"{stage0(r('checkout_legal'))}\n\n{LINKS}"
     )
 
 
@@ -474,7 +481,7 @@ def test_checkout_snapshot():
 
 def test_checkout_stars_snapshot():
     review = screen("checkout_stars", "press: Telegram Stars")
-    assert review["text"] == quote(r("pay_stars"))
+    assert review["text"] == quote(stage0(r("pay_stars")))
     order = screen("checkout_stars", "press: Создать заказ")
     summary = r("order_summary", order="o1", status="Ожидает оплаты", amount="75,00 ₽")
     assert order["text"] == (

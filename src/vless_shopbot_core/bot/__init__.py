@@ -69,7 +69,14 @@ class ScreenDeps:
 Register = Callable[[Router, ScreenDeps], None]
 """The `register` function of a screen module."""
 
-SCREEN_MODULES: tuple[str, ...] = ("start", "subscriptions", "support", "info", "promo")
+SCREEN_MODULES: tuple[str, ...] = (
+    "start",
+    "subscriptions",
+    "purchase",
+    "support",
+    "info",
+    "promo",
+)
 """Screen modules of this package in routing order; rows 3.2-3.12 add theirs."""
 
 

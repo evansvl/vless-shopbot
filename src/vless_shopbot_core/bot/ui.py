@@ -59,6 +59,16 @@ ICONS: Mapping[str, str] = MappingProxyType(
         "revoke_confirm": "🔓",
         "order": "🔎",
         "claim": "🧩",
+        # catalog, renewal, tariff change and extra devices (row 3.4)
+        "tariff": "📦",
+        "period": "📆",
+        "fewer": "➖",
+        "more": "➕",
+        "continue": "▶️",
+        "without_bonus": "💵",
+        "bonus_max": "🪙",
+        "stars": "⭐",
+        "checkout": "✔️",
         # headings
         "menu_heading": "🌐",
         "legal_heading": "⚖️",
@@ -77,6 +87,20 @@ ICONS: Mapping[str, str] = MappingProxyType(
         "confirm_heading": "❔",
         "devices_heading": "💻",
         "link_heading": "🧩",
+        "payment_sources_heading": "💸",
+        "payment_method_heading": "🗃",
+        "quote_heading": "🧾",
+        # lines of a quote (row 3.4)
+        "quote_target": "🎯",
+        "quote_period": "⌛️",
+        "quote_price": "💷",
+        "quote_discount": "📉",
+        "quote_bonus": "🪙",
+        "quote_total": "💳",
+        "quote_devices": "📲",
+        "quote_expiry": "🕒",
+        "quote_validity": "⏱",
+        "quote_warning": "⚠️",
     }
 )
 
