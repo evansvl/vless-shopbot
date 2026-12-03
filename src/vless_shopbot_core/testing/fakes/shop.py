@@ -10,6 +10,7 @@ from ...errors import InvalidInput, NotFound
 from ...models import (
     BotHandle,
     Customer,
+    DeviceTerms,
     LegalSet,
     LoadedSettings,
     PaymentKind,
@@ -222,6 +223,7 @@ class ShopPorts(Ledgers):
         if by_stars and rate is None:
             raise InvalidInput("Оплата звёздами сейчас недоступна.")
         exact: Decimal | int
+        devices = 0
         # None keeps the subscription's extra devices (a renewal), none on a purchase.
         extra = request.extra_devices
         if extra is None:
@@ -245,6 +247,8 @@ class ShopPorts(Ledgers):
             tariff = self._tariff(shop, request.tariff_id)
             if tariff.tier_level == old.tier_level:
                 raise InvalidInput("Тарифы одного уровня не меняются.")
+            # spec 3.3: the extra devices stay if the new tariff sells them and they fit
+            extra = self._carried(subscription.extra_devices, tariff.devices)
             if tariff.tier_level > old.tier_level:
                 kind = "upgrade"
                 exact = max(0, self._month_price(tariff) - self._month_price(old))
@@ -258,7 +262,10 @@ class ShopPorts(Ledgers):
             kind, exact = "devices", tariff.devices.extra_price_kop * extra
         # spec 3.3: only totals are rounded (half up); a discount line is the difference
         total = discounted_kop(exact, Decimal(0))
-        lines = [QuoteLine(kind="base", amount_kop=total)]
+        main = {"upgrade": "upgrade", "devices": "devices"}.get(kind, "base")
+        lines = [QuoteLine(kind=main, amount_kop=total - devices)]
+        if devices:
+            lines.append(QuoteLine(kind="devices", amount_kop=devices))
         if kind in ("purchase", "renewal"):
             percent = welcome_percent(
                 settings.referrals,
@@ -289,6 +296,17 @@ class ShopPorts(Ledgers):
                 if bonus:
                     lines.append(QuoteLine(kind="bonus", amount_kop=-bonus))
         stars = stars_for_kop(total, rate) if by_stars and rate is not None and total else None
+        if kind == "devices":
+            assert subscription is not None
+            limit = subscription.device_limit + extra
+        else:
+            limit = 0 if tariff.devices.unlimited else tariff.devices.included + extra
+        warnings: tuple[str, ...] = ()
+        if subscription is not None and 0 < limit < subscription.device_limit:
+            # spec 3.3: the bot warns before payment; fewer devices at renewal, without refund
+            warnings = ("device_limit_decreases",)
+            if kind == "renewal":
+                warnings += ("no_refund_for_fewer_devices",)
         return Quote(
             id=quote_id,
             request=request,
@@ -301,7 +319,8 @@ class ShopPorts(Ledgers):
             bonus_kop=bonus,
             grants_days=days,
             extra_devices=extra,
-            device_limit=tariff.devices.included + extra,
+            device_limit=limit,
+            warnings=warnings,
         )
 
     def _option(
@@ -314,6 +333,14 @@ class ShopPorts(Ledgers):
                 if option.id == option_id:
                     return tariff, option
         raise NotFound("Период не найден.")
+
+    @staticmethod
+    def _carried(extra: int, devices: DeviceTerms) -> int:
+        """Extra devices a tariff change keeps: none on a tariff without them (spec 3.3)."""
+        if devices.unlimited or devices.extra_price_kop is None:
+            return 0
+        top = min(devices.max_devices or 100, 100)
+        return max(0, min(extra, top - devices.included))
 
     @staticmethod
     def _month_price(tariff: TariffGroup) -> int:

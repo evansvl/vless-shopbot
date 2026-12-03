@@ -116,7 +116,8 @@ class SubscriptionPorts(Ledgers):
                 sub_id,
                 tariff_id=tariff.id,
                 tariff_title=tariff.title,
-                device_limit=tariff.devices.included + current.extra_devices,
+                extra_devices=quote.extra_devices,
+                device_limit=quote.device_limit,
             )
         return self._change(
             shop,
