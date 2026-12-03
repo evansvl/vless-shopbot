@@ -1,13 +1,27 @@
 from datetime import timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from conftest import user_response
 
 from shop_bot.core.time import utcnow
+from shop_bot.integrations.remnawave import client as client_module
 from shop_bot.integrations.remnawave.client import RemnawaveClient
 from shop_bot.integrations.remnawave.exceptions import RemnawaveError
 from shop_bot.integrations.remnawave.models import UserAccess
+
+
+@pytest.fixture(autouse=True)
+def backoff(monkeypatch):
+    """Retry pauses of the client, recorded instead of slept."""
+    pauses = []
+
+    async def sleep(delay):
+        pauses.append(delay)
+
+    monkeypatch.setattr(client_module, "asyncio", SimpleNamespace(sleep=sleep))
+    return pauses
 
 
 @pytest.mark.parametrize(
@@ -78,7 +92,7 @@ async def test_errors(status, data):
             await client.get_user(1)
 
 
-async def test_timeout_and_safe_retries():
+async def test_timeout_and_safe_retries(backoff):
     count = 0
 
     def handle(request):
@@ -92,11 +106,13 @@ async def test_timeout_and_safe_retries():
         with pytest.raises(RemnawaveError, match="GET failed"):
             await client.get_user(1)
         assert count == 3
+        assert backoff == [0.1, 0.2]
         with pytest.raises(RemnawaveError):
             await client.create_user(
                 "test", 1, UserAccess(expireAt=utcnow(), activeInternalSquads=[])
             )
         assert count == 4
+        assert backoff == [0.1, 0.2], "writes are not retried"
 
 
 async def test_missing_user_and_delete():

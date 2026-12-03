@@ -1,10 +1,12 @@
-"""Real process death across external invoice and durable paid-state boundaries."""
+"""Real process death across external invoice and durable paid-state boundaries.
+
+The children are real processes forked from a warm parent (tests/forked.py).
+"""
 
 import asyncio
 import json
-import subprocess
-import sys
 
+import forked
 import pytest
 from helpers import signed_payment
 
@@ -80,18 +82,13 @@ async def test_invoice_and_webhook_crash_boundaries(
     data, raw, auth = signed_payment(provider, order["id"])
     marker = tmp_path / "externally-created.txt"
     child = await asyncio.to_thread(
-        subprocess.run,
-        [
-            sys.executable,
-            "-c",
-            SCRIPT,
-            provider,
-            phase,
-            str(marker),
-            json.dumps(state),
-            json.dumps([data, raw.decode(), auth]),
-        ],
-        capture_output=True,
+        forked.run,
+        SCRIPT,
+        provider,
+        phase,
+        str(marker),
+        json.dumps(state),
+        json.dumps([data, raw.decode(), auth]),
         timeout=30,
     )
     assert child.returncode == 77, child.stderr.decode(errors="replace")

@@ -1,12 +1,14 @@
-"""Kill subprocesses at actual durable boundaries; replay against a fake HTTP panel."""
+"""Kill subprocesses at actual durable boundaries; replay against a fake HTTP panel.
+
+The children are real processes forked from a warm parent (tests/forked.py).
+"""
 
 import asyncio
 import os
-import subprocess
-import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import forked
 import httpx
 import pytest
 from test_subscriptions import paid_order
@@ -110,11 +112,7 @@ async def test_process_death_at_provisioning_boundaries(
             "REMNAWAVE_API_TOKEN": "fake",
         }
         child = await asyncio.to_thread(
-            subprocess.run,
-            [sys.executable, "-c", SCRIPT, order, phase],
-            env=environment,
-            capture_output=True,
-            timeout=30,
+            forked.run, SCRIPT, order, phase, env=environment, timeout=30
         )
         assert child.returncode == 77, child.stderr.decode(errors="replace")
     finally:
@@ -167,12 +165,7 @@ else:
     notifications.finish=finish
 asyncio.run(deliver_pending(Bot()))
 """
-    child = await asyncio.to_thread(
-        subprocess.run,
-        [sys.executable, "-c", script, phase, str(external)],
-        capture_output=True,
-        timeout=20,
-    )
+    child = await asyncio.to_thread(forked.run, script, phase, str(external), timeout=20)
     assert child.returncode == 77, child.stderr
     notifications.recover_interrupted()
     bot = FakeBot()
