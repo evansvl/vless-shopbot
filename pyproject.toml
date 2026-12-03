@@ -31,6 +31,14 @@ vless_shopbot_core = ["legal/templates/*.html", "legal/templates/*/*.md.j2"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# Levels and how markers are set: tests/levels.py; commands: Makefile.
+markers = [
+    "postgres: needs a real PostgreSQL server (SHOPBOT_TEST_PG_BASE_URL / SHOPBOT_TEST_POSTGRES_URL)",
+    "slow: starts real Python processes (process death, import checks)",
+    "snapshot: screen snapshots and their harness",
+    "money: money rules with many generated examples (make test-money)",
+    "mutation: deliberately broken fakes that a contract must catch",
+]
 
 [tool.ruff]
 target-version = "py312"

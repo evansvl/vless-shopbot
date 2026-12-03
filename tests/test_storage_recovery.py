@@ -41,6 +41,7 @@ async def test_cancelled_db_thread_keeps_ownership_until_commit():
         pass
 
 
+@pytest.mark.slow
 def test_instance_lock_is_released_on_process_death(tmp_path):
     database = tmp_path / "singleton.db"
     code = "from pathlib import Path; from shop_bot.core.instance import single_instance; lock=single_instance(Path(__import__('sys').argv[1])); lock.__enter__()"

@@ -17,6 +17,8 @@ from shop_bot.db.session import connect
 from shop_bot.db.subscriptions import get_user_keys
 from shop_bot.services import subscriptions
 
+pytestmark = pytest.mark.slow  # every test starts a real Python process
+
 SCRIPT = r"""
 import asyncio, os, sys
 from contextlib import contextmanager

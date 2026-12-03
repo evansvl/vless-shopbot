@@ -162,6 +162,7 @@ BROKEN = [
     BROKEN,
     ids=lambda value: value.__name__ if isinstance(value, type) else None,
 )
+@pytest.mark.mutation
 async def test_contract_catches_a_broken_implementation(platform, contract, where):
     with pytest.raises(AssertionError) as error:
         await CONTRACT[contract].run(MemoryHarness(platform()))

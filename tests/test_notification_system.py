@@ -223,6 +223,7 @@ def test_event_and_notifications_roll_back_together(linked, monkeypatch):
     assert len(device_rows()) == 1
 
 
+@pytest.mark.slow
 def test_process_death_before_device_commit_is_recoverable(linked):
     script = """
 import os

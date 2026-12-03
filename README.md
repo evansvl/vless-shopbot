@@ -205,7 +205,7 @@ Python 3.12+; PostgreSQL 17 и Redis 7.4 для полного runtime.
 
 ```bash
 python -m pip install -e '.[dev]'
-python -m pytest -q
+make test
 ruff check src tests
 ruff format --check src tests
 python -m pip check
@@ -215,5 +215,20 @@ python tests/deployment_smoke.py
 ```
 
 Обычные тесты не обращаются к платёжным API. PostgreSQL-тесты пропускаются без явно выделенной `SHOPBOT_TEST_POSTGRES_URL` с именем БД `shopbot_test_*`; контейнерный harness создаёт отдельные хранилища. Настоящие оплаты, выдача доступа и отправитель Remnawave проверяются отдельно на staging.
+
+### Тесты
+
+Тесты разбиты на уровни (`tests/levels.py`), команды в `Makefile`:
+
+| Команда | Что запускает | Когда |
+| --- | --- | --- |
+| `make test` (или просто `pytest`) | быстрые тесты: SQLite и фальшивые реализации в памяти, без PostgreSQL, дочерних процессов, снимков экранов и мутантов | после каждого изменения |
+| `make test-commit` | быстрые тесты и все тесты файлов, которые зависят от изменённого (с PostgreSQL); контракты только тех областей, которые изменение затрагивает | перед коммитом; после коммита `make test-commit BASE=HEAD~1` |
+| `make test-full` | все тесты: PostgreSQL, гонки, снимки, падения процессов, обновления схемы | в конце строки плана и перед отчётом по этапу |
+| `make test-money` | денежные правила и мутанты | на коммитах про деньги и в конце этапа |
+
+Маркеры: `postgres`, `slow` (настоящие дочерние процессы), `snapshot`, `money`, `mutation`. `pytest путь` без `--level` запускает все тесты по этому пути, как раньше. Тесты, которые зависят от изменения, `make test-commit` находит по импортам (`tests/dependents.py`): изменение `pyproject.toml`, `uv.lock`, `Makefile` или самих уровней выбирает все тесты.
+
+PostgreSQL-тестам нужны `SHOPBOT_TEST_PG_BASE_URL` (сервер, где роль может создавать базы) и `SHOPBOT_TEST_POSTGRES_URL` (база `shopbot_test_*`). Без них эти тесты пропускаются.
 
 Лицензия и обязательные уведомления: [LICENSE](LICENSE), [NOTICE](NOTICE), [vendor](vendor/shipap/NOTICE). При сетевом размещении публикуйте исходники точной модифицированной версии вместе с инструкциями сборки.

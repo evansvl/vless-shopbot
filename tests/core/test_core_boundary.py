@@ -5,6 +5,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 SRC = Path(__file__).resolve().parents[2] / "src"
 
 # Ядро никогда не импортирует эти пакеты.
@@ -95,23 +97,27 @@ def probe(blocked, modules=(), skip=()):
     )
 
 
+@pytest.mark.slow
 def test_every_core_module_imports_without_forbidden_packages():
     result = probe(FORBIDDEN, skip=AIOGRAM_LAYER)
     assert result.returncode == 0, result.stderr
     assert int(result.stdout) >= 5
 
 
+@pytest.mark.slow
 def test_bot_layer_imports_only_aiogram_beyond_the_core():
     result = probe(tuple(name for name in FORBIDDEN if name != "aiohttp"))
     assert result.returncode == 0, result.stderr
     assert int(result.stdout) > len(AIOGRAM_LAYER)
 
 
+@pytest.mark.slow
 def test_models_and_ports_do_not_need_aiogram():
     result = probe((*FORBIDDEN, "aiogram"), WITHOUT_AIOGRAM)
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.slow
 def test_probe_catches_a_forbidden_import():
     result = probe(("vless_shopbot_core",), ("vless_shopbot_core.models",))
     assert result.returncode != 0

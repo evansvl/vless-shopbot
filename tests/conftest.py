@@ -4,6 +4,14 @@ from datetime import timedelta
 import httpx
 import pytest
 
+# Markers and levels (fast, commit, full, money): see tests/levels.py.
+from levels import (  # noqa: F401
+    pytest_addoption,
+    pytest_collection_modifyitems,
+    pytest_configure,
+    pytest_configure_node,
+)
+
 from shop_bot.core.config import get_settings
 from shop_bot.core.time import utcnow
 from shop_bot.db.catalog import save_plan

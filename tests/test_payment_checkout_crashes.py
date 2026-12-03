@@ -15,6 +15,8 @@ from shop_bot.integrations.payments import CHECKOUT_PROVIDERS
 from shop_bot.integrations.payments.common import Invoice
 from shop_bot.services import orders, payments, subscriptions
 
+pytestmark = pytest.mark.slow  # every test starts a real Python process
+
 SCRIPT = r"""
 import asyncio,json,os,sys
 from shop_bot.db import commerce,payment_events
