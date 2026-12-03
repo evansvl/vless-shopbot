@@ -5,10 +5,16 @@ seed its database and keep it fresh, slows every run it watches, and cannot see 
 reaches through a subprocess, a migration file read by Alembic or a template on disk. The graph
 is computed from the sources each time, so it has no state to go stale.
 
-A test file depends on every repository module it imports, directly or through other modules,
-and on the conftest.py files above it. A changed file outside Python (a template, a snapshot, an
-SQL fixture) counts as a change of the modules next to it and of the tests that name it.
-A change of the build or test configuration selects everything (`None`).
+A test file depends on the conftest.py files above it, on the test helpers it imports (helpers,
+harnesses, fakes, other test modules) and on every source module that it or those helpers import
+directly. Imports between source modules are not followed: almost every module reaches the core
+models and money that way, so a change of one money module selected 93 % of the tests; the full
+level is what checks the rest. The contract tests (`CONTRACT_FILES`) are added for the contract
+areas a change is about (`contract_areas`), whatever they import.
+
+A changed file outside Python (a template, a snapshot, an SQL fixture) counts as a change of the
+modules next to it and of the tests that name it. A change of the build or test configuration
+selects everything (`None`).
 """
 
 from __future__ import annotations
@@ -21,6 +27,11 @@ from pathlib import Path
 
 EVERYTHING = ("pyproject.toml", "uv.lock", "Makefile", "tests/levels.py", "tests/dependents.py")
 SKIP_DIRS = {"__pycache__", ".ruff_cache", ".venv", "fixtures"}
+CONTRACT_FILES = (
+    "tests/core/test_contracts_memory.py",
+    "tests/standalone/test_contracts_standalone.py",
+    "tests/standalone/test_store_contracts.py",
+)
 
 
 def changed_files(root: Path, since: str) -> set[str]:
@@ -91,12 +102,14 @@ def _graph(root: Path) -> dict[str, set[str]]:
 
 
 def _closure(graph: dict[str, set[str]], start: str) -> set[str]:
+    """`start`, the test modules it reaches and the source modules those import directly."""
     seen, todo = set(), [start]
     while todo:
         path = todo.pop()
         if path not in seen:
             seen.add(path)
-            todo.extend(graph.get(path, ()))
+            if path.startswith("tests/"):
+                todo.extend(graph.get(path, ()))
     return seen
 
 
@@ -111,14 +124,44 @@ def _as_python(root: Path, path: str, graph: dict[str, set[str]]) -> set[str]:
             directory = directory.parent
         return set()
     if path.startswith("tests/"):
-        needles = {Path(path).name, Path(path).stem, Path(path).parent.name}
-        pattern = re.compile("|".join(re.escape(n) for n in needles if len(n) > 3) or "$^")
+        # A data file is named by its folder (`snapshots/{name}.json`, `fixtures/fca70ae`).
+        needles = {Path(path).name}
+        if Path(path).parent != Path("tests"):
+            needles.add(Path(path).parent.name)
+        pattern = re.compile("|".join(re.escape(n) for n in needles))
+        # Modules every test loads through tests/conftest.py would select everything by a word.
+        shared = _closure(graph, "tests/conftest.py")
         return {
             p
             for p in graph
-            if p.startswith("tests/") and pattern.search((root / p).read_text(encoding="utf-8"))
+            if p.startswith("tests/")
+            and p not in shared
+            and pattern.search((root / p).read_text(encoding="utf-8"))
         }
     return set()
+
+
+def _exported(graph: dict[str, set[str]], path: str) -> set[str]:
+    """`path` and the package `__init__.py` files that import it, so a test importing the package
+    counts as importing the module it re-exports. A module nobody imports (an Alembic revision
+    loaded by path) counts as its nearest package that is imported."""
+    found = {path}
+    if path.startswith("src/") and not any(path in imports for imports in graph.values()):
+        for parent in Path(path).parents:
+            package = (parent / "__init__.py").as_posix()
+            if any(package in imports for imports in graph.values()):
+                found.add(package)
+                path = package
+                break
+    while True:
+        package = Path(path).parent / "__init__.py"
+        if package.as_posix() == path:
+            package = Path(path).parent.parent / "__init__.py"
+        package = package.as_posix()
+        if path not in graph.get(package, ()):
+            return found
+        found.add(package)
+        path = package
 
 
 def dependent_tests(root: Path, changed: set[str]) -> set[str] | None:
@@ -129,9 +172,10 @@ def dependent_tests(root: Path, changed: set[str]) -> set[str] | None:
     targets = set()
     for path in changed:
         if path.endswith(".py"):
-            targets.add(path)
+            targets |= _exported(graph, path)
         else:
-            targets |= _as_python(root, path, graph)
+            for module in _as_python(root, path, graph):
+                targets |= _exported(graph, module)
     selected = set()
     for test in graph:
         name = Path(test).name
@@ -147,6 +191,8 @@ def dependent_tests(root: Path, changed: set[str]) -> set[str] | None:
             depends |= _closure(graph, conftest)
         if depends & targets:
             selected.add(test)
+    if contract_areas(changed) is not None:
+        selected.update(CONTRACT_FILES)
     return selected
 
 
