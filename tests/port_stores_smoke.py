@@ -72,13 +72,18 @@ def main():
                 for volume in volumes:
                     run("docker", "volume", "create", volume, stdout=subprocess.DEVNULL)
                 for name, volume, mount, service_image, command in (
-                    # Parallel workers (-n auto) hold more connections than the default 100.
+                    # Parallel workers (-n auto) hold more connections than the default 100. The data
+                    # is thrown away: without fsync, DROP DATABASE of a test copy does not wait
+                    # for a checkpoint on disk (about 25 s each under load).
                     (
                         db,
                         volumes[0],
                         "/var/lib/postgresql/data",
                         "postgres:17-alpine",
-                        ["-c", "max_connections=500"],
+                        [
+                            *("-c", "max_connections=500", "-c", "fsync=off"),
+                            *("-c", "synchronous_commit=off", "-c", "full_page_writes=off"),
+                        ],
                     ),
                     (
                         redis,
