@@ -18,7 +18,7 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: ruff check src tests
       - run: ruff format --check src tests
-      - run: pytest --level=full
+      - run: pytest --level=full -n auto
       - run: bash -n install.sh
       - run: bash -n deployment/postgres-init.sh
       - run: pip check

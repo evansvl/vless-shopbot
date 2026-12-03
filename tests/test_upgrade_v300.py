@@ -276,10 +276,15 @@ def test_shop_0028_numbers_the_subscriptions_and_starts_the_counters(restored):
             text(
                 "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
                 " WHERE conname = 'uq_v5_subscriptions_account_seq'"
+                " AND connamespace = current_schema()::regnamespace"
             )
         ).scalar()
         old = connection.execute(
-            text("SELECT count(*) FROM pg_constraint WHERE conname = 'uq_subscription_account'")
+            # Only this test's schema: tests running in parallel hold other copies.
+            text(
+                "SELECT count(*) FROM pg_constraint WHERE conname = 'uq_subscription_account'"
+                " AND connamespace = current_schema()::regnamespace"
+            )
         ).scalar()
     assert len(seqs) == 4 and set(seqs) == {1}
     assert len(counters) == 4 and set(counters.values()) == {2}

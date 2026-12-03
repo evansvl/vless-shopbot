@@ -79,7 +79,13 @@ def test_an_unknown_key_id_is_a_clear_error():
     [
         (None, None, "secrets_key_missing"),
         ("not-a-key", None, "secrets_key_invalid"),
-        (base64.b64encode(os.urandom(16)).decode(), None, "secrets_key_invalid"),
+        # A fixed id: a random one differs between xdist workers, which then refuse to start.
+        pytest.param(
+            base64.b64encode(os.urandom(16)).decode(),
+            None,
+            "secrets_key_invalid",
+            id="random-16-bytes-None-secrets_key_invalid",
+        ),
     ],
 )
 def test_sealing_needs_a_valid_installation_key(current, old, code):

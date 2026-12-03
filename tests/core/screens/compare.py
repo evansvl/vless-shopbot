@@ -22,6 +22,7 @@ import difflib
 import json
 import re
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -209,7 +210,8 @@ def dump(value: Any) -> str:
 
 
 APPLIED: list[tuple[str, Deviation]] = []
-"""Deviations applied in this pytest run, printed in the terminal summary."""
+"""Deviations applied in this process and not reported yet. tests/screen_report.py moves them to
+the report of the test, so the main process prints them even when xdist workers applied them."""
 
 
 def check(name: str, actual: dict, *, backend: str) -> None:
@@ -227,11 +229,20 @@ def check(name: str, actual: dict, *, backend: str) -> None:
         )
 
 
-def report(terminalreporter: Any) -> None:
-    """Terminal summary of the deviations applied in this run (called from conftest)."""
-    if not APPLIED:
+def summary_lines() -> set[str]:
+    """Terminal summary lines of `APPLIED`."""
+    return {f"{backend}: {deviation.describe()}" for backend, deviation in APPLIED}
+
+
+def report(terminalreporter: Any, carried: Iterable[str] = ()) -> None:
+    """Terminal summary of the deviations applied in this run (tests/screen_report.py).
+
+    `carried` are summary lines that came with the reports of the tests.
+    """
+    lines = summary_lines() | set(carried)
+    if not lines:
         return
     terminalreporter.section("screen deviations from tests/snapshots (deviations.toml)")
-    for line in sorted({f"{backend}: {deviation.describe()}" for backend, deviation in APPLIED}):
+    for line in sorted(lines):
         terminalreporter.write_line(line)
     APPLIED.clear()

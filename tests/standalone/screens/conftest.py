@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
-from core.screens.compare import report
 
 from ..databases import Postgres
 from .backend import StandaloneScreens
@@ -21,7 +20,3 @@ def standalone_screens(standalone_postgres: Postgres) -> Iterator[StandaloneScre
         yield backend
     finally:
         backend.close()
-
-
-def pytest_terminal_summary(terminalreporter) -> None:
-    report(terminalreporter)

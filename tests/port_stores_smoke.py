@@ -46,6 +46,8 @@ def main():
             "-o",
             "cache_dir=/tmp/pytestcache",
             "-q",
+            "-n",
+            "auto",
         ]
     )
     prefix = "shopbot-portcheck-" + uuid4().hex[:10]
@@ -158,7 +160,7 @@ def main():
                     image,
                     "sh",
                     "-ec",
-                    "pip install -q --target /tmp/testdeps pytest pytest-asyncio 'fakeredis[lua]' hypothesis >/tmp/testdeps.log 2>&1; "
+                    "pip install -q --target /tmp/testdeps pytest pytest-asyncio pytest-xdist 'fakeredis[lua]' hypothesis >/tmp/testdeps.log 2>&1; "
                     "PYTHONPATH=/tmp/testdeps " + test_command,
                 )
             finally:

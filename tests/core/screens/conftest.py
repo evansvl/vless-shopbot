@@ -6,7 +6,6 @@ from collections.abc import Iterator
 
 import pytest
 
-from .compare import report
 from .fixture import MemoryScreens
 
 
@@ -17,7 +16,3 @@ def memory_screens() -> Iterator[MemoryScreens]:
         yield backend
     finally:
         backend.close()
-
-
-def pytest_terminal_summary(terminalreporter) -> None:
-    report(terminalreporter)

@@ -11,6 +11,11 @@ from levels import (  # noqa: F401
     pytest_configure,
     pytest_configure_node,
 )
+from screen_report import (  # noqa: F401
+    pytest_runtest_logreport,
+    pytest_runtest_makereport,
+    pytest_terminal_summary,
+)
 
 from shop_bot.core.config import get_settings
 from shop_bot.core.time import utcnow

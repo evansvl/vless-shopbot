@@ -3,7 +3,9 @@
 # without them they are skipped.
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python)
-PYTEST = $(PYTHON) -m pytest
+# Tests run in parallel, one process per core (pytest-xdist); N=0 runs them in this process.
+N ?= auto
+PYTEST = $(PYTHON) -m pytest -n $(N)
 BASE ?= HEAD
 
 .PHONY: test test-commit test-full test-money
