@@ -30,9 +30,10 @@ from html import unescape
 from uuid import uuid4
 
 import fakeredis
+import postgres_fixtures
 import pytest
 from aiogram import Bot
-from sqlalchemy import BigInteger, create_engine, event, text
+from sqlalchemy import BigInteger, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.compiler import compiles
 from sunrise_bot.adapter import BotApplication
@@ -151,22 +152,31 @@ def _as_utc(target, *_):
 
 @contextmanager
 def _postgres_database():
+    """A fresh database with the production tables, cloned from a template this test process
+    creates once (tests/postgres_fixtures.py)."""
     url = make_url(os.environ["SHOPBOT_TEST_POSTGRES_URL"])
     if url.get_backend_name() != "postgresql" or not (url.database or "").startswith("shopbot_test_"):
         pytest.fail("Refusing to run destructive test cleanup outside a disposable shopbot_test_* database.")
-    schema = "test_" + uuid4().hex
-    root = create_engine(url, hide_parameters=True)
-    with root.begin() as connection:
-        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-    db = Database(url.update_query_dict({"options": f"-csearch_path={schema}"}))
+    server = postgres_fixtures.server()
+    server.make_template("shared", _production_template)
+    # One test may hold two of these databases (shared_backend and panel28_workflow).
+    clone = server.create(f"shared_{uuid4().hex[:8]}", template="shared")
+    db = Database(clone)
     try:
+        # Tables a module registered after the template was made; usually none.
         _production_tables(db)
         yield db
     finally:
         db.engine.dispose()
-        with root.begin() as connection:
-            connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
-        root.dispose()
+        server.drop(clone.database)
+
+
+def _production_template(url):
+    db = Database(url)
+    try:
+        _production_tables(db)
+    finally:
+        db.engine.dispose()
 
 
 def _production_tables(db):

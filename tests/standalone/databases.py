@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from uuid import uuid4
 
 from sqlalchemy import create_engine, text
@@ -44,6 +45,7 @@ class Postgres:
             hide_parameters=True,
         )
         self.template: str | None = None
+        self.templates: dict[str, str] = {}
         self.created: list[str] = []
 
     @classmethod
@@ -69,12 +71,26 @@ class Postgres:
             self.template = name
         return self.template
 
-    def create(self, label: str) -> URL:
-        """A new database at the Alembic head, cloned from the template."""
+    def make_template(self, label: str, build: Callable[[URL], None]) -> str:
+        """The run's template database `label`, filled once by `build(url)`."""
+        if label not in self.templates:
+            name = self._create(f"{self.run}_t_{self._label(label)}", template=None)
+            build(self.url(name))
+            self.templates[label] = name
+        return self.templates[label]
+
+    def create(self, label: str, template: str | None = None) -> URL:
+        """A new database cloned from `template` (a `make_template` label) or, by default, from
+        the template at the Alembic head."""
+        source = self.templates[template] if template else self.migrate_template()
+        name = self._create(f"{self.run}_{self._label(label)}", template=source)
+        return self.url(name)
+
+    @staticmethod
+    def _label(label: str) -> str:
         if not re.fullmatch(r"[a-z0-9_]{1,16}", label):
             raise ValueError("database label must be short lowercase letters, digits or _")
-        name = self._create(f"{self.run}_{label}", template=self.migrate_template())
-        return self.url(name)
+        return label
 
     def drop(self, name: str) -> None:
         """Drops a database this run created; anything else is refused."""
@@ -89,6 +105,7 @@ class Postgres:
         for name in reversed(list(self.created)):
             self.drop(name)
         self.template = None
+        self.templates.clear()
         self.admin.dispose()
 
     def _create(self, name: str, template: str | None) -> str:

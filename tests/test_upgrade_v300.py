@@ -5,12 +5,10 @@ README there. Runs only against a disposable shopbot_test_* PostgreSQL database.
 """
 
 import json
-import os
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from uuid import uuid4
 
 import pytest
 from helpers import migration_head
@@ -23,26 +21,9 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "fca70ae"
 MANIFEST = json.loads((FIXTURE / "manifest.json").read_text(encoding="utf-8"))
 
 
-@pytest.fixture
-def restored():
-    """A fresh schema holding the fca70ae database exactly as it was dumped."""
-    configured = os.environ.get("SHOPBOT_TEST_POSTGRES_URL")
-    if not configured:
-        pytest.skip("Set SHOPBOT_TEST_POSTGRES_URL to a disposable shopbot_test_* database.")
-    url = make_url(configured)
-    if url.get_backend_name() != "postgresql" or not (url.database or "").startswith(
-        "shopbot_test_"
-    ):
-        pytest.fail(
-            "Refusing to run destructive test cleanup outside a disposable shopbot_test_* database."
-        )
-    schema = "test_" + uuid4().hex
-    root = create_engine(url, hide_parameters=True)
-    with root.begin() as connection:
-        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-    engine = create_engine(
-        url.update_query_dict({"options": f"-csearch_path={schema}"}), hide_parameters=True
-    )
+def _restore(url):
+    """Restores the fca70ae dump into an empty database."""
+    engine = create_engine(url, hide_parameters=True)
     try:
         connection = engine.raw_connection()
         try:
@@ -52,12 +33,25 @@ def restored():
             connection.commit()
         finally:
             connection.close()
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def restored(migrated_template):
+    """A fresh database holding the fca70ae database exactly as it was dumped.
+
+    The dump is restored once per test process into a template database; every test gets its
+    own copy of it (tests/postgres_fixtures.py) and runs the real migrations on it.
+    """
+    migrated_template.make_template("fca70ae", _restore)
+    url = migrated_template.create("fca70ae", template="fca70ae")
+    engine = create_engine(url, hide_parameters=True)
+    try:
         yield engine
     finally:
         engine.dispose()
-        with root.begin() as connection:
-            connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
-        root.dispose()
+        migrated_template.drop(url.database)
 
 
 def digest_sql(table, columns, *, where="TRUE", replace=None):
