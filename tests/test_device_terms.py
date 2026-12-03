@@ -219,7 +219,8 @@ def applied(segments, entries):
     ]
 
 
-@settings(max_examples=200, deadline=None)
+# Twice the examples of the profile (tests/levels.py): 200 in `ci`, more in `money`.
+@settings(max_examples=2 * settings.default.max_examples, deadline=None)
 @given(
     devices=st.integers(min_value=3, max_value=8),
     elapsed=st.integers(min_value=0, max_value=29 * DAY - 1),

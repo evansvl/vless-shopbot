@@ -19,7 +19,12 @@ Levels (`--level`; commands in the Makefile and the README):
   `--changed-since` (all markers, Postgres included). Contract tests of those files are kept
   only for the contract areas the change names (`dependents.py`).
 - full: every test.
-- money: the money and mutation tests (with the `money` hypothesis profile, see the Makefile).
+- money: the money and mutation tests.
+
+Hypothesis profiles: `dev` (20 examples) for fast and commit, `ci` (100 examples, the Hypothesis
+default the suite had before the levels) for full and for `pytest <paths>`, `money` (500) for
+money. Tests that asked for more examples than the default ask for a multiple of the profile's
+count. `HYPOTHESIS_PROFILE=<name>` chooses a profile for any level.
 
 `pytest <paths>` without `--level` runs every test in those paths, as before the levels.
 """
@@ -28,6 +33,7 @@ from __future__ import annotations
 
 import os
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -44,6 +50,7 @@ SNAPSHOT_PATHS = (
 )
 MONEY_PATHS = ("tests/core/test_money_", "tests/test_device_terms.py")
 MUTATION_PATHS = ("tests/core/test_contracts_money_mutants.py",)
+HYPOTHESIS_PROFILES = {"fast": "dev", "commit": "dev", "full": "ci", "money": "money"}
 NOT_FAST = ("postgres", "slow", "snapshot", "mutation")
 CONTRACT_ID = re.compile(r"\[(?:[^\]]*-)?([A-Z][A-Za-z]+)\.[a-z_0-9]+\]$")
 """Contract area in a parametrized contract test id: `test_contract[Balance.rule]`."""
@@ -76,6 +83,23 @@ def pytest_configure(config: pytest.Config) -> None:
     if config.option.level == "fast":
         for name in POSTGRES_ENV:
             os.environ.pop(name, None)
+    _hypothesis_profile(config)
+
+
+def _hypothesis_profile(config: pytest.Config) -> None:
+    """Loads the profile of the level before the test modules read it at import time."""
+    from hypothesis import settings
+
+    # A deadline of a second, not 200 ms: one example must not fail because xdist keeps every
+    # core busy. The money profile runs long and has none.
+    settings.register_profile("dev", max_examples=20, deadline=timedelta(seconds=1))
+    settings.register_profile(
+        "ci", max_examples=100, deadline=timedelta(seconds=1), print_blob=True
+    )
+    settings.register_profile("money", max_examples=500, deadline=None, print_blob=True)
+    if config.getoption("hypothesis_profile", None) is None:
+        name = os.environ.get("HYPOTHESIS_PROFILE") or HYPOTHESIS_PROFILES[config.option.level]
+        settings.load_profile(name)
 
 
 @pytest.hookimpl(optionalhook=True)

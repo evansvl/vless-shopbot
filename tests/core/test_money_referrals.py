@@ -1099,5 +1099,8 @@ class ReferralMachine(RuleBasedStateMachine):
                 )
 
 
-ReferralMachine.TestCase.settings = settings(max_examples=400, stateful_step_count=50)
+# Four times the examples of the profile (tests/levels.py): 400 in `ci`, more in `money`.
+ReferralMachine.TestCase.settings = settings(
+    max_examples=4 * settings.default.max_examples, stateful_step_count=50
+)
 TestReferralMachine = ReferralMachine.TestCase

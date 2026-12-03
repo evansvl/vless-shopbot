@@ -1112,5 +1112,8 @@ class BalanceMachine(RuleBasedStateMachine):
             assert sum(e.sign * e.shortfall_kop for e in events) == topup.balance_shortfall_kop
 
 
-BalanceMachine.TestCase.settings = settings(max_examples=200, stateful_step_count=40, deadline=None)
+# Twice the examples of the profile (tests/levels.py): 200 in `ci`, more in `money`.
+BalanceMachine.TestCase.settings = settings(
+    max_examples=2 * settings.default.max_examples, stateful_step_count=40, deadline=None
+)
 TestBalanceMachine = BalanceMachine.TestCase
