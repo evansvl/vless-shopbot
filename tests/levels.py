@@ -35,7 +35,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 LEVELS = ("fast", "commit", "full", "money")
 POSTGRES_ENV = ("SHOPBOT_TEST_PG_BASE_URL", "SHOPBOT_TEST_POSTGRES_URL")
-POSTGRES_FIXTURES = frozenset({"standalone_postgres", "postgres", "restored"})
+POSTGRES_FIXTURES = frozenset({"standalone_postgres", "postgres", "restored", "migrated_template"})
 """Fixtures that open a real PostgreSQL server (each skips without its URL)."""
 SNAPSHOT_PATHS = (
     "tests/core/screens/",

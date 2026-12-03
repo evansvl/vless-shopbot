@@ -229,6 +229,6 @@ python tests/deployment_smoke.py
 
 Маркеры: `postgres`, `slow` (настоящие дочерние процессы), `snapshot`, `money`, `mutation`. `pytest путь` без `--level` запускает все тесты по этому пути, как раньше. Тесты, которые зависят от изменения, `make test-commit` находит по импортам (`tests/dependents.py`): изменение `pyproject.toml`, `uv.lock`, `Makefile` или самих уровней выбирает все тесты.
 
-PostgreSQL-тестам нужны `SHOPBOT_TEST_PG_BASE_URL` (сервер, где роль может создавать базы) и `SHOPBOT_TEST_POSTGRES_URL` (база `shopbot_test_*`). Без них эти тесты пропускаются.
+PostgreSQL-тестам нужны `SHOPBOT_TEST_PG_BASE_URL` (сервер, где роль может создавать базы) и `SHOPBOT_TEST_POSTGRES_URL` (база `shopbot_test_*`). `make test-commit` и `make test-full` берут их из окружения, а если их нет, поднимают одноразовый контейнер PostgreSQL 17 в памяти и удаляют его после прогона (`tests/with_postgres.py`, нужен Docker). Если задан только `SHOPBOT_TEST_PG_BASE_URL`, база `shopbot_test_port_*` создаётся на этом сервере и удаляется. Голый `pytest` без этих переменных PostgreSQL-тесты пропускает. Тесты, которым нужна схема, а не сами миграции, получают копию базы, один раз мигрированной в шаблон (`tests/postgres_fixtures.py`); тесты миграций по-прежнему гоняют настоящие миграции на пустой схеме.
 
 Лицензия и обязательные уведомления: [LICENSE](LICENSE), [NOTICE](NOTICE), [vendor](vendor/shipap/NOTICE). При сетевом размещении публикуйте исходники точной модифицированной версии вместе с инструкциями сборки.

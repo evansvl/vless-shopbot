@@ -15,7 +15,6 @@ from helpers import signed_payment
 from port_reference.test_dispatcher import callback_update, find_button, message_update
 from port_reference.test_presentation import TOKEN, FakeSession
 from sqlalchemy import func, select
-from test_port_postgres import postgres as postgres
 
 from shop_bot.core.config import get_settings
 from shop_bot.db.settings import update_setting
@@ -73,7 +72,7 @@ def test_website_configuration_builds_real_production_settings_without_test_admi
 
 
 @pytest.fixture
-def customer_runtime(postgres, monkeypatch, payment_credentials):
+def customer_runtime(migrated_postgres, monkeypatch, payment_credentials):
     configure(monkeypatch)
     server = fakeredis.FakeServer()
     monkeypatch.setattr(
@@ -84,7 +83,7 @@ def customer_runtime(postgres, monkeypatch, payment_credentials):
         lambda *a, **k: fakeredis.aioredis.FakeRedis(server=server),
     )
     stores = SimpleNamespace(
-        postgres_url=lambda: postgres.url, redis_url=lambda: "redis://localhost/0"
+        postgres_url=lambda: migrated_postgres.url, redis_url=lambda: "redis://localhost/0"
     )
     runtime = Runtime(stores)
     runtime.commerce.connection_provider = SimpleNamespace(get=lambda url: [])

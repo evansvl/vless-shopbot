@@ -11,6 +11,7 @@ from levels import (  # noqa: F401
     pytest_configure,
     pytest_configure_node,
 )
+from postgres_fixtures import migrated_postgres, migrated_template  # noqa: F401
 from screen_report import (  # noqa: F401
     pytest_runtest_logreport,
     pytest_runtest_makereport,

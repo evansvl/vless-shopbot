@@ -6,7 +6,6 @@ so the records below carry whole-second timestamps.
 
 import hashlib
 import json
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -15,7 +14,7 @@ from uuid import uuid4
 
 import pytest
 import test_shipap_operational_monitor as base
-from sqlalchemy import create_engine, event, func, make_url, select, text
+from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import sessionmaker
 from test_shipap_background_jobs import ACCOUNT, TELEGRAM
 from test_shipap_operational_monitor import add_delivery, alerts, at, checkout
@@ -522,41 +521,19 @@ def test_resolved_delivery_and_new_kind_agree_with_existing_acknowledgement(moni
 
 
 @pytest.fixture
-def postgres():
-    configured = os.environ.get("SHOPBOT_TEST_POSTGRES_URL")
-    if not configured:
-        pytest.skip("Set SHOPBOT_TEST_POSTGRES_URL to a disposable shopbot_test_* database.")
-    url = make_url(configured)
-    if url.get_backend_name() != "postgresql" or not (url.database or "").startswith(
-        "shopbot_test_"
-    ):
-        pytest.fail("Refusing to run outside a disposable shopbot_test_* database.")
-    schema = "test_" + uuid4().hex
-    root = create_engine(url, hide_parameters=True)
-    with root.begin() as connection:
-        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+def postgres(migrated_postgres):
+    """A database at the Alembic head (tests/postgres_fixtures.py) and the queue's settings."""
     db = Database.__new__(Database)
-    db.engine = create_engine(
-        url.update_query_dict({"options": f"-csearch_path={schema}"}), hide_parameters=True
-    )
+    db.engine = migrated_postgres
     db.sessions = sessionmaker(db.engine, expire_on_commit=False)
-    try:
-        from sunrise_infrastructure.migrations import upgrade
-
-        upgrade(db.engine)
-        config = SimpleNamespace(
-            test_telegram_recipients=str(TELEGRAM),
-            email_allowlist=[],
-            admin_telegram_allowlist=(),
-            owner_id=str(TELEGRAM),
-            current_admin_ids=lambda: (str(TELEGRAM),),
-        )
-        yield SimpleNamespace(db=db, config=config)
-    finally:
-        db.engine.dispose()
-        with root.begin() as connection:
-            connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
-        root.dispose()
+    config = SimpleNamespace(
+        test_telegram_recipients=str(TELEGRAM),
+        email_allowlist=[],
+        admin_telegram_allowlist=(),
+        owner_id=str(TELEGRAM),
+        current_admin_ids=lambda: (str(TELEGRAM),),
+    )
+    yield SimpleNamespace(db=db, config=config)
 
 
 def postgres_records(db, config):
