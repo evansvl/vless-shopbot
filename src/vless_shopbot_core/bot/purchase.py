@@ -90,6 +90,8 @@ STEPS = (TARIFFS, PERIODS, DEVICE_COUNT, PRECHECK, PAY_SOURCES, PAY_METHOD, QUOT
 
 DEVICE_CAP = 100
 """Devices of a subscription at most when the tariff sets no maximum (spec 3.3)."""
+_MAX_EXTRA = 99
+"""Extra devices of one order at most (`QuoteRequest.extra_devices`)."""
 _PURPOSES = ("new", "renew", "change", "extra_devices")
 _METHODS = ("merchant", "stars")
 _DIRECTIONS = ("up", "down")
@@ -161,7 +163,7 @@ class Draft:
             or texts["method"] not in (None, *_METHODS)
             or not isinstance(trail, list)
             or any(step not in STEPS for step in trail)
-            or (extra is not None and (type(extra) is not int or not 0 <= extra <= DEVICE_CAP))
+            or (extra is not None and (type(extra) is not int or not 0 <= extra <= _MAX_EXTRA))
             or not isinstance(data.get("b", False), bool)
             or (purpose != "new") != (texts["sid"] is not None)
         ):
@@ -329,7 +331,7 @@ async def _device_count_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
         return None
     terms = tariff.devices
     top = _maximum(terms)
-    if terms.unlimited or terms.extra_price_kop is None or top <= terms.included:
+    if not _sells_devices(terms):
         # Nothing to choose: a purchase gets the included devices, a renewal what fits.
         return replace(draft, extra=None)
     if draft.extra is not None:
@@ -622,7 +624,7 @@ def devices_line(
     if terms.unlimited:
         return texts("tariff_devices_unlimited")
     devices = f"{terms.included} {plural(terms.included, _DEVICE_FORMS)}"
-    if terms.extra_price_kop is None or _maximum(terms) <= terms.included:
+    if not _sells_devices(terms) or terms.extra_price_kop is None:
         return texts("tariff_devices_included", devices=devices)
     if stars_rate is not None:
         amount = f"{stars_for_kop(terms.extra_price_kop, stars_rate)} ⭐"
@@ -634,9 +636,18 @@ def devices_line(
 def _stars_only_rate(ctx: UpdateContext, tariff: TariffGroup) -> Decimal | None:
     """The stars rate when the tariff has no ruble price (spec 3.3: «+20 ⭐/мес»)."""
     payments = ctx.settings.payments
-    if any(option.price_kop is not None for option in tariff.options):
+    if not tariff.options or any(option.price_kop is not None for option in tariff.options):
         return None
     return payments.stars_rate if payments.stars_enabled else None
+
+
+def _sells_devices(terms: DeviceTerms) -> bool:
+    """Extra devices are sold: a limit, a price above zero and room above the included."""
+    return (
+        not terms.unlimited
+        and (terms.extra_price_kop or 0) > 0
+        and _maximum(terms) > terms.included
+    )
 
 
 def _maximum(terms: DeviceTerms) -> int:
@@ -649,7 +660,7 @@ def _period_label(ctx: UpdateContext, option: TariffOption) -> str:
     if option.months > 0:
         text = f"{option.months} {plural(option.months, _MONTH_FORMS)} ({text})"
     if option.discount_percent > 0:
-        text += f" · скидка {option.discount_percent}%"
+        text += f" · {ctx.texts('period_discount', percent=option.discount_percent)}"
     if option.price_kop is not None:
         return f"{text} · {rub(option.price_kop)}"
     if option.price_stars is not None:
@@ -744,7 +755,9 @@ async def _change_targets(ctx: UpdateContext, draft: Draft) -> list[TariffGroup]
     subscription = await _subscription(ctx, draft)
     scope, customer_id = ctx.scope, _customer_id(ctx)
     catalog = ctx.backends.catalog
-    if subscription.tariff_id is None or "tariff_change" not in await catalog.capabilities(scope):
+    if subscription.status != "active" or subscription.tariff_id is None:
+        return []
+    if "tariff_change" not in await catalog.capabilities(scope):
         return []
     tariffs = await catalog.tariffs(scope, customer_id, "new", None)
     current = next((t for t in tariffs if t.id == subscription.tariff_id), None)
@@ -767,7 +780,7 @@ async def _devices_tariff(
     if "extra_devices" not in await ctx.backends.catalog.capabilities(ctx.scope):
         return None
     tariffs = await _tariffs(ctx, draft)
-    return tariffs[0] if tariffs else None
+    return tariffs[0] if tariffs and _sells_devices(tariffs[0].devices) else None
 
 
 async def _quote(ctx: UpdateContext, draft: Draft) -> Quote:

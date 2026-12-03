@@ -224,14 +224,13 @@ class ShopPorts(Ledgers):
             raise InvalidInput("Оплата звёздами сейчас недоступна.")
         exact: Decimal | int
         devices = 0
-        # None keeps the subscription's extra devices (a renewal), none on a purchase.
-        extra = request.extra_devices
-        if extra is None:
-            renewing = request.purpose == "renew" and subscription is not None
-            extra = subscription.extra_devices if renewing else 0
+        extra = request.extra_devices or 0
         if request.purpose in ("new", "renew"):
             tariff_id = request.tariff_id or (subscription.tariff_id if subscription else None)
             tariff, option = self._option(shop, tariff_id, request.option_id)
+            if request.extra_devices is None and subscription is not None:
+                # None keeps the subscription's extra devices that the tariff still sells
+                extra = self._carried(subscription.extra_devices, tariff.devices)
             devices = extra * (tariff.devices.extra_price_kop or 0) * option.months
             if by_stars:
                 # spec 4.5: price_stars at the team's rate, extra devices already in rubles
@@ -302,7 +301,8 @@ class ShopPorts(Ledgers):
         else:
             limit = 0 if tariff.devices.unlimited else tariff.devices.included + extra
         warnings: tuple[str, ...] = ()
-        if subscription is not None and 0 < limit < subscription.device_limit:
+        current = subscription.device_limit if subscription is not None else None
+        if current is not None and limit > 0 and (current == 0 or limit < current):
             # spec 3.3: the bot warns before payment; fewer devices at renewal, without refund
             warnings = ("device_limit_decreases",)
             if kind == "renewal":
@@ -337,7 +337,7 @@ class ShopPorts(Ledgers):
     @staticmethod
     def _carried(extra: int, devices: DeviceTerms) -> int:
         """Extra devices a tariff change keeps: none on a tariff without them (spec 3.3)."""
-        if devices.unlimited or devices.extra_price_kop is None:
+        if devices.unlimited or not devices.extra_price_kop:
             return 0
         top = min(devices.max_devices or 100, 100)
         return max(0, min(extra, top - devices.included))

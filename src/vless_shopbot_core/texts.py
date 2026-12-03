@@ -293,6 +293,13 @@ _CATALOG = (
     _plain(
         "period_price_pending", "catalog", "Цена периода неизвестна", "цена уточняется в расчёте"
     ),
+    _plain(
+        "period_discount",
+        "catalog",
+        "Скидка периода на кнопке",
+        "скидка {percent}%",
+        "percent",
+    ),
     # Devices of a tariff on its screen (spec 3.3, row 3.4).
     _html(
         "tariff_devices_extra",

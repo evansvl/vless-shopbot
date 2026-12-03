@@ -11,13 +11,15 @@ the memory backend can switch: tariffs without extra devices, stars, bonuses, re
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from vless_shopbot_core.bot import purchase
-from vless_shopbot_core.errors import Conflict
+from vless_shopbot_core.errors import Conflict, NotFound
 from vless_shopbot_core.models import DeviceTerms, PaymentRequest, QuoteRequest, Settlement
 from vless_shopbot_core.money.referrals import JournalEntry
 from vless_shopbot_core.testing.contracts._support import fact, key
@@ -466,6 +468,105 @@ async def test_a_change_to_fewer_included_devices_warns():
         await press(world, "Банковская карта")
         text = no_error(world)
         assert f"{WARN_FEWER} 2." in text and WARN_NO_REFUND not in text
+    finally:
+        await world.close()
+
+
+async def test_a_change_to_an_unlimited_tariff_keeps_it_unlimited_without_a_warning():
+    standard, universal = TARIFFS
+    unlimited = replace(universal, devices=DeviceTerms(included=0))
+    world = await open_world(
+        memory_backend(tariffs=(standard, unlimited)), Fixture(subscriptions=False)
+    )
+    try:
+        sid = await bought(world, "standard", extra=1)
+        await send(world, "/start")
+        await tap(world, f"a:upgrade:{sid}")
+        await press(world, "Универсальный")
+        await press(world, "Банковская карта")
+        text = no_error(world)
+        assert "Устройств: </b>Без ограничения" in text and WARN_FEWER not in text
+        await pay_checkout(world)
+        sub = await subscription(world, sid)
+        assert (sub.device_limit, sub.extra_devices) == (0, 0)
+        # Back on a limited tariff the limit returns: the bot warns.
+        await tap(world, f"a:downgrade:{sid}")
+        await press(world, "Стандартный")
+        assert f"{WARN_FEWER} 4." in no_error(world)
+    finally:
+        await world.close()
+
+
+@pytest.mark.parametrize(
+    ("devices", "limit", "warned"),
+    [({"included": 4}, 4, True), ({"included": 0}, 0, False)],
+    ids=["no-extra-devices", "unlimited"],
+)
+async def test_a_renewal_on_a_tariff_that_stopped_selling_devices(devices, limit, warned):
+    """No device step, so the bot sends no number: the extras the tariff no longer sells go."""
+    backend = memory_backend()
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        sid = await bought(world, "standard", extra=2)
+        backend.platform.state(world.scope).tariffs = list(tariffs_with(**devices))
+        await send(world, "/start")
+        await tap(world, f"a:renew:{sid}")
+        await press(world, "1 месяц")
+        await press(world, "Банковская карта")
+        text = no_error(world)
+        assert (f"{WARN_FEWER} {limit}." in text) is warned
+        assert (WARN_NO_REFUND in text) is warned
+        await pay_checkout(world)
+        sub = await subscription(world, sid)
+        assert (sub.device_limit, sub.extra_devices) == (limit, 0)
+    finally:
+        await world.close()
+
+
+async def test_a_free_extra_device_price_is_not_a_device_sale(memory_screens):
+    """A price of 0 sells nothing (the engine's `sells_devices`), even with stars only."""
+    standard, universal = TARIFFS
+    stars_only = tuple(replace(o, price_kop=None, price_stars=70) for o in standard.options)
+    free = replace(standard, options=stars_only, devices=DeviceTerms(included=4, extra_price_kop=0))
+    world = await open_world(
+        memory_backend(tariffs=(free, universal)), Fixture(subscriptions=False)
+    )
+    try:
+        await send(world, "/start")
+        await press(world, "Каталог")
+        await press(world, "Стандартный")
+        assert "4 устройства включено." in no_error(world)
+        await press(world, "1 месяц")
+        assert "Способ оплаты" in no_error(world)
+    finally:
+        await world.close()
+
+
+async def test_device_numbers_beyond_the_port_limit_are_not_found(memory_screens):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await send(world, "/start")
+        await press(world, "Каталог")
+        await press(world, "Стандартный")
+        await press(world, "1 месяц")
+        entry = next(e for e in (await world.menu()).values() if e["a"] == "precheck")
+        with pytest.raises(NotFound):
+            purchase.Draft.of({**entry["d"], "x": 100})
+        assert purchase.Draft.of({**entry["d"], "x": 99}).extra == 99
+    finally:
+        await world.close()
+
+
+async def test_an_expired_subscription_offers_no_tariff_change(memory_screens):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        sid = await bought(world, "standard")
+        await world.harness.advance(timedelta(days=31))  # the 30 days are over
+        assert (await subscription(world, sid)).status == "expired"
+        await send(world, "/start")
+        await tap(world, f"a:upgrade:{sid}")
+        text, labels = screen(world)
+        assert render("catalog_empty") in text and "📦 Универсальный" not in labels
     finally:
         await world.close()
 

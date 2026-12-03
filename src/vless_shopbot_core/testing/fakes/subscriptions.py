@@ -108,7 +108,7 @@ class SubscriptionPorts(Ledgers):
                 tariff_id=tariff.id,
                 tariff_title=tariff.title,
                 extra_devices=quote.extra_devices,
-                device_limit=tariff.devices.included + quote.extra_devices,
+                device_limit=quote.device_limit,
             )
         if quote.kind in ("upgrade", "downgrade"):
             return self._change(
