@@ -11,10 +11,11 @@ import fakeredis.aioredis
 import httpx
 import pytest
 from aiogram import Bot
-from helpers import signed_payment
+from helpers import migration_head, signed_payment
 from port_reference.test_dispatcher import callback_update, find_button, message_update
 from port_reference.test_presentation import TOKEN, FakeSession
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from test_port_postgres import postgres as postgres
 
 from shop_bot.core.config import get_settings
 from shop_bot.db.settings import update_setting
@@ -71,9 +72,7 @@ def test_website_configuration_builds_real_production_settings_without_test_admi
     assert TOKEN not in repr(settings)
 
 
-@pytest.fixture
-def customer_runtime(migrated_postgres, monkeypatch, payment_credentials):
-    configure(monkeypatch)
+def fake_redis(monkeypatch):
     server = fakeredis.FakeServer()
     monkeypatch.setattr(
         "shop_bot.port.runtime.Redis.from_url", lambda *a, **k: fakeredis.FakeRedis(server=server)
@@ -82,6 +81,28 @@ def customer_runtime(migrated_postgres, monkeypatch, payment_credentials):
         "shop_bot.port.runtime.AsyncRedis.from_url",
         lambda *a, **k: fakeredis.aioredis.FakeRedis(server=server),
     )
+
+
+def test_runtime_migrates_an_empty_database_at_startup(postgres, monkeypatch, payment_credentials):
+    """The other runtime tests start from a migrated copy, so this one keeps the startup upgrade."""
+    configure(monkeypatch)
+    fake_redis(monkeypatch)
+    stores = SimpleNamespace(
+        postgres_url=lambda: postgres.url, redis_url=lambda: "redis://localhost/0"
+    )
+    runtime = Runtime(stores)
+    try:
+        with postgres.connect() as connection:
+            version = connection.scalar(text("SELECT version_num FROM v5_alembic_version"))
+        assert version == migration_head()
+    finally:
+        runtime.close()
+
+
+@pytest.fixture
+def customer_runtime(migrated_postgres, monkeypatch, payment_credentials):
+    configure(monkeypatch)
+    fake_redis(monkeypatch)
     stores = SimpleNamespace(
         postgres_url=lambda: migrated_postgres.url, redis_url=lambda: "redis://localhost/0"
     )
