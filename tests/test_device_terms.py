@@ -10,7 +10,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from sunrise_core.errors import DomainError
@@ -229,6 +229,8 @@ def applied(segments, entries):
         max_size=4,
     ),
 )
+# Decimal rounding once put the value back 1e-25 above the bound
+@example(devices=4, elapsed=1297698, later=[])
 def test_an_upgrade_then_a_downgrade_keeps_the_value_left(devices, elapsed, later):
     """Spec 4.4: what is paid for an upgrade comes back as time after a downgrade."""
     active = segment("s0", "base", devices, T0, 30, basis=paid_basis(devices))
@@ -250,4 +252,6 @@ def test_an_upgrade_then_a_downgrade_keeps_the_value_left(devices, elapsed, late
     assert [item.devices for item in back] == [devices] * len(back)
     # each segment loses under a second to the floor of its stretched length
     slack = Decimal(len(back)) * catalog_month_price(PLUS, devices + 2) / (30 * DAY)
-    assert before + paid - slack <= remaining_value(back, moment) <= before + paid
+    # the sums above round at 28 significant digits; a real overpayment is at least a kopeck
+    rounding = Decimal("1e-20")
+    assert before + paid - slack <= remaining_value(back, moment) <= before + paid + rounding
