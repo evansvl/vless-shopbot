@@ -22,10 +22,17 @@ from dataclasses import replace
 from decimal import Decimal
 
 from core.screens.fixture import NOW, TARIFFS, SubscriptionSeed
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
-from sunrise_infrastructure.db import Account, Order, PanelObservation, Product, Setting
+from sunrise_infrastructure.db import (
+    Account,
+    Order,
+    PanelObservation,
+    Product,
+    Setting,
+    take_subscription_seq,
+)
 from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from vless_shopbot_core.errors import NotFound
 from vless_shopbot_core.models import ShopScope, SubscriptionExtras
@@ -110,8 +117,8 @@ class StandaloneScreens:
         )
         with self.harness.shop(s).db.transaction() as session:
             if hasattr(SubscriptionRow, "seq"):  # shop_0028: «подписка #N» per customer
-                owned = select(func.count()).where(SubscriptionRow.account_id == int(customer_id))
-                values["seq"] = (session.scalar(owned) or 0) + 1
+                # The engine's counter, so a subscription bought later gets the next number.
+                values["seq"] = take_subscription_seq(session, int(customer_id))
             try:
                 with session.begin_nested():
                     session.add(SubscriptionRow(**values))
