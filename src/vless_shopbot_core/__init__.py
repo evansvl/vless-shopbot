@@ -7,4 +7,4 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 
 # Version of the port contract (plan 9.1): the major number grows with an incompatible change
 # of a port, the minor one with a compatible addition. botgate pins the exact tag.
-PORTS_VERSION = "1.0"
+PORTS_VERSION = "2.0"

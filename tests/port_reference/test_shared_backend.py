@@ -160,13 +160,25 @@ def _postgres_database():
         connection.execute(text(f'CREATE SCHEMA "{schema}"'))
     db = Database(url.update_query_dict({"options": f"-csearch_path={schema}"}))
     try:
-        Base.metadata.create_all(db.engine)
+        _production_tables(db)
         yield db
     finally:
         db.engine.dispose()
         with root.begin() as connection:
             connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
         root.dispose()
+
+
+def _production_tables(db):
+    """Every table the migrations give a production database, not only those of the modules
+    imported so far: the port's checkout tables (`shop_bot.port.models`, shop_0021) register on
+    import, and the support tables (shop_0029) keep their own metadata. Without them a test
+    fails or passes depending on which test ran first."""
+    import shop_bot.port.models  # noqa: F401  (registers its tables on `Base.metadata`)
+    from shop_bot.standalone import support
+
+    Base.metadata.create_all(db.engine)
+    support.metadata.create_all(db.engine)
 
 
 @contextmanager
@@ -199,6 +211,8 @@ def _sqlite_database(tmp_path):
     try:
         _SQLITE_DDL["active"] = True
         try:
+            import shop_bot.port.models  # noqa: F401  (its tables, whatever test ran first)
+
             Base.metadata.create_all(db.engine)
         finally:
             _SQLITE_DDL["active"] = False

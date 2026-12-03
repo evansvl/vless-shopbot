@@ -26,6 +26,15 @@ ROW_MODULES: dict[str, tuple[str, ...]] = {
 }
 """Screen modules each row adds to `SCREEN_MODULES` (plan 8, column "Файлы")."""
 
+RENAMED: dict[str, str] = {
+    "Принимаю условия": "Принять",  # row 3.2
+    "Мои подписки": "Подписки",  # row 3.2, pressed in a scenario of row 3.3
+    "Сбросить ссылку": "Перевыпустить ссылку",  # row 3.3
+    "Подтвердить сброс": "Подтвердить перевыпуск",  # row 3.3
+}
+"""Button labels renamed by the owner (plan 10.14 п. 6): a step presses the new label, the
+snapshot names the step with the old one, and the scenario declares `steps[i].step`."""
+
 
 @dataclass(frozen=True)
 class Scenario:
@@ -69,7 +78,7 @@ CHECKOUT: tuple[Step, ...] = (
 _ALL = (
     Scenario(
         "start_legal",
-        (("send", "/start"), ("press", "Принять")),
+        (("send", "/start"), ("press", "Принимаю условия")),
         ("3.2",),
         Fixture(legal_accepted=False),
     ),
@@ -122,7 +131,7 @@ _ALL = (
         "subscriptions",
         (
             ("send", "/start"),
-            ("press", "Подписки"),
+            ("press", "Мои подписки"),
             ("press", "Стандартный"),
             ("press", "Подключить подписку"),
             ("press", "QR-код подключения"),
@@ -138,8 +147,8 @@ _ALL = (
             ("press", "Отключить: Телефон"),
             ("press", "Подтвердить отключение"),
             ("press", "Обновить статус"),
-            ("press", "Перевыпустить ссылку"),
-            ("press", "Подтвердить перевыпуск"),
+            ("press", "Сбросить ссылку"),
+            ("press", "Подтвердить сброс"),
             ("press", "Обновить статус"),
         ),
         ("3.3",),
@@ -189,7 +198,7 @@ _ALL = (
         ),
         ("3.2", "3.6"),
     ),
-    # An unknown button: the old bot showed the menu, the core middleware shows the stale screen.
+    # An unknown button: the main menu in its place, as the old bot (row 3.2, `ScreenDeps.last`).
     Scenario("stale_menu", (("callback", "s:expired"),), ("3.2",)),
 )
 

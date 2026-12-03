@@ -176,6 +176,10 @@ class Harness(Protocol):
         """The team closes the ticket (cabinet or web panel; the bot core never closes one)."""
         ...
 
+    async def answer_ticket(self, s: ShopScope, ticket_id: str, body: str) -> None:
+        """The team answers the ticket (cabinet or web panel): open → answered (spec 8.7)."""
+        ...
+
     async def sent(self, s: ShopScope) -> list[Sent]:
         """Messages the `Outbox` accepted, in order."""
         ...

@@ -21,6 +21,7 @@ from ...models import (
     Settlement,
     ShopScope,
     Subscription,
+    SubscriptionExtras,
     TariffGroup,
     Ticket,
     WithdrawalRequest,
@@ -87,6 +88,10 @@ class ShopState:
     # Results of creating calls by (method, request_key): a repeat returns them.
     once: dict[tuple[str, str], Any] = field(default_factory=dict)
     devices: dict[str, list[Device]] = field(default_factory=dict)
+    # Panel reports by subscription id (`SubscriptionExtrasSource`) and customers the owner
+    # forbade to remove devices (`PanelBackend.remove_devices`), row 3.3.
+    panel_reports: dict[str, SubscriptionExtras] = field(default_factory=dict)
+    unlink_blocked: set[str] = field(default_factory=set)
     promos: dict[str, Promo] = field(default_factory=dict)
     promo_used: set[tuple[str, str]] = field(default_factory=set)
     pending_promo: dict[str, str] = field(default_factory=dict)

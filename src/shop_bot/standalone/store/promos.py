@@ -69,10 +69,7 @@ class StandalonePromos:
                 return promo_of(terms)
             pending = account.pending_promo or {}
             if pending.get("code") and pending["code"] != normalized:
-                try:
-                    self.store.engine._promo(session, account.id, pending["code"], None)
-                except DomainError:
-                    account.pending_promo = None  # the remembered code no longer applies
+                account.pending_promo = None  # a new code replaces the remembered one (spec 4.5)
             try:
                 EnginePromos(self.store.engine).activate_in_transaction(
                     session, account, normalized
@@ -115,6 +112,7 @@ class StandalonePromos:
         sales: SalesStatus,
     ) -> str:
         subs = self.subscriptions
+        kept = None
         with subs._customer_lock(customer_id):
             with self.store.ctx.transaction() as session:
                 account = self.store.account_in(session, customer_id, lock=True)
@@ -128,11 +126,17 @@ class StandalonePromos:
                     if claim is not None:
                         return claim.result["subscription_id"]
                 else:
-                    self._prepare_in(session, account, code, sales)
+                    kept = self._prepare_in(session, account, code, sales)
                     claim_id = (account.pending_promo or {}).get("id")
                     self.store.record_in(
-                        session, "apply_days", request_key, customer_id, {"claim_id": claim_id}
+                        session,
+                        "apply_days",
+                        request_key,
+                        customer_id,
+                        {"claim_id": claim_id, "kept": kept},
                     )
+            if done is not None:
+                kept = done.get("kept")
             try:
                 result = EnginePromos(self.store.engine).claim(
                     int(customer_id), code, subscription_id
@@ -140,15 +144,34 @@ class StandalonePromos:
             except DomainError as error:
                 with self.store.ctx.transaction() as session:  # a refusal is not remembered
                     self.store.forget_in(session, "apply_days", request_key)
+                    self._restore_in(session, customer_id, code, kept)
                 if error.code.startswith("promo_"):  # the code is used up, gone or not for this
                     raise InvalidInput(error.message, code=error.code) from None
                 raise engine_error(error) from None
+            if kept:
+                with self.store.ctx.transaction() as session:
+                    self._restore_in(session, customer_id, code, kept)
             return result["subscription_id"]
+
+    def _restore_in(self, session: Session, customer_id: str, code: str, kept: dict | None) -> None:
+        """Gives back the discount code the free-days claim had to displace (spec 4.5).
+
+        The engine claims only the account's pending code, so a remembered percent or ruble
+        code steps aside for the claim and returns afterwards: free days never cost it.
+        """
+        if not kept:
+            return
+        account = self.store.account_in(session, customer_id, lock=True)
+        if account.pending_promo is None or account.pending_promo.get("code") == code:
+            account.pending_promo = kept
 
     def _prepare_in(
         self, session: Session, account: Account, code: str, sales: SalesStatus
-    ) -> None:
-        """The checks before a claim and the code as the customer's pending code."""
+    ) -> dict | None:
+        """The checks before a claim and the code as the customer's pending code.
+
+        Returns the remembered discount code it displaced, to be given back after the claim.
+        """
         subs = self.subscriptions
         session.scalar(select(Setting).where(Setting.key == "discounts").with_for_update())
         target = subs.own_in(session, account)
@@ -158,11 +181,14 @@ class StandalonePromos:
             raise InvalidInput("Этот промокод не даёт дней.", code="promo_not_days")
         if target is None:
             subs.check_can_buy_in(session, account, sales, new=True)
+        kept = None
         if (account.pending_promo or {}).get("code") != code:
+            kept, account.pending_promo = account.pending_promo, None
             try:
                 EnginePromos(self.store.engine).activate_in_transaction(session, account, code)
             except DomainError as error:
                 raise InvalidInput(error.message, code=error.code) from None
+        return kept
 
     # Internals
 

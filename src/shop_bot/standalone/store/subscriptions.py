@@ -1,7 +1,7 @@
 """`Subscriptions` of standalone: `v5_subscriptions` with their `v5_segments` (plan 3.3, spec 4.4).
 
-The engine schema keeps one subscription per account (`uq_subscription_account`), so `seq` is
-always 1 (gap for stage 6: several subscriptions per customer). Paid orders change the term,
+A customer may have several subscriptions, numbered by `seq` from the customer's counter
+(shop_0028, spec 5.4 item 2). Paid orders change the term,
 tariff and devices only through the engine's fulfilment (`Commerce._fulfill`, row 2.3). The trial
 is the engine's owner grant (`AdminOperations.grant`, as `shop_bot/port/trials.py`), free days its
 gift claim (`Promos.claim`): segments, markers and provisioning jobs are the engine's own, which
@@ -69,13 +69,12 @@ class StandaloneSubscriptions:
         self.catalog = catalog
 
     async def list(self, s: ShopScope, customer_id: str) -> list[Subscription]:
-        """The customer's subscription, at most one in the engine schema (spec 8.3)."""
+        """The customer's subscriptions by number (spec 8.3 «Мои подписки (N)»)."""
         self.store.check(s)
 
         def work(session: Session) -> list[Subscription]:
             account = self.store.account_in(session, customer_id)
-            sub = self.own_in(session, account)
-            return [self.view_in(session, sub)] if sub is not None else []
+            return [self.view_in(session, sub) for sub in self.all_in(session, account)]
 
         return await self.store.run(work)
 
@@ -266,7 +265,7 @@ class StandaloneSubscriptions:
                 elif currency == "RUB":
                     spent_kop += kop(amount)
             return ProfileStats(
-                subscriptions=1 if self.own_in(session, account) is not None else 0,
+                subscriptions=len(self.all_in(session, account)),
                 spent_kop=spent_kop,
                 spent_stars=spent_stars,
                 since=account.created_at,
@@ -280,12 +279,29 @@ class StandaloneSubscriptions:
         """Asks `PanelBackend` to sync the subscription; call it after the change committed."""
         await self.store.ctx.port("panel").request_sync(s, subscription_id)
 
+    def all_in(self, session: Session, account: Account) -> list[SubscriptionRow]:
+        """The customer's subscriptions by `seq`, without retired local fixtures."""
+        from sunrise_infrastructure.subscription_archive import is_retired_local_fixture
+
+        query = (
+            select(SubscriptionRow)
+            .where(SubscriptionRow.account_id == account.id)
+            .order_by(SubscriptionRow.seq)
+        )
+        return [sub for sub in session.scalars(query) if not is_retired_local_fixture(sub)]
+
     def own_in(
         self, session: Session, account: Account, lock: bool = False
     ) -> SubscriptionRow | None:
+        """The customer's first subscription (the lowest `seq`), or None without any."""
         from sunrise_infrastructure.subscription_archive import is_retired_local_fixture
 
-        query = select(SubscriptionRow).where(SubscriptionRow.account_id == account.id)
+        query = (
+            select(SubscriptionRow)
+            .where(SubscriptionRow.account_id == account.id)
+            .order_by(SubscriptionRow.seq)
+            .limit(1)
+        )
         sub = session.scalar(query.with_for_update() if lock else query)
         return None if sub is None or is_retired_local_fixture(sub) else sub
 
@@ -316,7 +332,7 @@ class StandaloneSubscriptions:
         included = product.included_devices if product else 0
         return Subscription(
             id=sub.id,
-            seq=1,
+            seq=sub.seq,
             status="active" if expires > self.store.now() else "expired",
             is_trial=self._is_trial_in(session, sub, segments),
             started_at=started or expires,
@@ -326,6 +342,8 @@ class StandaloneSubscriptions:
             device_limit=limit,
             extra_devices=max(0, limit - included) if limit else 0,
             link_pending=sub.connection_url is None,
+            # The engine's default name means none was given (row 3.3: «Подписка #N»).
+            name=sub.name if sub.name and sub.name != "Моя подписка" else None,
         )
 
     def trial_allowed_in(self, session: Session, account: Account) -> bool:

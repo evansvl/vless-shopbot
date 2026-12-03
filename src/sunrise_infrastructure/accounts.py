@@ -1114,6 +1114,11 @@ class Accounts:
             a.credit_balance += b.credit_balance
             a.credit_reserved += b.credit_reserved
             merge_balances_in(s, a, b)
+            if s.get_bind().dialect.name == "postgresql":
+                # Support tickets (shop_0029) exist only on Postgres; the SQLite tests lack them.
+                from shop_bot.standalone.support import merge_tickets_in
+
+                merge_tickets_in(s, a.id, b.id, now())
             if b.legacy_consent:
                 a.legacy_consent = {**a.legacy_consent, "merged:" + str(b.id): b.legacy_consent}
             # Caller keys were scoped to two independent accounts. Preserve both namespaces.

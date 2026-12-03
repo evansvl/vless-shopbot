@@ -21,6 +21,7 @@ from sqlalchemy import (
     create_engine,
     func,
     text,
+    update,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -66,6 +67,8 @@ class Account(Base):
     referral_balance_kop: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     # Panel name base by spec 5.4, set at the first subscription named by the rule (shop_0027).
     rw_name_base: Mapped[str | None] = mapped_column(Text)
+    # Number of the customer's next subscription; it only grows (shop_0028, spec 5.4 item 2).
+    next_subscription_seq: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     __table_args__ = (CheckConstraint("balance_kop >= 0", name="ck_v5_accounts_balance_kop"),)
 
 
@@ -118,9 +121,14 @@ class Setting(Base):
 
 class Subscription(Base):
     __tablename__ = "v5_subscriptions"
-    __table_args__ = (UniqueConstraint("account_id", name="uq_subscription_account"),)
+    # Several subscriptions per customer, numbered «#N» (shop_0028, spec 5.4 item 2).
+    __table_args__ = (
+        UniqueConstraint("account_id", "seq", name="uq_v5_subscriptions_account_seq"),
+        CheckConstraint("seq BETWEEN 1 AND 999", name="ck_v5_subscriptions_seq"),
+    )
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=uid)
     account_id: Mapped[int] = mapped_column(ForeignKey(Account.id), index=True)
+    seq: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     product_id: Mapped[str | None] = mapped_column(ForeignKey(Product.id))
     name: Mapped[str] = mapped_column(String(200), default="Моя подписка")
     status: Mapped[str] = mapped_column(String(40), default="provisioning_pending")
@@ -143,6 +151,28 @@ class Subscription(Base):
     rw_old_ss_password: Mapped[str | None] = mapped_column(Text)
     rw_old_devices: Mapped[list | None] = mapped_column(JSON)
     rw_rename: Mapped[dict | None] = mapped_column(JSON)
+
+
+MAX_SUBSCRIPTION_SEQ = 999
+"""The largest subscription number (spec 5.4 item 2; `vless_shopbot_core.panel_names`)."""
+
+
+def take_subscription_seq(session, account_id):
+    """The number of the account's new subscription, or None when 999 are already issued.
+
+    One atomic `UPDATE … RETURNING` of `v5_accounts.next_subscription_seq` (shop_0028): it takes
+    the account row lock, so concurrent new subscriptions of one customer get different numbers
+    whatever the caller loaded before, and the counter only grows (spec 5.4 item 2). An `Account`
+    already loaded in the session keeps its old counter value until it is refreshed.
+    """
+    taken = session.execute(
+        update(Account)
+        .where(Account.id == account_id, Account.next_subscription_seq <= MAX_SUBSCRIPTION_SEQ)
+        .values(next_subscription_seq=Account.next_subscription_seq + 1)
+        .returning(Account.next_subscription_seq)
+        .execution_options(synchronize_session=False)
+    ).scalar()
+    return None if taken is None else taken - 1
 
 
 class Segment(Base):

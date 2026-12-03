@@ -12,7 +12,17 @@ from sunrise_core.content import validate_content
 from sunrise_core.errors import DomainError, missing
 
 from . import panel_entitlements
-from .db import AdminAuthenticator, Audit, Job, Product, Segment, Setting, Subscription, now
+from .db import (
+    AdminAuthenticator,
+    Audit,
+    Job,
+    Product,
+    Segment,
+    Setting,
+    Subscription,
+    now,
+    take_subscription_seq,
+)
 from .mail import render_mail_text
 from .notifications import NotificationService
 from .staff_permissions import StaffPermissions
@@ -115,7 +125,11 @@ class AdminOperations:
             sub = self.commerce._sub(session, account.id, subscription_id, True) if subscription_id else None
             if sub is None:
                 sub = session.scalar(
-                    select(Subscription).where(Subscription.account_id == account.id).with_for_update()
+                    select(Subscription)
+                    .where(Subscription.account_id == account.id)
+                    .order_by(Subscription.seq)
+                    .limit(1)
+                    .with_for_update()
                 )
             prior_status = panel_entitlements.local_status(session, sub) if sub else "active"
             if sub:
@@ -134,8 +148,16 @@ class AdminOperations:
                 start = max(now(), sub.expires_at)
             else:
                 start = now()
+                seq = take_subscription_seq(session, account.id)
+                if seq is None:
+                    raise DomainError(
+                        "subscription_seq_exhausted",
+                        "Новую подписку оформить нельзя: достигнут предел числа подписок.",
+                        409,
+                    )
                 sub = Subscription(
                     account_id=account.id,
+                    seq=seq,
                     product_id=product.id,
                     devices_limit=devices or product.included_devices,
                     environment="live"

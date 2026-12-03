@@ -11,14 +11,8 @@ import pytest
 from shop_bot.standalone import NotYetImplemented
 from vless_shopbot_core.testing.contracts import CONTRACTS, NotApplicable
 
-SECOND_SUBSCRIPTION = (
-    "a second subscription of one customer: the engine keeps one per account until row 3.4 and "
-    "shop_0026 (plan 10.13 p. 4); the balance steps before it pass"
-)
-KNOWN_GAPS = {
-    "Catalog.the_welcome_discount_applies_to_a_balance_payment": SECOND_SUBSCRIPTION,
-    "Payments.bonuses_are_reserved_released_and_spent_late": SECOND_SUBSCRIPTION,
-}
+KNOWN_GAPS: dict[str, str] = {}
+"""Contract id -> why standalone cannot pass it yet; empty since the stage 3 gaps closed."""
 
 
 def _marked(item):

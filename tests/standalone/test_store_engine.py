@@ -74,7 +74,8 @@ async def test_every_order_kind_survives_the_segment_boundaries(standalone_harne
     assert current is not None and current.device_limit == 5 and current.extra_devices == 2
 
 
-async def test_an_upgrade_keeps_a_prepaid_renewal_as_it_was_paid(standalone_harness):
+async def test_an_upgrade_holds_for_a_prepaid_renewal_too(standalone_harness):
+    """Spec 4.4: the new tariff holds until `expires_at`, the prepaid renewal included."""
     h = standalone_harness
     s = await h.new_shop()
     b = h.backends(s)
@@ -90,12 +91,12 @@ async def test_an_upgrade_keeps_a_prepaid_renewal_as_it_was_paid(standalone_harn
     )
     assert upgrade.kind == "upgrade" and upgrade.total_kop > 0
     sub, segments = _sub(h, s, view.id)
-    assert [x.product_id for x in segments] == ["plus", "base"], "only the paid period changes"
+    assert [x.product_id for x in segments] == ["plus", "plus"], "the renewal moves too"
     assert segments[1].starts_at == renewal.starts_at and segments[1].ends_at == renewal.ends_at
     with h.shop(s).db.transaction() as session:
         row = session.get(SubscriptionRow, view.id)
         at = first.ends_at + timedelta(hours=1)
-        assert panel_entitlements.current_segment(session, row, at).product_id == "base"
+        assert panel_entitlements.current_segment(session, row, at).product_id == "plus"
     assert sub.product_id == "plus" and sub.expires_at == renewal.ends_at
 
 
@@ -123,36 +124,18 @@ async def test_after_a_downgrade_an_upgrade_and_devices_are_priced_or_refused(st
         assert quote.total_kop >= 0
 
 
-async def test_changes_the_engine_cannot_do_are_refused(standalone_harness):
+async def test_a_change_the_tariff_forbids_is_refused(standalone_harness):
     h = standalone_harness
     s = await h.new_shop()
     b = h.backends(s)
     c = await customer(h, s)
     await _order(h, s, c, QuoteRequest(purpose="new", option_id="base:30"))
     (view,) = await b.subscriptions.list(s, c.id)
-    with pytest.raises(InvalidInput):  # the engine renews with the subscription's limit
-        await b.catalog.quote(
-            s,
-            c.id,
-            QuoteRequest(
-                purpose="renew", option_id="base:30", subscription_id=view.id, extra_devices=1
-            ),
-        )
-    with pytest.raises(InvalidInput):  # extra devices come after the purchase
-        await b.catalog.quote(
-            s, c.id, QuoteRequest(purpose="new", option_id="base:30", extra_devices=1)
-        )
-    with h.shop(s).db.transaction() as session:
-        session.get(Product, "plus").included_devices = 5
-    assert await b.catalog.tariffs(s, c.id, "change", view.id) == []
-    change = QuoteRequest(purpose="change", tariff_id="plus", subscription_id=view.id)
-    with pytest.raises(InvalidInput):  # another number of included devices waits for row 3.4
-        await b.catalog.quote(s, c.id, change)
     with h.shop(s).db.transaction() as session:
         plus = session.get(Product, "plus")
-        plus.included_devices = 3
         plus.presentation = {**plus.presentation, "eligibility": {"allow_upgrade": False}}
     assert await b.catalog.tariffs(s, c.id, "change", view.id) == []
+    change = QuoteRequest(purpose="change", tariff_id="plus", subscription_id=view.id)
     with pytest.raises(InvalidInput):
         await b.catalog.quote(s, c.id, change)
 

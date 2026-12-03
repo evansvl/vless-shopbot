@@ -56,6 +56,9 @@ BonusEntryKind = Literal[
     "referral", "referral_reversal", "referral_restore", "spend", "spend_release", "spend_late"
 ]
 JobKind = Literal["payment_check", "stars_scan"]
+# Outcome of removing devices: done in the panel, queued for the panel, or held for the owner's
+# review (row 3.3: hosted calls the panel, standalone queues the engine's revoke job).
+DeviceRemoval = Literal["done", "pending", "review"]
 
 
 def _is_money_field(name: str) -> bool:
@@ -316,7 +319,9 @@ class QuoteRequest(_Model):
     option_id: str | None = None  # период тарифа: только у new и renew
     tariff_id: str | None = None  # новый тариф у change; у new и renew можно не передавать
     subscription_id: str | None = None  # у renew, change и extra_devices
-    extra_devices: int = 0  # у extra_devices сколько докупается, иначе сколько сверх базовых
+    # extra_devices: how many are bought; otherwise how many above the included ones. None keeps
+    # the subscription's current extra devices (renew; 0 on new): fewer only by explicit choice.
+    extra_devices: int | None = None
     use_bonus: bool = False
     method: PayMethod | None = None
     # Merchant link method from MerchantGateway.methods: the quote is bound to it and gets its
@@ -336,7 +341,10 @@ class QuoteRequest(_Model):
             raise ValueError("QuoteRequest: подписка нужна всем целям, кроме new")
         if self.purpose == "change" and self.tariff_id is None:
             raise ValueError("QuoteRequest: у change нужен новый тариф")
-        if not 0 <= self.extra_devices <= 99 or (
+        if self.extra_devices is None:
+            if self.purpose == "extra_devices":
+                raise ValueError("QuoteRequest: неверное число доп. устройств")
+        elif not 0 <= self.extra_devices <= 99 or (
             self.purpose == "extra_devices" and self.extra_devices < 1
         ):
             raise ValueError("QuoteRequest: неверное число доп. устройств")
@@ -388,6 +396,7 @@ class Subscription(_Model):
     device_limit: int = 0  # 0 без лимита
     extra_devices: int = 0
     link_pending: bool = False  # ссылка ещё готовится (spec 8.5)
+    name: str | None = None  # own name (standalone v5_subscriptions.name); None: «Подписка #N»
 
 
 @dataclass(frozen=True)
@@ -406,6 +415,19 @@ class Device(_Model):
     platform: str | None = None
     model: str | None = None
     created_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class SubscriptionExtras(_Model):
+    """What a backend keeps about a subscription beyond spec 3.3, for its card (row 3.3).
+
+    Port `SubscriptionExtrasSource`, optional: standalone reads the panel's last report from the
+    engine tables; hosted leaves the port out.
+    """
+
+    observed_at: datetime | None = None  # last panel report; None: none yet
+    traffic_bytes: int | None = None  # used traffic from that report
+    traffic_limit_bytes: int | None = None  # traffic limit from that report; 0 means none
 
 
 @dataclass(frozen=True)
@@ -671,6 +693,9 @@ class WithdrawalRequest(_Model):
 
 
 # Поддержка
+
+TICKET_BODY_LIMIT = 4000
+"""Longest text or caption of one support message (spec 3.3 support_messages.body)."""
 
 
 @dataclass(frozen=True)

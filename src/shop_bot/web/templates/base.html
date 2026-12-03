@@ -18,6 +18,8 @@
 			'payments_page': 'Платежи',
 			'promocodes_page': 'Промокоды',
 			'referrals_page': 'Рефералы',
+			'support_page': 'Поддержка',
+			'support_ticket_page': 'Поддержка',
 			'messages_page': 'Сообщения',
 			'legal_documents_page': 'Юридические документы',
 			'tariffs_page': 'Тарифы',
@@ -61,6 +63,7 @@
 					{{ nav_item('payments_page', 'Платежи', 'payments') }}
 					{{ nav_item('promocodes_page', 'Промокоды', 'promos') }}
 					{{ nav_item('referrals_page', 'Рефералы', 'referrals') }}
+					{% if customer_runtime %}{{ nav_item('support_page', 'Поддержка', 'messages') }}{% endif %}
 					{{ nav_item('messages_page', 'Сообщения бота', 'messages') }}
 					{{ nav_item('broadcasts_page', 'Рассылки', 'broadcasts') }}
 					<span class="nav-caption nav-caption-spaced">СИСТЕМА</span>
@@ -90,6 +93,7 @@
 							{{ nav_item('payments_page', 'Платежи', 'payments') }}
 							{{ nav_item('promocodes_page', 'Промокоды', 'promos') }}
 							{{ nav_item('referrals_page', 'Рефералы', 'referrals') }}
+							{% if customer_runtime %}{{ nav_item('support_page', 'Поддержка', 'messages') }}{% endif %}
 							{{ nav_item('messages_page', 'Сообщения бота', 'messages') }}
 							{{ nav_item('broadcasts_page', 'Рассылки', 'broadcasts') }}
 							{% if customer_runtime %}{{ nav_item('legal_documents_page', 'Юридические документы', 'settings') }}{% endif %}

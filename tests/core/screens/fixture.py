@@ -11,8 +11,8 @@ per backend. What the core cannot express yet is returned as a gap, never silent
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from vless_shopbot_core.models import (
@@ -22,6 +22,7 @@ from vless_shopbot_core.models import (
     Promo,
     ShopScope,
     Subscription,
+    SubscriptionExtras,
     TariffGroup,
     TariffOption,
     TgUser,
@@ -43,6 +44,8 @@ LIMITED_SID = "9007199254740997"
 SECOND_SID = "9007199254740998"
 PROMO_CODE = "WELCOME10"
 LEGAL_URLS = {"terms": "https://example.test/offer", "policy": "https://example.test/privacy"}
+SUPPORT_URL = "https://support.example.test/"
+"""The old `support_url`; the core keeps it as `support.extra_contact` (spec 8.7)."""
 
 # Periods of every tariff in the snapshots: (days, months, discount %), priced from the monthly
 # price as the engine does (99.00 a month: 99.00, 267.30, 504.90, 950.40).
@@ -110,16 +113,22 @@ SUBSCRIPTIONS = (
         "https://vpn.example.test/sub/synthetic-family",
     ),
 )
-DEVICES = ((LIMITED_SID, "d1-phone"), (LIMITED_SID, "d2-laptop"))
-"""`PanelOperations.devices` (Телефон, Ноутбук) of the limited subscription, by HWID."""
+DEVICES = ((LIMITED_SID, "d1-phone", "Телефон"), (LIMITED_SID, "d2-laptop", "Ноутбук"))
+"""`PanelOperations.devices` of the limited subscription: HWID and the model the panel reports."""
+GIB = 1024**3
+PANEL_REPORTS = {
+    LIMITED_SID: SubscriptionExtras(
+        observed_at=NOW - timedelta(minutes=30),
+        traffic_bytes=5 * GIB,
+        traffic_limit_bytes=100 * GIB,
+    )
+}
+"""The panel's last report of a subscription (`SubscriptionExtrasSource`): 5 of 100 GiB at 11:30 МСК."""
 
 
 FIXTURE_GAPS = (
     "payment methods: only `card`; crypto (5 % discount) and xRocket (unavailable) have no core"
     " counterpart",
-    "subscription names: the core shows the tariff title, «Для семьи» has no field",
-    "traffic of the limited subscription (5 of 100 GiB) has no core field",
-    "device names (Телефон, Ноутбук): the panel lists devices by HWID and platform",
     "bonus balance 20.00 and referral stats (2 invited, 40.00 earned) are not seeded",
     "trial device limit: the core gives the lowest tariff's included devices, the old fake 1",
 )
@@ -171,6 +180,20 @@ class ScreenBackend(Protocol):
         """The id of the payment opened last in the shop."""
         ...
 
+    async def add_device(self, s: ShopScope, subscription_id: str, hwid: str, model: str) -> None:
+        """The panel lists a device of the subscription with this model (row 3.3)."""
+        ...
+
+    async def report_panel(
+        self, s: ShopScope, subscription_id: str, report: SubscriptionExtras
+    ) -> None:
+        """The panel's last report of the subscription: traffic and when it was read (row 3.3)."""
+        ...
+
+    async def block_unlink(self, s: ShopScope, customer_id: str) -> None:
+        """The owner forbids the customer to remove devices (standalone moderation, row 3.3)."""
+        ...
+
     def close(self) -> None: ...
 
 
@@ -183,6 +206,7 @@ async def seed(backend: ScreenBackend, fixture: Fixture) -> Seeded:
         ("trial.days", 3 if fixture.trial else 0),
         ("texts.overrides", {"about": ABOUT_TEXT, "support_text": SUPPORT_TEXT}),
         ("payments.methods", {"card": True}),
+        ("support.extra_contact", SUPPORT_URL),
     ):
         await harness.store_raw_setting(scope, path, value)
     await backend.set_legal(scope, LEGAL_URLS)
@@ -200,14 +224,17 @@ async def seed(backend: ScreenBackend, fixture: Fixture) -> Seeded:
                 seeded.gaps.append(f"subscription {sub.id}: {refused}")
             else:
                 seeded.subscription_ids.append(sub.id)
-        for sid, hwid in DEVICES:
+        for sid, hwid, model in DEVICES:
             if sid in seeded.subscription_ids:
-                await harness.add_device(scope, sid, hwid)
+                await backend.add_device(scope, sid, hwid, model)
+        for sid, report in PANEL_REPORTS.items():
+            if sid in seeded.subscription_ids:
+                await backend.report_panel(scope, sid, report)
     await harness.add_promo(scope, Promo(code=PROMO_CODE, reward_type="percent", percent=10))
     if not fixture.sales_open:
         await harness.close_sales(scope)
     if fixture.unlink_blocked:
-        seeded.gaps.append("unlink_blocked: no core setting yet, row 3.3 maps it")
+        await backend.block_unlink(scope, customer.id)
     return seeded
 
 
@@ -278,6 +305,7 @@ class MemoryScreens:
                 tariff_id=tariff.id,
                 tariff_title=tariff.title,
                 device_limit=sub.device_limit,
+                name=sub.name,
                 extra_devices=max(0, sub.device_limit - included) if sub.device_limit else 0,
             ),
         )
@@ -286,6 +314,19 @@ class MemoryScreens:
 
     async def latest_payment_id(self, s: ShopScope) -> str | None:
         return next(reversed(self.platform.state(s).payments), None)
+
+    async def add_device(self, s: ShopScope, subscription_id: str, hwid: str, model: str) -> None:
+        await self.harness.add_device(s, subscription_id, hwid)
+        devices = self.platform.state(s).devices[subscription_id]
+        devices[-1] = replace(devices[-1], model=model)
+
+    async def report_panel(
+        self, s: ShopScope, subscription_id: str, report: SubscriptionExtras
+    ) -> None:
+        self.platform.state(s).panel_reports[subscription_id] = report
+
+    async def block_unlink(self, s: ShopScope, customer_id: str) -> None:
+        self.platform.state(s).unlink_blocked.add(customer_id)
 
     def close(self) -> None:
         pass

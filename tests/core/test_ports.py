@@ -206,8 +206,8 @@ class FakeShop:
     async def devices(self, s, subscription):
         return []
 
-    async def remove_device(self, s, subscription, hwid):
-        return None
+    async def remove_devices(self, s, subscription, hwids, bulk, request_key):
+        return "done"
 
     async def to_customer(self, s, customer_id, message, request_key):
         self.sent.append((customer_id, message.text, request_key))
@@ -252,10 +252,10 @@ async def test_backends_from_fakes():
 
 def test_optional_ports_default_to_none_and_required_come_first():
     built = backends(FakeShop())
-    assert built.promos is None and built.referrals is None
+    assert built.promos is None and built.referrals is None and built.extras is None
     names = [f.name for f in dataclasses.fields(ports.Backends)]
     assert names[: len(REQUIRED)] == REQUIRED
-    assert set(names) - set(REQUIRED) == {"promos", "referrals"}
+    assert set(names) - set(REQUIRED) == {"promos", "referrals", "extras"}
     with pytest.raises(dataclasses.FrozenInstanceError):
         built.clock = FakeShop()
 
@@ -332,6 +332,7 @@ def test_creating_methods_take_a_request_key():
         ("Outbox", "to_customer"),
         ("Outbox", "to_owner"),
         ("SupportDesk", "open_or_append"),
+        ("PanelBackend", "remove_devices"),
     }
     for port_name, method in creating:
         parameters = inspect.signature(getattr(getattr(ports, port_name), method)).parameters

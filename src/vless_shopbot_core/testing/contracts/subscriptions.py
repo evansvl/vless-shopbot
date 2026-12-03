@@ -199,6 +199,48 @@ async def activate_remembers_a_discount_code(h: Harness) -> None:
 
 
 @contract("Promos")
+async def a_new_code_replaces_the_pending_one(h: Harness) -> None:
+    """Spec 4.5 step 4: the new percent or ruble code takes the place of the remembered one."""
+    s = await h.new_shop()
+    await capability(h, s, "promos")
+    b = h.backends(s)
+    assert b.promos is not None
+    c = await customer(h, s)
+    await h.add_promo(s, Promo(code="EXAMPLE10", reward_type="percent", percent=10))
+    await h.add_promo(s, Promo(code="EXAMPLE300", reward_type="fixed", amount_kop=30_000))
+    await b.promos.activate(s, c.id, "EXAMPLE10")
+    replaced = await b.promos.activate(s, c.id, "EXAMPLE300")
+    assert replaced.code == "EXAMPLE300" and replaced.reward_type == "fixed"
+    active = await b.promos.active(s, c.id)
+    assert active is not None and active.code == "EXAMPLE300"
+    again = await b.promos.activate(s, c.id, "EXAMPLE10")
+    assert again.code == "EXAMPLE10"
+    active = await b.promos.active(s, c.id)
+    assert active is not None and active.code == "EXAMPLE10"
+
+
+@contract("Promos")
+async def free_days_keep_the_pending_discount_code(h: Harness) -> None:
+    """A free-days code is applied at once (spec 4.5 step 3) and never drops a remembered one."""
+    s = await h.new_shop()
+    await capability(h, s, "promos")
+    b = h.backends(s)
+    assert b.promos is not None
+    c = await customer(h, s)
+    tariff, _ = await first_option(b, s, c.id)
+    await h.add_promo(
+        s, Promo(code="EXAMPLE7", reward_type="free_days", reward_days=7, tariff_id=tariff.id)
+    )
+    await h.add_promo(s, Promo(code="EXAMPLE10", reward_type="percent", percent=10))
+    _, settled = await buy(h, s, c)
+    assert settled.subscription_id is not None
+    await b.promos.activate(s, c.id, "EXAMPLE10")
+    await b.promos.apply_days(s, c.id, "EXAMPLE7", settled.subscription_id, key(s))
+    active = await b.promos.active(s, c.id)
+    assert active is not None and active.code == "EXAMPLE10"
+
+
+@contract("Promos")
 async def unknown_or_foreign_code_is_invalid(h: Harness) -> None:
     s, other = await h.new_shop(), await h.new_shop()
     await capability(h, s, "promos")
@@ -284,6 +326,10 @@ async def devices_are_listed_and_removed(h: Harness) -> None:
         "example-hwid-1",
         "example-hwid-2",
     }
-    await b.panel.remove_device(s, trial, "example-hwid-1")
-    await b.panel.remove_device(s, trial, "example-hwid-1")
-    assert [d.hwid for d in await b.panel.devices(s, trial)] == ["example-hwid-2"]
+    first_key = key(s)
+    outcome = await b.panel.remove_devices(s, trial, ["example-hwid-1"], False, first_key)
+    assert outcome in ("done", "pending")
+    again = await b.panel.remove_devices(s, trial, ["example-hwid-1"], False, first_key)
+    assert again in ("done", "pending")
+    if outcome == "done":
+        assert [d.hwid for d in await b.panel.devices(s, trial)] == ["example-hwid-2"]

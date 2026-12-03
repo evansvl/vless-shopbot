@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from ...errors import DomainError, InvalidInput, LimitReached, NotFound, TemporaryFailure
-from ...models import JobRequest, Outgoing, OwnerEvent
+from ...models import TICKET_BODY_LIMIT, JobRequest, Outgoing, OwnerEvent
 from ...operations import OperationFilter, OperationRecord, Resolution
 from ._support import NotApplicable, contract, customer, key, new_quote, open_payment, raises
 from .harness import Harness, Sent
@@ -151,6 +151,42 @@ async def empty_message_is_invalid(h: Harness) -> None:
     with raises(InvalidInput):
         await b.support_desk.open_or_append(s, c.id, None, None, key(s))
     assert await b.support_desk.tickets(s, c.id) == []
+
+
+@contract("SupportDesk")
+async def too_long_message_is_invalid(h: Harness) -> None:
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    with raises(InvalidInput):
+        await b.support_desk.open_or_append(s, c.id, "x" * (TICKET_BODY_LIMIT + 1), None, key(s))
+    assert await b.support_desk.tickets(s, c.id) == []
+    longest = await b.support_desk.open_or_append(s, c.id, "x" * TICKET_BODY_LIMIT, None, key(s))
+    assert longest.just_opened
+
+
+@contract("SupportDesk")
+async def a_message_after_the_answer_reopens_the_ticket(h: Harness) -> None:
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    opened = await b.support_desk.open_or_append(s, c.id, "Не подключается", None, key(s))
+    await h.answer_ticket(s, opened.id, "Обновите подписку в приложении.")
+    assert [t.status for t in await b.support_desk.tickets(s, c.id)] == ["answered"]
+    again = await b.support_desk.open_or_append(s, c.id, "Не помогло", None, key(s))
+    assert again.id == opened.id and again.status == "open" and not again.just_opened
+
+
+@contract("SupportDesk")
+async def numbers_grow_across_customers_of_the_shop(h: Harness) -> None:
+    s = await h.new_shop()
+    b = h.backends(s)
+    first, second = await customer(h, s), await customer(h, s)
+    one = await b.support_desk.open_or_append(s, first.id, "Вопрос", None, key(s))
+    two = await b.support_desk.open_or_append(s, second.id, "Вопрос", None, key(s))
+    await h.close_ticket(s, one.id)
+    three = await b.support_desk.open_or_append(s, first.id, "Ещё вопрос", None, key(s))
+    assert one.seq < two.seq < three.seq
 
 
 @contract("SupportDesk")

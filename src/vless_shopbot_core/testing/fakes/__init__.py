@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
 
+from ...errors import Conflict
 from ...models import CAPABILITIES, Device, JobRequest, Promo, ShopScope, TariffGroup
 from ...operations import OperationRecord
 from ...ports import Backends
@@ -89,6 +90,7 @@ class MemoryPlatform(ShopPorts, PaymentPorts, ReferralPorts, DeliveryPorts):
             **ports,
             promos=self if "promos" in has else None,
             referrals=self if "referrals" in has else None,
+            extras=self,
         )
 
 
@@ -205,6 +207,12 @@ class MemoryHarness:
     async def close_ticket(self, s: ShopScope, ticket_id: str) -> None:
         row = self.platform.state(s).tickets[ticket_id]
         row.ticket = replace(row.ticket, status="closed", just_opened=False)
+
+    async def answer_ticket(self, s: ShopScope, ticket_id: str, body: str) -> None:
+        row = self.platform.state(s).tickets[ticket_id]
+        if row.ticket.status == "closed":
+            raise Conflict("Обращение закрыто.")
+        row.ticket = replace(row.ticket, status="answered", just_opened=False)
 
     async def sent(self, s: ShopScope) -> list[Sent]:
         return list(self.platform.state(s).sent)

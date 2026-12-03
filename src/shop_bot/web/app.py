@@ -18,6 +18,7 @@ from shop_bot.web.routes import (
     messages,
     operations,
     settings,
+    support,
     webhooks,
 )
 
@@ -45,6 +46,7 @@ def create_webhook_app(controller):
     messages.register(app, controller)
     operations.register(app, controller)
     settings.register(app, controller)
+    support.register(app, controller)
     webhooks.register(app, csrf, controller)
 
     @app.context_processor

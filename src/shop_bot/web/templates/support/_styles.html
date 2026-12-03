@@ -1,0 +1,13 @@
+{% macro moment(value) %}{{ value.strftime('%d.%m.%Y %H:%M') }} UTC{% endmacro %}
+
+{% macro badge(status, label) %}<span class="status-badge {{ 'status-warning' if status == 'open' else 'status-active' if status == 'answered' else 'status-banned' }}">{{ label }}</span>{% endmacro %}
+
+{% macro styles() %}<style>
+	.sp-card{padding:19px}.sp-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.sp-link{color:var(--accent);font-weight:700}
+	.sp-list{list-style:none;margin:0;padding:0}.sp-list li{border-bottom:1px solid var(--line)}.sp-list li:last-child{border-bottom:0}
+	.sp-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:13px 8px;margin:0 -8px;border-radius:10px;color:inherit;text-decoration:none}.sp-row:hover{background:var(--surface-soft)}.sp-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+	.sp-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;flex:1 1 260px;min-width:0}.sp-seq{font-weight:700;color:var(--ink)}.sp-who{color:var(--muted);font-size:12px}.sp-preview{flex-basis:100%;overflow-wrap:anywhere;color:var(--ink);font-size:13px}.sp-age{color:var(--muted);font-size:12px;white-space:nowrap}
+	.sp-thread{list-style:none;margin:0;padding:0;display:grid;gap:12px}.sp-message{padding:12px 14px;border:1px solid var(--line);border-radius:12px;max-width:720px}.sp-message.sp-team{margin-left:auto;background:var(--surface-soft)}
+	.sp-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--muted);font-size:12px}.sp-body{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.sp-state{margin-top:6px;color:var(--muted);font-size:12px}.sp-state.sp-error{color:var(--amber)}
+	.sp-actions{display:grid;gap:14px}.sp-actions form{margin:0}.sp-note{margin:0;color:var(--muted);font-size:12px}
+</style>{% endmacro %}

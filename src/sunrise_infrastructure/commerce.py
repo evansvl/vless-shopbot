@@ -2,8 +2,8 @@ import hashlib
 import json
 import re
 from copy import deepcopy
-from datetime import timedelta
-from decimal import ROUND_FLOOR
+from datetime import datetime, timedelta
+from decimal import ROUND_CEILING, ROUND_FLOOR
 from decimal import Decimal as D
 from urllib.parse import urlsplit, urlunsplit
 
@@ -12,10 +12,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import object_session
 from sunrise_core.devices import device_surcharge
 from sunrise_core.errors import DomainError, missing
-from sunrise_core.pricing import Price, calculate, downgrade_seconds, money, upgrade
+from sunrise_core.pricing import Price, calculate, money
 
 from . import panel_entitlements
 from .db import (
+    MAX_SUBSCRIPTION_SEQ,
     Account,
     Agreement,
     Alias,
@@ -38,6 +39,7 @@ from .db import (
     Setting,
     Subscription,
     now,
+    take_subscription_seq,
     uid,
 )
 from .providers import provider_checkout_url
@@ -1093,6 +1095,9 @@ class Commerce:
         promo_code=None,
         credit_amount="0.00",
         payment_method=None,
+        devices=None,
+        additional=False,
+        devices_by_spec=False,
     ):
         if subscription_id and action in {"renew", "upgrade", "downgrade", "devices"}:
             self._refresh_for_price(account_id, subscription_id)
@@ -1107,6 +1112,9 @@ class Commerce:
             promo_code,
             credit_amount,
             payment_method,
+            devices=devices,
+            additional=additional,
+            devices_by_spec=devices_by_spec,
         )
 
     def _quote_from_verified_observation(
@@ -1123,7 +1131,22 @@ class Commerce:
         payment_method=None,
         *,
         method_preview=False,
+        devices=None,
+        additional=False,
+        devices_by_spec=False,
     ):
+        """The quote of an order, stored for its invoice.
+
+        `devices` is the total number of devices a purchase or renewal asks for (spec 3.3); None
+        keeps what the cabinet has always got: the included devices on a purchase, the
+        subscription's limit on a renewal. `additional` lets a purchase add another subscription
+        next to the customer's (shop_0028, the store ports); without it the old one-subscription
+        flows keep refusing it (`subscription_exists`). `devices_by_spec` (implied by `devices`)
+        says the caller warns before payment that a change leaves fewer devices (spec 3.3); the
+        old bot and the cabinet do not, so for them such a change is refused as before.
+        """
+        requested_devices = devices
+        devices_by_spec = devices_by_spec or devices is not None
         with self.db.transaction() as s:
             a = self._account(s, account_id, True)
             from .retention import assert_legacy_operation_allowed_in
@@ -1145,11 +1168,19 @@ class Commerce:
             if not period:
                 raise DomainError("period_invalid", "Выберите доступный срок.", 400)
             sub = self._sub(s, a.id, subscription_id, True) if subscription_id else None
-            if action == "purchase" and s.scalar(
-                select(Subscription.id).where(Subscription.account_id == a.id)
+            if (
+                action == "purchase"
+                and not additional
+                and s.scalar(select(Subscription.id).where(Subscription.account_id == a.id))
             ):
                 raise DomainError(
                     "subscription_exists", "У вас уже есть подписка. Откройте её для продления.", 409
+                )
+            if action == "purchase" and (a.next_subscription_seq or 1) > MAX_SUBSCRIPTION_SEQ:
+                raise DomainError(
+                    "subscription_seq_exhausted",
+                    "Новую подписку оформить нельзя: достигнут предел числа подписок.",
+                    409,
                 )
             if (action == "purchase") != (sub is None):
                 raise DomainError("subscription_required", "Выберите подписку или добавьте новую.", 400)
@@ -1192,6 +1223,48 @@ class Commerce:
                 devices = panel_entitlements.facts(s, sub)["panel_device_limit"]
                 if devices is None and panel_entitlements.imported_null_capacity(s, sub, current_only=False):
                     devices = p.included_devices
+            current_devices = devices
+            from .device_pricing import (
+                chosen_devices,
+                midterm_device_charge,
+                renewal_device_change,
+                sells_devices,
+            )
+
+            if action in {"purchase", "renew"} and requested_devices is not None:
+                # Spec 3.3: from the included devices up to the tariff's ceiling.
+                devices = chosen_devices(p, requested_devices)
+            device_change, midterm_amount = None, D(0)
+            if (
+                action == "renew"
+                and sub
+                and sub.product_id == p.id
+                and current_devices is not None
+                and devices != current_devices
+            ):
+                # The new number applies at once (spec 3.3): more devices are paid for the rest
+                # of the running term, prepaid renewals included; fewer are not refunded. A renewal
+                # onto another tariff (the old one is gone) changes devices when it starts.
+                rest = max(0, int((start - moment).total_seconds()))
+                # Up to the tariff's included number is free (its included count may have grown);
+                # only extra devices above what the subscription has are paid.
+                paid_from = max(current_devices, p.included_devices)
+                if devices > paid_from and sells_devices(p):
+                    midterm_amount = midterm_device_charge(p.extra_device_price, devices - paid_from, rest)
+                running = [
+                    item
+                    for item in panel_entitlements.remaining_segments(s, sub, moment)
+                    if item.ends_at > moment
+                ]
+                if rest > 0:
+                    device_change = renewal_device_change(
+                        running,
+                        moment,
+                        p,
+                        paid_from if devices > current_devices else current_devices,
+                        devices,
+                        midterm_amount,
+                    )
             version = sub.version if sub else 0
             policy = self._setting(s, "discounts", {})
             method_dto, method_policy = self._payment_method_in(s, payment_method, p.currency)
@@ -1249,7 +1322,16 @@ class Commerce:
             base = p.price * D(str(period["months"]))
             from .catalog import product_device_surcharge, product_device_terms
 
-            device_amount = product_device_surcharge(p, devices) * D(str(period["months"])) if sub else D(0)
+            # Extra devices of the period: on a renewal as before, and on a purchase that asks for
+            # them (spec 3.3); a tariff change prices its devices with the paid segments below.
+            device_amount = (
+                product_device_surcharge(p, devices) * D(str(period["months"]))
+                if action in {"purchase", "renew"}
+                else D(0)
+            )
+            # Spec 3.3 (owner, 2.12.2026): the period price is (price + extra × N) × months, the
+            # period discount, promo codes, the welcome discount and bonuses all apply to it.
+            base += device_amount
             if promo and promo.get("reward_type", "percent") == "percent":
                 percent = min(D(100), D(promo["percent"]))
             else:
@@ -1296,32 +1378,8 @@ class Commerce:
                 "device_terms": {},
             }
             factor = price.discounted / base if base else D(1)
-            device_factor = D(1)
-            if applied_promo and promo.get("legacy_promo_grant"):
-                # Source activation already claimed this whole-service percentage.
-                # Preserve its device component only when it adds an actual benefit.
-                device_factor = 1 - min(percent, D(str(policy["cap"]))) / 100
-            if device_amount:
-                paid_devices = money(device_amount * device_factor)
-                if applied_promo and promo.get("legacy_promo_grant"):
-                    # Component rounding must not exceed the whole-service cap.
-                    paid_devices = max(
-                        paid_devices,
-                        money((price.base + device_amount) * (1 - D(str(policy["cap"])) / 100))
-                        - price.discounted,
-                    )
-                    device_factor = paid_devices / device_amount
-                combined = calculate(
-                    price.discounted + paid_devices,
-                    D(0),
-                    [],
-                    D(0),
-                    D(str(policy["bonus_cap"])),
-                    D(bonus_amount),
-                )
-                price = Price(
-                    price.base + device_amount, combined.discounted, combined.bonus, combined.external
-                )
+            # Devices are a part of the period price and get the same discounts (spec 3.3).
+            device_factor = factor
             if promo and promo.get("reward_type") == "fixed_rub" and p.currency == "RUB":
                 # A money reward competes with the actual ordinary price, rather
                 # than an equivalent raw percentage subject to a different cap.
@@ -1333,9 +1391,7 @@ class Commerce:
                     D(0),
                     D(0),
                 )
-                candidate_amount = money(
-                    max(D(0), period_only.discounted + device_amount - D(promo["amount_rub"]))
-                )
+                candidate_amount = money(max(D(0), period_only.discounted - D(promo["amount_rub"])))
                 method_percent = D(method_dto["discount_percent"]) if method_dto else D(0)
                 candidate_final = money(candidate_amount * (1 - method_percent / 100))
                 ordinary_final = money(
@@ -1372,8 +1428,13 @@ class Commerce:
             unadjusted_products = {}
             fixed_promo_products = {}
             basis["device_price_factor"] = str(device_factor)
+            # The same tariffs without extra devices: a tariff change keeps extra devices only
+            # where the new tariff sells them (spec 3.3, `device_pricing.product_value`).
+            basis["plan_products"], unadjusted_plans = {}, {}
             for item in s.scalars(select(Product).where(Product.currency == p.currency)):
                 basis["device_terms"][item.id] = product_device_terms(item)
+                basis["plan_products"][item.id] = str(money(item.price * factor * D(str(period["months"]))))
+                unadjusted_plans[item.id] = money(item.price * D(str(period["months"])))
                 try:
                     addon = product_device_surcharge(item, devices)
                 except DomainError:
@@ -1384,7 +1445,7 @@ class Commerce:
                 )
                 if applied_promo and promo.get("reward_type") == "fixed_rub":
                     item_period = calculate(
-                        item.price * D(str(period["months"])),
+                        (item.price + addon) * D(str(period["months"])),
                         D(str(period["discount_percent"])),
                         [],
                         D(str(policy["cap"])),
@@ -1394,9 +1455,7 @@ class Commerce:
                     fixed_promo_products[item.id] = money(
                         max(
                             D(0),
-                            item_period.discounted
-                            + addon * D(str(period["months"]))
-                            - D(promo["amount_rub"]),
+                            item_period.discounted - D(promo["amount_rub"]),
                         )
                     )
             if action in {"upgrade", "downgrade", "devices"}:
@@ -1423,7 +1482,6 @@ class Commerce:
                         "Валюта оплаченного периода не допускает пересчёт в другую валюту.",
                         409,
                     )
-                remaining = max(0, int((active.ends_at - moment).total_seconds()))
                 old = s.get(Product, active.product_id)
                 if action == "devices":
                     if (
@@ -1450,9 +1508,26 @@ class Commerce:
                             "Стоимость ранее оплаченных устройств требует проверки владельцем.",
                             409,
                         ) from None
-                    from .device_pricing import fixed_remaining_terms
+                    from .device_pricing import fixed_remaining_terms, midterm_device_charge, sells_devices
 
-                    base, segment_adjustments = fixed_remaining_terms(segments, moment, p, extra_devices)
+                    if not sells_devices(p):
+                        raise DomainError(
+                            "device_price_unknown", "Настройте рублёвую цену дополнительного устройства.", 409
+                        )
+                    # Spec 3.3: extra price × N × the rest until `expires_at` (prepaid renewals
+                    # included) / 30 days, rounded up to the ruble; not offered below the minimum.
+                    rest = max(0, int((max(item.ends_at for item in segments) - moment).total_seconds()))
+                    charge = midterm_device_charge(p.extra_device_price, extra_devices, rest)
+                    minimum = self._minimum_payment_in(s, p.currency)
+                    if minimum is not None and charge < minimum:
+                        raise DomainError(
+                            "devices_below_minimum",
+                            "Докупка сейчас дешевле минимального платежа. Добавьте устройства при продлении.",
+                            409,
+                        )
+                    base, segment_adjustments = fixed_remaining_terms(
+                        segments, moment, p, extra_devices, accepted_charge=charge
+                    )
                     basis = segment_adjustments[0]["basis"] | {"segment_id": active.id}
                     basis["device_segment_adjustments"] = segment_adjustments
                     devices += extra_devices
@@ -1461,25 +1536,60 @@ class Commerce:
                         raise DomainError(
                             "valuation_unknown", "Стоимость оплаченных устройств требует проверки владельцем."
                         )
-                    old_price = D(basis["products"].get(active.product_id, "0"))
-                    new_price = D(basis["products"].get(p.id, "0"))
-                    if not old_price or not new_price:
-                        raise DomainError("valuation_unknown", "Не найдены сопоставимые оплаченные условия.")
-                    if action == "upgrade" and p.tier_level > old.tier_level:
-                        base = upgrade(old_price, new_price, remaining, basis["period_days"] * 86400)
-                    elif action == "downgrade" and p.tier_level < old.tier_level:
-                        base = D("0.00")
-                        end = moment + timedelta(seconds=downgrade_seconds(old_price, new_price, remaining))
-                    else:
+                    if not (
+                        action == "upgrade"
+                        and p.tier_level > old.tier_level
+                        or action == "downgrade"
+                        and p.tier_level < old.tier_level
+                    ):
                         raise DomainError(
                             "tier_invalid", "Это действие недоступно для выбранного тарифа.", 400
                         )
+                    from .device_pricing import tier_change
+
+                    # Spec 4.4: the new tariff holds until `expires_at`, prepaid renewals
+                    # included; devices follow spec 3.3 (`carried_devices`).
+                    known = {item.id: item for item in s.scalars(select(Product))}
+                    exact, changes = tier_change(segments, active, moment, p, known, action)
+                    held = {item.id: item.devices for item in segments}
+                    if not devices_by_spec and any(
+                        item["devices"] < held.get(item["segment_id"], 0) for item in changes
+                    ):
+                        # The old bot and the cabinet show no warning before payment (row 3.8).
+                        raise DomainError(
+                            "device_limit_decreases",
+                            "После смены тарифа устройств станет меньше. Этот переход пока недоступен.",
+                            409,
+                        )
+                    base = (
+                        exact.quantize(D("0.01"), rounding=ROUND_CEILING)
+                        if action == "upgrade"
+                        else D("0.00")
+                    )
+                    devices = changes[0]["devices"]
+                    basis = changes[0]["basis"] | {"segment_id": active.id}
+                    basis["segment_changes"] = [
+                        {
+                            "segment_id": item["segment_id"],
+                            "starts_at": iso(item["starts_at"]),
+                            "ends_at": iso(item["ends_at"]),
+                            "product_id": item["product_id"],
+                            "devices": item["devices"],
+                            **({"basis": item["basis"]} if "basis" in item else {}),
+                            # An upgraded gift keeps what was paid for it (`charge` below).
+                            **({"gift_part": str(item["part"])} if item.get("gift") else {}),
+                        }
+                        for item in changes[1:]
+                    ]
+                    end = changes[0]["ends_at"]
                 if action != "downgrade":
                     end = active.ends_at
                 basis["active_ends_at"] = iso(end)
                 basis["future_shift_seconds"] = int((end - active.ends_at).total_seconds())
                 if len(segments) > 1:
                     end = segments[-1].ends_at + timedelta(seconds=basis["future_shift_seconds"])
+                if basis.get("segment_changes"):
+                    end = max(datetime.fromisoformat(item["ends_at"]) for item in basis["segment_changes"])
                 start = moment
                 price = calculate(base, D(0), [], D(0), D(str(policy["bonus_cap"])), D(bonus_amount))
             elif action not in {"purchase", "renew"}:
@@ -1532,33 +1642,75 @@ class Commerce:
                         | {"device_segment_adjustments": adjustments}
                     )
                 elif action == "upgrade":
-                    if method_discount_amount:
-                        # Preserve the old remainder; only the new tier payment receives this discount.
-                        basis["products"] = basis["products"] | {
-                            p.id: str(old_price + discounted * D(basis["period_days"] * 86400) / D(remaining))
-                        }
+                    if method_discount_amount and exact:
+                        # Preserve each old remainder; only the new tier payment receives this
+                        # discount, shared by the segments as their parts of the amount.
+                        targets = [basis, *(item.get("basis") for item in basis["segment_changes"])]
+                        for target, change in zip(targets, changes, strict=True):
+                            if (
+                                target is None
+                                or change["old_value"] is None
+                                or not change["part"]
+                                or not change["rest"]
+                            ):
+                                continue
+                            share = discounted * change["part"] / exact
+                            target["products"] = target["products"] | {
+                                p.id: str(
+                                    change["old_value"]
+                                    + share * D(target["period_days"] * 86400) / D(change["rest"])
+                                )
+                            }
                 elif previous_discounted:
                     basis["products"] = {
                         key: str(money(D(value) * discounted / previous_discounted))
                         for key, value in basis["products"].items()
                     }
+                    if basis.get("plan_products"):
+                        basis["plan_products"] = {
+                            key: str(money(D(value) * discounted / previous_discounted))
+                            for key, value in basis["plan_products"].items()
+                        }
                     if basis.get("device_price_factor") is not None:
                         basis["device_price_factor"] = str(
                             D(basis["device_price_factor"]) * discounted / previous_discounted
                         )
+            if midterm_amount:
+                # More devices for the rest of the running term: one more line of the renewal,
+                # without the period discount or a promo code, bonuses apply (spec 3.3).
+                with_devices = calculate(
+                    price.discounted + midterm_amount,
+                    D(0),
+                    [],
+                    D(0),
+                    D(str(policy["bonus_cap"])),
+                    D(bonus_amount),
+                )
+                price = Price(
+                    price.base + midterm_amount,
+                    with_devices.discounted,
+                    with_devices.bonus,
+                    with_devices.external,
+                )
             forced_minimum = False
             minimum = None
-            if p.currency == "RUB" and action in {"purchase", "renew"}:
-                configured_methods = self._setting(s, "payment_methods", {})
-                if self.live or self.scoped_payments or configured_methods:
-                    minimum = D(validate_payment_methods(configured_methods)["minimum_subscription_amount"])
+            if action in {"purchase", "renew"}:
+                minimum = self._minimum_payment_in(s, p.currency)
+            elif action in {"upgrade", "devices"} and price.discounted > 0:
+                # Spec 3.3, owner 30.11.2026: a paid upgrade below the minimum payment costs the
+                # minimum (a device purchase below it was refused above); nothing due stays free.
+                minimum = self._minimum_payment_in(s, p.currency)
             if minimum is not None:
                 before_floor = price.discounted
                 price, forced_minimum = subscription_minimum(price, minimum)
-                if price.discounted != before_floor and price.base > 0:
+                if action in {"purchase", "renew"} and price.discounted != before_floor and price.base > 0:
                     basis["products"] = {
                         key: str(money(value * price.discounted / price.base))
                         for key, value in unadjusted_products.items()
+                    }
+                    basis["plan_products"] = {
+                        key: str(money(value * price.discounted / price.base))
+                        for key, value in unadjusted_plans.items()
                     }
                     basis["device_price_factor"] = str(price.discounted / price.base)
             if fixed_promo_products and action in {"purchase", "renew"}:
@@ -1572,6 +1724,7 @@ class Commerce:
                 }
                 # Per-tier minimum floors make the marginal historical device rate ambiguous.
                 basis["device_price_factor"] = None
+                basis.pop("plan_products", None)
             requested_credit = D(credit_amount)
             if not requested_credit.is_finite() or requested_credit < 0:
                 raise DomainError("credit_invalid", "Некорректная сумма денежного остатка.", 400)
@@ -1612,6 +1765,11 @@ class Commerce:
                 content_name = deepcopy(validate_content(content_name)) if content_name else None
             except ValueError:
                 content_name = None
+            for item in basis.get("segment_changes") or () if action in {"upgrade", "downgrade"} else ():
+                part = item.pop("gift_part", None)
+                if part is not None:
+                    # The gift's share of what the customer pays for the upgrade.
+                    item["charge"] = str(money(price.discounted * D(part) / exact) if exact else D("0.00"))
             snapshot = {
                 "referral_reward_percent": str(policy.get("referral_percent"))
                 if policy.get("referrals_enabled", True)
@@ -1648,8 +1806,12 @@ class Commerce:
                     "billing_months": None if action == "devices" else period["months"],
                     "mode": "fixed_remaining_term" if action == "devices" else "monthly_renewal",
                 }
-                if action in {"devices", "renew"}
+                if action in {"devices", "renew"} or action == "purchase" and devices > p.included_devices
                 else None,
+                # A renewal with more devices pays for them until the current end (spec 3.3).
+                "device_midterm_amount": str(midterm_amount),
+                "device_change": device_change,
+                "additional_subscription": bool(additional and action == "purchase"),
                 "discount_amount": str(price.base - price.discounted),
                 "bonus_amount": str(price.bonus),
                 "credit_amount": str(credit),
@@ -1705,6 +1867,15 @@ class Commerce:
             s.add(q)
             s.flush()
             return self._quote_dto(q)
+
+    def _minimum_payment_in(self, s, currency):
+        """The minimum external payment of the installation (`payment_methods`), or None."""
+        if currency != "RUB":
+            return None
+        configured_methods = self._setting(s, "payment_methods", {})
+        if self.live or self.scoped_payments or configured_methods:
+            return D(validate_payment_methods(configured_methods)["minimum_subscription_amount"])
+        return None
 
     def _quote_dto(self, q):
         from .catalog import billing_months_dto
@@ -2120,7 +2291,11 @@ class Commerce:
             o.status = "reconciliation_required"
             return
         sub = self._sub(s, a.id, q.subscription_id, True) if q.subscription_id else None
-        if sub is None and s.scalar(select(Subscription.id).where(Subscription.account_id == a.id)):
+        if (
+            sub is None
+            and not v.get("additional_subscription")
+            and s.scalar(select(Subscription.id).where(Subscription.account_id == a.id))
+        ):
             # A different first-purchase invoice won the account lock. Keep the payment for review.
             o.status = "reconciliation_required"
             s.add(
@@ -2128,6 +2303,22 @@ class Commerce:
                     action="duplicate_subscription_payment",
                     target=o.id,
                     reason="Оплата сохранена; у пользователя уже есть подписка.",
+                    details={"payment_id": payment_id},
+                )
+            )
+            return
+        if (
+            sub is None
+            and (s.scalar(select(Account.next_subscription_seq).where(Account.id == a.id)) or 1)
+            > MAX_SUBSCRIPTION_SEQ
+        ):
+            # Spec 5.4 item 2: no number above 999. Keep the payment for review.
+            o.status = "reconciliation_required"
+            s.add(
+                Audit(
+                    action="subscription_seq_exhausted",
+                    target=o.id,
+                    reason="Оплата сохранена; у пользователя исчерпаны номера подписок.",
                     details={"payment_id": payment_id},
                 )
             )
@@ -2218,6 +2409,7 @@ class Commerce:
         if not sub:
             sub = Subscription(
                 account_id=a.id,
+                seq=take_subscription_seq(s, a.id),
                 product_id=v["product_id"],
                 expires_at=end,
                 devices_limit=v["devices_limit"],
@@ -2227,6 +2419,18 @@ class Commerce:
             s.flush()
             o.subscription_id = sub.id
         if v["action"] in {"purchase", "renew"}:
+            # A renewal with another number of devices changes the running segments at once:
+            # an increase pays them for the rest of the term, a decrease is not refunded (3.3).
+            allocated = D(0)
+            for change in v.get("device_change") or ():
+                running = s.get(Segment, change["segment_id"])
+                if running is None or running.subscription_id != sub.id:
+                    continue
+                running.devices = change["devices"]
+                if "basis" in change:
+                    running.price_basis = change["basis"]
+                running.paid_value += D(change["charge"])
+                allocated += D(change["charge"])
             s.add(
                 Segment(
                     subscription_id=sub.id,
@@ -2235,7 +2439,7 @@ class Commerce:
                     starts_at=start,
                     ends_at=end,
                     devices=v["devices_limit"],
-                    paid_value=D(v["base_amount"]) - D(v["discount_amount"]),
+                    paid_value=D(v["base_amount"]) - D(v["discount_amount"]) - allocated,
                     price_basis=v["basis"]
                     | {
                         "panel_mappings": v.get("panel_mappings", {}),
@@ -2245,6 +2449,8 @@ class Commerce:
             )
             if start <= now():
                 sub.product_id = v["product_id"]
+            if v.get("device_change") is not None:
+                sub.devices_limit = v["devices_limit"]
         else:
             from .legacy_catalog_valuation import accepted_basis, materialize
 
@@ -2256,12 +2462,35 @@ class Commerce:
             segment.product_id = v["product_id"]
             segment.devices = v["devices_limit"]
             segment.price_basis = accepted_basis(
-                {k: value for k, value in v["basis"].items() if k != "device_segment_adjustments"}
+                {
+                    k: value
+                    for k, value in v["basis"].items()
+                    if k not in {"device_segment_adjustments", "segment_changes"}
+                }
             ) | {
                 "panel_mappings": v.get("panel_mappings", {}),
                 "panel_configuration": v.get("panel_configuration", {}),
             }
             shift = v["basis"].get("future_shift_seconds", 0)
+            changes = v["basis"].get("segment_changes")
+            gift_charges = D(0)
+            if changes is not None:
+                # A tariff change by spec 4.4: every later paid segment moves to the new tariff
+                # with its own times, devices and price basis from the quote.
+                shift = 0
+                for change in changes:
+                    later = s.get(Segment, change["segment_id"])
+                    if later is None or later.subscription_id != sub.id or later.kind == "refunded":
+                        continue
+                    later.starts_at = datetime.fromisoformat(change["starts_at"])
+                    later.ends_at = datetime.fromisoformat(change["ends_at"])
+                    later.product_id = change["product_id"]
+                    later.devices = change["devices"]
+                    if "basis" in change:
+                        later.price_basis = change["basis"]
+                    if change.get("charge"):
+                        later.paid_value += D(change["charge"])
+                        gift_charges += D(change["charge"])
             if shift:
                 for future in s.scalars(
                     select(Segment).where(
@@ -2273,7 +2502,7 @@ class Commerce:
                 ):
                     future.starts_at += timedelta(seconds=shift)
                     future.ends_at += timedelta(seconds=shift)
-            paid_increment = D(v["total"]) + bonus + credit
+            paid_increment = D(v["total"]) + bonus + credit - gift_charges
             if v["action"] == "devices":
                 adjustments = v["basis"].get("device_segment_adjustments", [])
                 for adjustment in adjustments:

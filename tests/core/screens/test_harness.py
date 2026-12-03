@@ -27,7 +27,7 @@ from .compare import (
 )
 from .fixture import Fixture, verify_seed
 from .runner import open_world, run_scenario
-from .scenarios import ROW_MODULES, SCENARIOS
+from .scenarios import RENAMED, ROW_MODULES, SCENARIOS
 
 EXAMPLE = "main_menu_trial"
 
@@ -46,7 +46,9 @@ def paths(outcome):
 
 async def test_example_matches_its_snapshot(memory_screens):
     recording = await record(memory_screens, [dummy.register])
-    check(EXAMPLE, recording, backend="memory")
+    # The real menu of row 3.2 declares deviations for this scenario; the stand-in has none.
+    outcome = compare(EXAMPLE, recording, backend="memory", deviations=[])
+    assert outcome.ok, outcome.problems
     # The recording keeps the core's own callbacks for reading; the comparator ignores them.
     [cell] = recording["steps"][0]["calls"][0]["keyboard"][0]
     assert cell["callback"] == "catalog <token 1>"
@@ -315,7 +317,8 @@ def test_registry_covers_every_snapshot_with_the_same_steps():
     for name, scenario in SCENARIOS.items():
         expected = [step["step"] for step in reference(name)["steps"]]
         labels = [
-            f"{kind}: {value.__name__ if kind == 'do' else value}" for kind, value in scenario.steps
+            f"{kind}: {value.__name__ if kind == 'do' else RENAMED.get(value, value)}"
+            for kind, value in scenario.steps
         ]
         assert labels == expected, name
         assert set(scenario.rows) <= set(ROW_MODULES), name

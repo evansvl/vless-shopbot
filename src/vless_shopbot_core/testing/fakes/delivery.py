@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import timedelta
 
 from ...errors import InvalidInput, LimitReached, NotFound
-from ...models import JobRequest, Outgoing, OwnerEvent, ShopScope, Ticket
+from ...models import TICKET_BODY_LIMIT, JobRequest, Outgoing, OwnerEvent, ShopScope, Ticket
 from .state import Base, Sent, TicketRow
 
 MESSAGES_PER_HOUR = 10
@@ -66,6 +66,8 @@ class DeliveryPorts(Base):
             self._customer(shop, customer_id)
             if not (text and text.strip()) and not file_id:
                 raise InvalidInput("Напишите сообщение или приложите файл.")
+            if text is not None and len(text) > TICKET_BODY_LIMIT:
+                raise InvalidInput(f"Сообщение длиннее {TICKET_BODY_LIMIT} символов.")
             own = [row for row in shop.tickets.values() if row.customer_id == customer_id]
             hour_ago = self._now - timedelta(hours=1)
             recent = sorted(at for row in own for at in row.messages if at > hour_ago)

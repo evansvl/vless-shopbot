@@ -7,7 +7,15 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import MetaData, Table, select, text
 
-from .db import Account, LegacyIssue, LegacyPurchase, Product, Setting, Subscription
+from .db import (
+    Account,
+    LegacyIssue,
+    LegacyPurchase,
+    Product,
+    Setting,
+    Subscription,
+    take_subscription_seq,
+)
 
 
 def legacy_device_limit(row, field):
@@ -160,6 +168,7 @@ def rehearse_import(db):
                 Subscription(
                     id=sid,
                     account_id=row["user_id"],
+                    seq=take_subscription_seq(s, row["user_id"]),
                     product_id=str(row["item_id"]) if str(row["item_id"]) in product_ids else None,
                     name=row["item_name"] or "Историческая подписка",
                     status="legacy_review",

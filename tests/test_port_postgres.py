@@ -109,7 +109,8 @@ def test_empty_database_upgrade_is_repeatable_and_matches_models(postgres):
             column["name"] for column in tables.get_columns(name)
         }, name
     assert any(
-        item["name"] == "uq_subscription_account"
+        item["name"] == "uq_v5_subscriptions_account_seq"
+        and item["column_names"] == ["account_id", "seq"]
         for item in tables.get_unique_constraints("v5_subscriptions")
     )
 

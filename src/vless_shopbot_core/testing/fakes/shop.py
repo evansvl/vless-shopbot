@@ -222,10 +222,15 @@ class ShopPorts(Ledgers):
         if by_stars and rate is None:
             raise InvalidInput("Оплата звёздами сейчас недоступна.")
         exact: Decimal | int
+        # None keeps the subscription's extra devices (a renewal), none on a purchase.
+        extra = request.extra_devices
+        if extra is None:
+            renewing = request.purpose == "renew" and subscription is not None
+            extra = subscription.extra_devices if renewing else 0
         if request.purpose in ("new", "renew"):
             tariff_id = request.tariff_id or (subscription.tariff_id if subscription else None)
             tariff, option = self._option(shop, tariff_id, request.option_id)
-            devices = request.extra_devices * (tariff.devices.extra_price_kop or 0) * option.months
+            devices = extra * (tariff.devices.extra_price_kop or 0) * option.months
             if by_stars:
                 # spec 4.5: price_stars at the team's rate, extra devices already in rubles
                 if option.price_stars is None or rate is None:
@@ -250,7 +255,7 @@ class ShopPorts(Ledgers):
             tariff = self._tariff(shop, subscription.tariff_id)
             if tariff.devices.extra_price_kop is None:
                 raise InvalidInput("Докупка устройств недоступна.")
-            kind, exact = "devices", tariff.devices.extra_price_kop * request.extra_devices
+            kind, exact = "devices", tariff.devices.extra_price_kop * extra
         # spec 3.3: only totals are rounded (half up); a discount line is the difference
         total = discounted_kop(exact, Decimal(0))
         lines = [QuoteLine(kind="base", amount_kop=total)]
@@ -295,8 +300,8 @@ class ShopPorts(Ledgers):
             total_stars=stars,
             bonus_kop=bonus,
             grants_days=days,
-            extra_devices=request.extra_devices,
-            device_limit=tariff.devices.included + request.extra_devices,
+            extra_devices=extra,
+            device_limit=tariff.devices.included + extra,
         )
 
     def _option(

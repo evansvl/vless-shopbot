@@ -20,11 +20,13 @@ from ...models import (
     ConnectionInfo,
     Customer,
     Device,
+    DeviceRemoval,
     ProfileStats,
     Promo,
     Quote,
     ShopScope,
     Subscription,
+    SubscriptionExtras,
     TariffGroup,
 )
 from ...money.referrals import is_first_purchase
@@ -33,6 +35,7 @@ from .ledgers import Ledgers
 from .state import ShopState
 
 CLAIM_ATTEMPTS = 5
+UNLINK_BLOCKED = "Отвязка устройств ограничена владельцем. Обратитесь в поддержку."
 CLAIM_WINDOW = timedelta(days=1)
 
 
@@ -177,7 +180,9 @@ class SubscriptionPorts(Ledgers):
 
         def make() -> None:
             link = shop.links[subscription_id]
-            number = int(link.rsplit("-", 1)[1]) + 1
+            # Links of this fake end in -<n>; a link a test stored itself gets -2 first.
+            suffix = link.rsplit("-", 1)[-1]
+            number = int(suffix) + 1 if suffix.isdigit() else 2
             shop.links[subscription_id] = f"{SUBSCRIPTION_URL}/{subscription_id}-{number}"
             self._request_sync(shop, subscription_id)
 
@@ -282,6 +287,16 @@ class SubscriptionPorts(Ledgers):
 
         return self._view(self._once(shop, "apply_days", request_key, make))
 
+    # SubscriptionExtrasSource
+
+    async def subscription_extras(
+        self, s: ShopScope, customer_id: str, subscription_id: str
+    ) -> SubscriptionExtras:
+        """The fake panel reports only what a test put in `panel_reports` (row 3.3)."""
+        shop = self._shop(s, "subscription_extras")
+        self._subscription(shop, customer_id, subscription_id)
+        return shop.panel_reports.get(subscription_id, SubscriptionExtras())
+
     # PanelBackend
 
     def _own(self, shop: ShopState, subscription_id: str) -> Subscription:
@@ -303,9 +318,21 @@ class SubscriptionPorts(Ledgers):
             return []
         return list(shop.devices.get(subscription.id, []))
 
-    async def remove_device(self, s: ShopScope, subscription: Subscription, hwid: str) -> None:
-        """Removing a missing device changes nothing (spec 5.6)."""
-        shop = self._shop(s, "remove_device")
-        self._own(shop, subscription.id)
+    async def remove_devices(
+        self,
+        s: ShopScope,
+        subscription: Subscription,
+        hwids: list[str],
+        bulk: bool,
+        request_key: str,
+    ) -> DeviceRemoval:
+        """The fake panel removes at once, as hosted does; a missing device changes nothing."""
+        shop = self._shop(s, "remove_devices")
+        owner, _ = shop.subscriptions.get(subscription.id) or (None, None)
+        if owner is None:
+            raise NotFound()
+        if owner in shop.unlink_blocked:
+            raise Forbidden(UNLINK_BLOCKED, "device_unlink_blocked")
         devices = shop.devices.get(subscription.id, [])
-        shop.devices[subscription.id] = [d for d in devices if d.hwid != hwid]
+        shop.devices[subscription.id] = [d for d in devices if d.hwid not in hwids]
+        return "done"

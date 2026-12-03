@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 from core.screens import dummy
-from core.screens.compare import check
+from core.screens.compare import check, compare
 from core.screens.fixture import Fixture, verify_seed
 from core.screens.runner import open_world, run_scenario
 from core.screens.scenarios import SCENARIOS
@@ -33,7 +33,9 @@ async def test_example_matches_its_snapshot_on_standalone(standalone_screens):
         (("send", "/start"),),
         screens=[dummy.register],
     )
-    check("main_menu_trial", recording, backend="standalone")
+    # The real menu of row 3.2 declares deviations for this scenario; the stand-in has none.
+    outcome = compare("main_menu_trial", recording, backend="standalone", deviations=[])
+    assert outcome.ok, outcome.problems
 
 
 async def test_seeded_shop_has_the_snapshot_data_on_standalone(standalone_screens):

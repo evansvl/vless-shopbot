@@ -23,6 +23,8 @@ from vless_shopbot_core.texts import (
     validate_override,
 )
 
+from .screens.scenarios import RENAMED
+
 SNAPSHOTS = Path(__file__).resolve().parents[1] / "snapshots"
 BRAND = "Example VPN"
 LINKS = (
@@ -336,10 +338,43 @@ def labels(call):
     return [[label(button["text"]) for button in row] for row in call["keyboard"]]
 
 
+def stage0(text):
+    """The catalog text in the wording of the stage 0 snapshots: the owner renamed «Подписки»
+    and «Принять» for stage 3 (plan 10.14 item 6, row 3.2)."""
+    text = re.sub(r"^Мои подписки \(\d+\)$", "Подписки", text)
+    return text.replace("Принимаю условия", "Принять")
+
+
+# Row 3.6, owner 2.12.2026: the core bot has no autorenewal or promo channels, and a new code replaces the
+# waiting one (spec 4.5); the stage 0 snapshots keep the old sentences.
+AUTORENEWAL = (
+    " При автопродлении скидка применяется только по подтверждённым условиям банковского согласия."
+)
+
+
+def stage0_faq_promos(text):
+    """`faq_promos` in the stage 0 wording: with the promo channels and autorenewal sentences."""
+    return (
+        text.replace(
+            "по своим условиям, итоговая скидка",
+            "по своим условиям. Каналы с актуальными кодами перечислены ниже, если их указал "
+            "владелец; итоговая скидка",
+        )
+        + AUTORENEWAL
+    )
+
+
+def stage0_promo(text):
+    """`promo_pending` in the stage 0 wording."""
+    return text.replace(
+        "Новый код заменит текущий.", "Новый код можно активировать после использования текущего."
+    )
+
+
 NAV = [r("button_back"), r("button_main")]
 MENU = [
     [r("button_catalog")],
-    [r("button_subscriptions", n=2), r("button_profile")],
+    [stage0(r("button_subscriptions", n=2)), r("button_profile")],
     [r("button_bonuses"), r("button_promo")],
     [r("button_faq")],
 ]
@@ -354,7 +389,7 @@ def test_main_menu_snapshot():
     trial = screen("main_menu_trial", "send: /start")
     assert labels(trial) == [
         [r("button_catalog")],
-        [r("button_trial"), r("button_subscriptions", n=0)],
+        [r("button_trial"), stage0(r("button_subscriptions", n=0))],
         [r("button_profile"), r("button_bonuses")],
         [r("button_promo"), r("button_faq")],
     ]
@@ -364,12 +399,12 @@ def test_main_menu_snapshot():
 def test_start_legal_snapshot():
     call = screen("start_legal", "send: /start")
     assert call["text"] == (
-        f"<b>⚖️ {r('legal_title', brand=BRAND)}</b>\n\n{r('legal_body', brand=BRAND)}"
+        f"<b>⚖️ {r('legal_title', brand=BRAND)}</b>\n\n{stage0(r('legal_body', brand=BRAND))}"
     )
     assert labels(call) == [
         [r("button_policy")],
         [r("button_terms")],
-        [r("button_accept_legal")],
+        [stage0(r("button_accept_legal"))],
     ]
 
 
@@ -497,7 +532,8 @@ def test_devices_snapshot():
     pending = screen("devices", "press: Подтвердить отключение")
     assert pending["text"] == f"<b>💻 {r('devices_title')}</b>\n\n{r('operation_pending')}"
     rotate = screen("devices", "press: Перевыпустить ссылку")
-    assert rotate["text"] == (f"<b>🗃 {r('rotate_confirm_title')}</b>\n\n{r('rotate_confirm_body')}")
+    # The owner renamed the title (plan 10.14 item 6); the snapshot keeps the old one.
+    assert rotate["text"] == f"<b>🗃 Перевыпустить ссылку?</b>\n\n{r('rotate_confirm_body')}"
     blocked = screen("devices_unlink_blocked", "press: Подтвердить отключение")
     assert blocked["text"] == f"<b>⚠️ {r('error_title')}</b>\n\n{r('devices_unlink_blocked')}"
 
@@ -526,13 +562,16 @@ def test_faq_topics_match_todays_help_center():
         assert faq["purchase"]["body"] == r("faq_purchase")
         assert faq["recurring"]["body"] == r("faq_recurring", period_discounts=discounts)
         assert faq["one_click"]["body"] == r("faq_one_click")
-        assert faq["promos"]["body"] == r("faq_promos", period_discounts=discounts)
+        assert faq["promos"]["body"] == stage0_faq_promos(
+            r("faq_promos", period_discounts=discounts)
+        )
         assert faq["referrals"]["body"] == r("faq_referrals", referral_terms=terms)
         for topic, item in faq.items():
             assert item["title"] == r(f"faq_{topic}_title")
     topic = screen("help", "press: Промокоды и скидки")
     assert topic["text"] == (
-        f"<b>🛟 {r('faq_promos_title')}</b>\n\n{r('faq_promos', period_discounts=none)}"
+        f"<b>🛟 {r('faq_promos_title')}</b>\n\n"
+        f"{stage0_faq_promos(r('faq_promos', period_discounts=none))}"
     )
 
 
@@ -572,7 +611,7 @@ def test_profile_bonuses_referral_promo_help_snapshots():
     assert promo["text"] == f"<b>🎟 {r('promo_title')}</b>\n\n{r('promo_guide')}"
     active = screen("promo", "send: WELCOME10")
     assert active["text"] == (
-        f"<b>🎟 {r('promo_title')}</b>\n\n{r('promo_pending')}\n\n"
+        f"<b>🎟 {r('promo_title')}</b>\n\n{stage0_promo(r('promo_pending'))}\n\n"
         f"🔖 <b>{r('promo_code')}: </b>WELCOME10\n\n🎁 <b>{r('promo_reward')}: </b>Скидка 10%"
     )
     faq = screen("help", "press: FAQ")
@@ -639,6 +678,8 @@ def test_every_snapshot_button_comes_from_the_catalog_or_data():
                         text = label(button["text"])
                         if text in DATA_LABELS or PERIOD.fullmatch(text):
                             continue
+                        if text in RENAMED.values():
+                            continue  # renamed by the owner (plan 10.14 item 6)
                         if not any(pattern.fullmatch(text) for pattern in patterns):
                             unknown.add(text)
     assert unknown == set()

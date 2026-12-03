@@ -125,9 +125,9 @@ async def test_flag_on_builds_the_core_app_with_redis_state(standalone_harness):
     assert application.conversations.redis is redis
     assert application.ctx.extra[COMMERCE_KEY] is runtime.commerce
     assert await application.deliver_owner_alerts() == 0
-    # Without screens yet (rows 3.2+), an update passes the middleware and changes nothing.
+    # The default screens answer /start (row 3.2): one message to the customer, nothing else.
     await application.dispatcher.feed_update(bot, _update(bot, "/start"))
-    assert session.calls == []
+    assert [type(call).__name__ for call in session.calls] == ["SendMessage"]
     await application.app.close()
 
 
@@ -250,11 +250,30 @@ async def test_controller_uses_the_old_application_without_the_flag(
 
 
 async def test_controller_uses_the_core_app_with_the_flag(running_installation, monkeypatch):
+    from aiogram.client.session.aiohttp import AiohttpSession
     from sqlalchemy import select
 
     from sunrise_infrastructure.db import Account
 
     monkeypatch.setenv(FLAG_ENV, "1")
+    sent = []
+
+    async def answer_messages(self, bot, method, timeout=None):
+        # The start screen of row 3.2 is the only Telegram call of the update.
+        if type(method).__name__ != "SendMessage":
+            return await _no_network(self, bot, method, timeout)
+        sent.append(method)
+        return Message.model_validate(
+            {
+                "message_id": 1,
+                "date": 1791384304,
+                "chat": {"id": method.chat_id, "type": "private"},
+                "text": method.text,
+            },
+            context={"bot": bot},
+        )
+
+    monkeypatch.setattr(AiohttpSession, "make_request", answer_messages)
     controller = await _start_shop_bot()
     try:
         application = controller.applications["shop"]
@@ -267,6 +286,7 @@ async def test_controller_uses_the_core_app_with_the_flag(running_installation, 
         await controller._feed_update("shop", message("/start", uid=777001))
         with running_installation.db.transaction() as session:
             assert session.scalar(select(Account.id).where(Account.telegram_id == 777001))
+        assert [call.chat_id for call in sent] == [777001]
     finally:
         await controller.close()
 

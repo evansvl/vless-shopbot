@@ -6,9 +6,15 @@
   goes up and the job carries `Commerce._provision_payload` for that version, which supersedes
   older queued jobs. While a job for the current version is still queued, a repeat changes
   nothing, so the call can be repeated (plan 7.2).
-- `devices` and `remove_device` call the panel directly, like hosted does (spec 5.6):
-  `GET hwid/devices/{userId}` and `POST hwid/devices/delete`, through the request and inventory
-  checks of `RemnawaveV3`. Only a subscription with a device limit has devices to show.
+- `devices` calls the panel directly, like hosted does (spec 5.6): `GET hwid/devices/{userId}`
+  through the request and inventory checks of `RemnawaveV3`. Only a subscription with a device
+  limit has devices to show.
+- `remove_devices` goes the way the running bot went (row 3.3): with the installation's panel
+  provider, the engine's `CustomerOperations.revoke_devices` queues `device_revoke` jobs, and the
+  worker records the unlink for moderation (`DeviceModeration.complete`: `v9_device_unlinks`,
+  the owner's notice «Удалено устройство», the counters behind `unlink_blocked`). Without a
+  panel provider (an installation that cannot provision, and tests) it deletes directly with
+  `POST hwid/devices/delete`. The owner's ban (`v5_accounts.unlink_blocked`) refuses both.
 
 Panel address and token come from `install.panel` of the settings port (row 2.1); the HTTP
 transport is `ctx.panel_transport`. The provisioning payload needs the installation's live
@@ -52,6 +58,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from sunrise_infrastructure.db import Account, Audit, Job, PanelObservation, Setting, Subscription
+from sunrise_infrastructure.db import Device as DeviceRow
 from sunrise_infrastructure.panel import (
     PanelMissing,
     PanelReview,
@@ -60,8 +67,8 @@ from sunrise_infrastructure.panel import (
     RemnawaveTest,
 )
 from sunrise_infrastructure.panel_v3 import RemnawaveV3, instant, production_binding_key
-from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
-from vless_shopbot_core.models import Device, ShopScope
+from vless_shopbot_core.errors import DomainError, Forbidden, NotFound, TemporaryFailure
+from vless_shopbot_core.models import Device, DeviceRemoval, ShopScope
 from vless_shopbot_core.models import Subscription as CoreSubscription
 from vless_shopbot_core.operations import OperationRecord
 from vless_shopbot_core.panel_names import (
@@ -108,6 +115,8 @@ SYNC_KINDS = ("provision", "credential_rotate")
 """Legacy jobs that bring a subscription in line with the panel."""
 LIVE_STATES = ("pending", "in_flight")
 UNKNOWN_DEVICE = "Устройство"
+UNLINK_BLOCKED = "Отвязка устройств ограничена владельцем. Обратитесь в поддержку."
+"""The refusal of `DeviceModeration.assert_unlink_allowed`, word for word."""
 """The name `RemnawaveV3._inventory` gives a device without model and platform."""
 
 
@@ -375,14 +384,28 @@ class StandalonePanel:
         items = await self._panel(connection.devices, target.user_id)
         return [_device(item) for item in items]
 
-    async def remove_device(self, s: ShopScope, subscription: CoreSubscription, hwid: str) -> None:
-        """Deletes the device in the panel; a device the panel does not list changes nothing."""
+    async def remove_devices(
+        self,
+        s: ShopScope,
+        subscription: CoreSubscription,
+        hwids: list[str],
+        bulk: bool,
+        request_key: str,
+    ) -> DeviceRemoval:
+        """The engine's moderated revoke with a panel provider, else a direct delete (row 3.3)."""
         check_scope(self.ctx, s)
         target = await self._target(subscription)
+        account_id = await self.ctx.run(self._unlink_allowed, subscription.id)
         if target.user_id is None:
-            return
+            return "done"
+        if getattr(self.commerce(), "panel_provider", None) is not None:
+            return await self._panel(
+                self._revoke, account_id, subscription.id, hwids, bulk, request_key
+            )
         connection = await self._connection()
-        await self._panel(connection.delete_device, target.user_id, hwid)
+        for hwid in hwids:
+            await self._panel(connection.delete_device, target.user_id, hwid)
+        return "done"
 
     # Internals, shared with row 2.5
 
@@ -408,6 +431,60 @@ class StandalonePanel:
                 "payloads would be skipped by the production worker"
             )
         return commerce
+
+    def _unlink_allowed(self, subscription_id: str) -> int:
+        """The owner of the subscription, unless the owner of the shop banned their unlinks."""
+        with self.ctx.transaction() as session:
+            sub = session.get(Subscription, subscription_id)
+            if sub is None:
+                raise NotFound("Подписка не найдена.")
+            account = session.get(Account, sub.account_id)
+            if account is not None and account.unlink_blocked:
+                raise Forbidden(UNLINK_BLOCKED, "device_unlink_blocked")
+            return sub.account_id
+
+    def _revoke(
+        self, account_id: int, subscription_id: str, hwids: list[str], bulk: bool, key: str
+    ) -> DeviceRemoval:
+        """`revoke_devices` as the old devices screen called it, after its panel refresh."""
+        from sunrise_infrastructure.customer_operations import CustomerOperations
+
+        commerce = self.commerce()
+        # The old screen refreshed the inventory first: `v5_devices` follow the panel.
+        commerce._refresh_panel(account_id, subscription_id)
+        with self.ctx.transaction() as session:
+            rows = session.scalars(
+                select(DeviceRow).where(
+                    DeviceRow.subscription_id == subscription_id, DeviceRow.panel_hwid.in_(hwids)
+                )
+            ).all()
+            # Revoked rows stay in the selection, so a repeat sends the same request.
+            selection = {row.id: row.generation for row in rows}
+        if not selection:
+            return "done"
+        digest = hashlib.sha256(key.encode()).hexdigest()[:40]
+        try:
+            result = CustomerOperations(commerce).revoke_devices(
+                account_id,
+                subscription_id,
+                sorted(selection),
+                "tg-unlink:" + digest,
+                confirmed=True,
+                expected_generations=selection,
+                operation_mode="bulk" if bulk else "single",
+            )
+        except DomainError as error:
+            if error.code == "device_unlink_blocked":
+                raise Forbidden(error.message, error.code) from None
+            raise
+        status = result.get("status")
+        return (
+            "done"
+            if status == "revoked"
+            else "review"
+            if status == "review_required"
+            else "pending"
+        )
 
     def _request_sync(self, subscription_id: str) -> None:
         with self.ctx.transaction() as session:
@@ -553,11 +630,12 @@ def _taken(
     return taken
 
 
-def _free_name(session: Session, base: str, subscription_id: str) -> str:
-    """The first name of the base no other subscription holds (spec 5.4, item 2).
+def _free_name(session: Session, base: str, subscription_id: str, seq: int = 1) -> str:
+    """The name of the base with the subscription's number `seq` (spec 5.4, item 2):
+    `<base>` for #1, `<base>-<seq>` for the others.
 
-    Until shop_0028 brings the per-customer counter, a customer has one subscription, so this
-    is the base itself; a reassigned subscription keeps its name and the number moves past it.
+    The counter (shop_0028) never gives a number twice, so the name is free; a name another
+    subscription already holds (one named before the counter existed) moves to the next number.
     """
     taken = set(
         session.scalars(
@@ -568,7 +646,6 @@ def _free_name(session: Session, base: str, subscription_id: str) -> str:
             )
         )
     )
-    seq = 1
     while panel_username(base, seq) in taken:
         seq += 1
     return panel_username(base, seq)
@@ -596,7 +673,7 @@ def reserve_name_in(session: Session, account: Account, sub: Subscription) -> st
                         code, signup, _taken(session, account.id)
                     )
                     session.flush()
-                sub.rw_username = _free_name(session, account.rw_name_base, sub.id)
+                sub.rw_username = _free_name(session, account.rw_name_base, sub.id, sub.seq)
                 session.flush()
             return sub.rw_username
         except IntegrityError:
@@ -846,7 +923,7 @@ class PanelRename:
             except PanelNameCollision:
                 return None
             planned.add(base)
-        return _free_name(session, base, sub.id)
+        return _free_name(session, base, sub.id, sub.seq)
 
     def preview(self) -> RenamePreview:
         """What a start would do now; changes nothing."""

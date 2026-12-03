@@ -253,6 +253,9 @@ class StandaloneHarness:
     async def close_ticket(self, s: ShopScope, ticket_id: str) -> None:
         await support.close_ticket(self.shop(s), ticket_id)
 
+    async def answer_ticket(self, s: ShopScope, ticket_id: str, body: str) -> None:
+        await support.answer_ticket(self.shop(s), ticket_id, body)
+
 
 def _wrap(port: Any, shop: Shop, name: str) -> Any:
     """The port as contracts see it: `fail_next` applies; the clock and None pass as they are."""

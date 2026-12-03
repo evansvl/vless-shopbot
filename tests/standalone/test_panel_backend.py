@@ -232,8 +232,9 @@ async def test_devices_are_listed_and_removed_in_the_panel(shop):
         ("example-hwid-2", "Android", "Example Phone"),
     ]
     assert devices[0].created_at is not None
-    await port.remove_device(SCOPE, sub, "example-hwid-1")
-    await port.remove_device(SCOPE, sub, "example-hwid-1")
+    # Without a panel provider the port deletes directly (row 3.3).
+    assert await port.remove_devices(SCOPE, sub, ["example-hwid-1"], False, "tg:shop:1") == "done"
+    assert await port.remove_devices(SCOPE, sub, ["example-hwid-1"], False, "tg:shop:1") == "done"
     assert [d.hwid for d in await port.devices(SCOPE, sub)] == ["example-hwid-2"]
     deletes = [call for call in server.calls if call[1].endswith("/delete")]
     assert deletes == [
@@ -248,7 +249,9 @@ async def test_no_devices_without_limit_or_panel_user(shop):
     server.add_device(42, "example-hwid-3")
     assert await port.devices(SCOPE, unlimited) == []
     assert await port.devices(SCOPE, unbound) == []
-    await port.remove_device(SCOPE, unbound, "example-hwid-3")
+    assert (
+        await port.remove_devices(SCOPE, unbound, ["example-hwid-3"], False, "tg:shop:2") == "done"
+    )
     assert server.calls == []
 
 
@@ -260,7 +263,7 @@ async def test_panel_outage_is_temporary(shop):
     with pytest.raises(TemporaryFailure):
         await port.devices(SCOPE, sub)
     with pytest.raises(TemporaryFailure):
-        await port.remove_device(SCOPE, sub, "example-hwid-4")
+        await port.remove_devices(SCOPE, sub, ["example-hwid-4"], False, "tg:shop:3")
     server.fail_devices = False
     assert [d.hwid for d in await port.devices(SCOPE, sub)] == ["example-hwid-4"]
 
@@ -286,3 +289,16 @@ async def test_the_client_follows_a_new_panel_address(shop):
     second = ctx.extra[panel.CLIENT_KEY][1]
     assert second is not first and first.client.is_closed
     assert str(second.client.base_url) == "https://panel2.example/api/"
+
+
+async def test_the_owners_ban_refuses_removal(shop):
+    ctx, server, port = shop
+    sub = add_subscription(ctx, panel_user_id=45)
+    server.add_device(45, "example-hwid-5")
+    with ctx.db.transaction() as session:
+        account = session.scalar(select(Account).where(Account.telegram_id == 900_001))
+        account.unlink_blocked = True
+    with pytest.raises(DomainError) as caught:
+        await port.remove_devices(SCOPE, sub, ["example-hwid-5"], False, "tg:shop:4")
+    assert caught.value.code == "device_unlink_blocked"
+    assert [d.hwid for d in await port.devices(SCOPE, sub)] == ["example-hwid-5"]

@@ -166,8 +166,32 @@ class StandaloneOutbox:
     ) -> None:
         """Queues the message to the customer once per customer and `request_key`."""
         check_scope(self.ctx, s)
+        _account_id(customer_id)
+        with temporary_errors():
+            await self.ctx.run(self.queue_customer_in, customer_id, message, request_key)
+
+    async def to_owner(self, s: ShopScope, event: OwnerEvent, request_key: str) -> None:
+        """Queues an event for the admin chat once per `request_key` (spec 2.6)."""
+        check_scope(self.ctx, s)
+        with temporary_errors():
+            await self.ctx.run(self.queue_owner_in, event, request_key)
+
+    # Queueing inside a transaction of the caller
+
+    def queue_customer_in(
+        self,
+        customer_id: str,
+        message: Outgoing,
+        request_key: str,
+        support_message_id: int | None = None,
+    ) -> None:
+        """`to_customer` synchronously; joins a transaction this context has open in the thread.
+
+        With `support_message_id` the sender records the outcome on that support message
+        (`support.delivery_in`, row 3.6a).
+        """
         account_id = _account_id(customer_id)
-        payload = {
+        payload: dict[str, Any] = {
             "to": "customer",
             "customer_id": customer_id,
             "request_key": request_key,
@@ -175,13 +199,13 @@ class StandaloneOutbox:
             "buttons": _buttons(message),
             "disable_preview": message.disable_preview,
         }
+        if support_message_id is not None:
+            payload["support_message_id"] = support_message_id
         key = f"outbox:customer:{account_id}:" + digest(request_key)
-        with temporary_errors():
-            await self.ctx.run(self._queue, key, account_id, payload)
+        self._queue(key, account_id, payload)
 
-    async def to_owner(self, s: ShopScope, event: OwnerEvent, request_key: str) -> None:
-        """Queues an event for the admin chat once per `request_key` (spec 2.6)."""
-        check_scope(self.ctx, s)
+    def queue_owner_in(self, event: OwnerEvent, request_key: str) -> None:
+        """`to_owner` synchronously; joins a transaction this context has open in the thread."""
         payload = {
             "to": "owner",
             "request_key": request_key,
@@ -191,8 +215,7 @@ class StandaloneOutbox:
                 "details": [list(pair) for pair in event.details],
             },
         }
-        with temporary_errors():
-            await self.ctx.run(self._queue, "outbox:owner:" + digest(request_key), None, payload)
+        self._queue("outbox:owner:" + digest(request_key), None, payload)
 
     def _queue(self, key: str, account_id: int | None, payload: dict[str, Any]) -> None:
         # Order of acceptance for the sender and the harness; the clock may stand still in tests.
@@ -368,9 +391,11 @@ class StandaloneOutbox:
                     if account is None or account.telegram_id is None:
                         row.state, row.last_error = FAILED, "recipient_missing"
                         _record_failed(session, row, moment)
+                        _support_delivery(session, row, moment)
                         continue
                     if account.telegram_notifications_blocked:
                         row.state, row.last_error = BLOCKED, "telegram_blocked"
+                        _support_delivery(session, row, moment)
                         continue
                     chat_id = account.telegram_id
                     generation = _activity(session, account.id)
@@ -452,6 +477,7 @@ class StandaloneOutbox:
                 _record_failed(session, row, moment)
             elif state == BLOCKED:
                 self._block(session, row, claim)
+            _support_delivery(session, row, moment)
 
     @staticmethod
     def _block(session: Session, row: Job, claim: _Claim) -> None:
@@ -468,6 +494,14 @@ class StandaloneOutbox:
             and _activity(session, account.id) == claim.generation
         ):
             account.telegram_notifications_blocked = True
+
+
+def _support_delivery(session: Session, row: Job, at: datetime) -> None:
+    """A final outcome of a support answer goes onto its message (row 3.6a)."""
+    if row.state in (SENT, BLOCKED, FAILED) and "support_message_id" in row.payload:
+        from .support import delivery_in
+
+        delivery_in(session, row.payload["support_message_id"], row.state, row.last_error, at)
 
 
 @dataclass(frozen=True)

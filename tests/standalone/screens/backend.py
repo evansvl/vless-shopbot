@@ -3,19 +3,33 @@
 Each shop is a fresh installation of `StandaloneHarness` with the clock at the snapshots'
 `NOW`; the standard tariffs are replaced by the snapshot tariffs, the documents point at the
 snapshot URLs and subscriptions are engine rows, as the running bot keeps them.
+
+Two stand-ins, for the engine paths that need the panel provider of a production `Commerce`
+(the harness runs a local test one):
+
+- «Сбросить ссылку» of a subscription the panel knows goes through the engine's
+  `credential_rotate`: `LinkResetStandIn` only checks the owner and records the request
+  (engine path: tests/standalone/test_store_new_link.py);
+- removing devices goes through the engine's moderated `revoke_devices`, which answers
+  «queued»: `PanelStandIn` deletes in the fake panel through the port's direct path, as the
+  worker would, and answers "pending" as production does (engine path:
+  tests/standalone/test_store_devices.py).
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 
 from core.screens.fixture import NOW, TARIFFS, SubscriptionSeed
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from sunrise_infrastructure.db import Order, Product, Setting
+from sunrise_infrastructure.db import Account, Order, PanelObservation, Product, Setting
 from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from vless_shopbot_core.models import ShopScope
+from vless_shopbot_core.errors import NotFound
+from vless_shopbot_core.models import ShopScope, SubscriptionExtras
+from vless_shopbot_core.ports import PanelBackend, Subscriptions
 
 from ..databases import Postgres
 from ..harness import ManualClock, StandaloneHarness
@@ -61,6 +75,13 @@ class StandaloneScreens:
                         presentation={"periods": periods, "sort_order": tariff.tier_level},
                     )
                 )
+        shop = self.harness.shop(scope)
+        built = self.harness.backends(scope)
+        shop.built = replace(
+            built,
+            subscriptions=LinkResetStandIn(built.subscriptions),
+            panel=PanelStandIn(built.panel),
+        )
         return scope
 
     async def set_legal(self, s: ShopScope, urls: dict[str, str]) -> None:
@@ -104,5 +125,85 @@ class StandaloneScreens:
         with self.harness.shop(s).db.transaction() as session:
             return session.scalar(select(Order.id).order_by(Order.created_at.desc()).limit(1))
 
+    async def add_device(self, s: ShopScope, subscription_id: str, hwid: str, model: str) -> None:
+        """The fake panel lists the device with this `deviceModel`, as Remnawave reports it."""
+        await self.harness.add_device(s, subscription_id, hwid)
+        shop = self.harness.shop(s)
+        with shop.db.transaction() as session:
+            user_id = session.get(SubscriptionRow, subscription_id).panel_user_id
+        device = next(d for d in shop.remnawave.devices[user_id] if d["hwid"] == hwid)
+        device["deviceModel"] = model
+
+    async def report_panel(
+        self, s: ShopScope, subscription_id: str, report: SubscriptionExtras
+    ) -> None:
+        """A panel observation row, as the provisioning worker writes it after reading the user."""
+        with self.harness.shop(s).db.transaction() as session:
+            session.add(
+                PanelObservation(
+                    subscription_id=subscription_id,
+                    kind="user",
+                    resource_id=f"screens:{subscription_id}",
+                    status="ACTIVE",
+                    traffic_bytes=report.traffic_bytes,
+                    traffic_limit_bytes=report.traffic_limit_bytes,
+                    observed_at=report.observed_at,
+                )
+            )
+
+    async def block_unlink(self, s: ShopScope, customer_id: str) -> None:
+        """The owner's moderation ban on removing devices (`v5_accounts.unlink_blocked`)."""
+        with self.harness.shop(s).db.transaction() as session:
+            session.get(Account, int(customer_id)).unlink_blocked = True
+
     def close(self) -> None:
         self.harness.close()
+
+
+class LinkResetStandIn:
+    """`Subscriptions` of the installation with a stand-in for the engine's link rotation."""
+
+    def __init__(self, inner: Subscriptions):
+        self.inner = inner
+        self.link_resets: list[tuple[str, str]] = []
+
+    async def list(self, s, customer_id):
+        return await self.inner.list(s, customer_id)
+
+    async def get(self, s, customer_id, subscription_id):
+        return await self.inner.get(s, customer_id, subscription_id)
+
+    async def connection(self, s, customer_id, subscription_id):
+        return await self.inner.connection(s, customer_id, subscription_id)
+
+    async def start_trial(self, s, customer_id, request_key):
+        return await self.inner.start_trial(s, customer_id, request_key)
+
+    async def request_new_link(self, s, customer_id, subscription_id, request_key):
+        if await self.inner.get(s, customer_id, subscription_id) is None:
+            raise NotFound()
+        if (subscription_id, request_key) not in self.link_resets:
+            self.link_resets.append((subscription_id, request_key))
+
+    async def claim(self, s, customer_id, old_link, request_key):
+        return await self.inner.claim(s, customer_id, old_link, request_key)
+
+    async def profile(self, s, customer_id):
+        return await self.inner.profile(s, customer_id)
+
+
+class PanelStandIn:
+    """`PanelBackend` of the installation that answers removals as the production engine does."""
+
+    def __init__(self, inner: PanelBackend):
+        self.inner = inner
+
+    async def request_sync(self, s, subscription_id):
+        await self.inner.request_sync(s, subscription_id)
+
+    async def devices(self, s, subscription):
+        return await self.inner.devices(s, subscription)
+
+    async def remove_devices(self, s, subscription, hwids, bulk, request_key):
+        await self.inner.remove_devices(s, subscription, hwids, bulk, request_key)
+        return "pending"

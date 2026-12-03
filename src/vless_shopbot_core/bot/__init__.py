@@ -25,7 +25,7 @@ should be tried.
 from __future__ import annotations
 
 import importlib
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
@@ -34,6 +34,7 @@ from aiogram import Router
 
 from ..conversations import MENU_TTL, Action, Expecting, OnAction, OnStable
 from ..middleware import UpdateContext
+from .menu import MainMenu
 
 __all__ = [
     "SCREEN_MODULES",
@@ -55,12 +56,20 @@ class ScreenDeps:
     menu_ttl: int = MENU_TTL
     options: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
     """Process-wide switches a later row may need, keyed `<module>.<name>`."""
+    menu: MainMenu = field(default_factory=MainMenu)
+    """Buttons of the main menu; a module adds its section in `register` (`bot.menu`)."""
+    views: dict[str, Callable[..., Awaitable[Any]]] = field(default_factory=dict)
+    """Screens a module lets other modules open, by name: `main` (`await view(ctx)`, row 3.2),
+    `banned` (the ban screen, `ShopApp` answers a banned customer with it), `subscription`
+    (`await view(ctx, subscription)`, row 3.3)."""
+    last: Router = field(default_factory=lambda: Router(name="shop.last"))
+    """Handlers tried after every screen: a button or message no screen takes (row 3.2)."""
 
 
 Register = Callable[[Router, ScreenDeps], None]
 """The `register` function of a screen module."""
 
-SCREEN_MODULES: tuple[str, ...] = ()
+SCREEN_MODULES: tuple[str, ...] = ("start", "subscriptions", "support", "info", "promo")
 """Screen modules of this package in routing order; rows 3.2-3.12 add theirs."""
 
 

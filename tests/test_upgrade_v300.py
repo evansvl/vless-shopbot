@@ -251,6 +251,42 @@ def test_two_parallel_upgrades_from_shop_0023_serialize(restored):
     assert_preserved(upgraded)
 
 
+def test_shop_0028_numbers_the_subscriptions_and_starts_the_counters(restored):
+    """Every fca70ae subscription becomes #1; a customer with one counts on from 2 (plan 6.1)."""
+    upgrade(restored)
+    with restored.connect() as connection:
+        seqs = connection.execute(text("SELECT seq FROM v5_subscriptions")).scalars().all()
+        counters = dict(
+            connection.execute(
+                text(
+                    "SELECT a.id, a.next_subscription_seq FROM v5_accounts a"
+                    " WHERE EXISTS (SELECT 1 FROM v5_subscriptions s WHERE s.account_id = a.id)"
+                )
+            ).all()
+        )
+        others = set(
+            connection.execute(
+                text(
+                    "SELECT a.next_subscription_seq FROM v5_accounts a WHERE NOT EXISTS"
+                    " (SELECT 1 FROM v5_subscriptions s WHERE s.account_id = a.id)"
+                )
+            ).scalars()
+        )
+        unique = connection.execute(
+            text(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+                " WHERE conname = 'uq_v5_subscriptions_account_seq'"
+            )
+        ).scalar()
+        old = connection.execute(
+            text("SELECT count(*) FROM pg_constraint WHERE conname = 'uq_subscription_account'")
+        ).scalar()
+    assert len(seqs) == 4 and set(seqs) == {1}
+    assert len(counters) == 4 and set(counters.values()) == {2}
+    assert others <= {1}
+    assert unique == "UNIQUE (account_id, seq)" and old == 0
+
+
 def test_settings_and_subscription_are_readable_after_upgrade(restored, monkeypatch):
     from shop_bot.core.config import get_settings
     from shop_bot.port.commerce import Commerce

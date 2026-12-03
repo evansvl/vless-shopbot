@@ -11,15 +11,15 @@ secondary discount, promo code, cap, bonus cap, method discount, minimum payment
 snapshot in `v5_quotes`; its fulfilment applies the order. The port translates the snapshot into
 the core `Quote`, a line per amount the engine itemises, and keeps it in the snapshot under
 `core`, where `stored_quote_in` reads it back for `Payments` (row 2.3). The port prices nothing
-itself. What the engine cannot do yet is refused until `vless_shopbot_core.pricing` (row 3.4):
+itself. Devices follow spec 3.3 in the engine (`device_pricing`, plan 10.14): a purchase or a
+renewal asks for `included + extra_devices` devices, a renewal with another number changes the
+running term at once (more devices are paid for its rest, fewer are not refunded), a tariff change
+keeps the extra devices the new tariff sells and holds until `expires_at`, prepaid renewals
+included. A purchase while the customer has subscriptions adds another one (shop_0028). Refused:
 
-- extra devices on a new purchase (`devices_unavailable`) and another number of devices on a
-  renewal (`devices_change_unavailable`): the engine keeps the subscription's limit;
-- a tariff change to a tariff with another number of included devices, or one its
-  `eligibility` forbids (`tier_change_unavailable`; such tariffs are not listed for change);
+- a change its `eligibility` forbids (`tier_change_unavailable`; such tariffs are not listed);
 - a change or extra devices the engine cannot value (`valuation_unknown`, for example a trial or
-  a gift without a paid segment);
-- a second subscription: a purchase while the customer has one (`subscription_exists`).
+  a gift without a paid segment).
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from sqlalchemy import select
 from sunrise_infrastructure.commerce import subscription_display_name
 from sunrise_infrastructure.db import Product
 from sunrise_infrastructure.db import Quote as QuoteRow
+from sunrise_infrastructure.device_pricing import DEVICE_LIMIT
 from vless_shopbot_core.errors import (
     Conflict,
     DomainError,
@@ -294,6 +295,16 @@ class StandaloneCatalog:
                     moved["future_shift_seconds"] = int(
                         moved["future_shift_seconds"] + shift.total_seconds()
                     )
+                if moved.get("segment_changes"):
+                    # Later segments of a downgrade follow the new end of the active one.
+                    moved["segment_changes"] = [
+                        change
+                        | {
+                            key: (datetime.fromisoformat(change[key]) + shift).isoformat()
+                            for key in ("starts_at", "ends_at")
+                        }
+                        for change in moved["segment_changes"]
+                    ]
                 snapshot["basis"] = moved
         row.expires_at = now + ENGINE_TTL
         quote = replace(quote, expires_at=row.expires_at)
@@ -331,11 +342,20 @@ class StandaloneCatalog:
     def _engine_quote(self, account_id: int, arguments: dict[str, Any], method: str | None):
         """`Commerce.quote` with the store's arguments; a quote without a method is a preview."""
         engine = self.store.engine
+        arguments = dict(arguments)
+        devices, additional = arguments.pop("devices", None), arguments.pop("additional", False)
+        by_spec = arguments.pop("devices_by_spec", devices is not None)
         subscription_id = arguments.get("subscription_id")
         if subscription_id and arguments["action"] in ("renew", "upgrade", "downgrade", "devices"):
             engine._refresh_for_price(account_id, subscription_id)
         return engine._quote_from_verified_observation(
-            account_id, **arguments, payment_method=method, method_preview=method is None
+            account_id,
+            **arguments,
+            payment_method=method,
+            method_preview=method is None,
+            devices=devices,
+            additional=additional,
+            devices_by_spec=by_spec,
         )
 
     @property
@@ -371,21 +391,15 @@ class StandaloneCatalog:
                 or (request.tariff_id is not None and request.tariff_id != product_id)
             ):
                 raise NotFound("Тариф или срок не найден.")
-            if request.purpose == "new" and request.extra_devices:
-                raise InvalidInput(
-                    "Доп. устройства покупаются после оплаты подписки.", code="devices_unavailable"
-                )
             if current is not None and request.purpose == "renew" and current is not tariff:
                 raise InvalidInput("Продление идёт по тарифу подписки.", code="tariff_mismatch")
-            if sub is not None and request.purpose == "renew":
-                extras = max(0, limit - tariff.group.devices.included)
-                if request.extra_devices != extras:
-                    # The engine renews with the subscription's limit (until row 3.4).
-                    raise InvalidInput(
-                        "Число устройств при продлении пока не меняется.",
-                        code="devices_change_unavailable",
-                    )
             action = "purchase" if request.purpose == "new" else "renew"
+            extra = request.extra_devices
+            if extra is None:
+                # Not chosen: a renewal keeps the extra devices the tariff still sells (spec 3.3).
+                devices = tariff.group.devices
+                keep = max(0, limit - devices.included) if sub is not None else 0
+                extra = min(keep, DEVICE_LIMIT - devices.included) if tariff.sells_devices else 0
             return _Plan(
                 action,
                 {
@@ -394,6 +408,10 @@ class StandaloneCatalog:
                     "action": action,
                     "subscription_id": request.subscription_id,
                     "bonus_amount": bonus,
+                    # Spec 3.3: the included devices plus the extra ones chosen.
+                    "devices": tariff.group.devices.included + extra,
+                    # A purchase next to the customer's subscriptions adds one (shop_0028).
+                    "additional": action == "purchase",
                 },
                 tariff.group.devices.included,
                 limit,
@@ -427,6 +445,8 @@ class StandaloneCatalog:
                 "subscription_id": sub.id,
                 "extra_devices": extra,
                 "bonus_amount": bonus,
+                # The core warns before payment that fewer devices remain (spec 3.3).
+                "devices_by_spec": True,
             },
             tariff.group.devices.included,
             limit,
@@ -434,14 +454,11 @@ class StandaloneCatalog:
 
 
 def changeable(current: Tariff, target: Tariff) -> bool:
-    """Whether the engine can move a subscription from `current` to `target` (spec 4.4).
-
-    Another level, allowed by the target's `eligibility` (`allow_upgrade`, `allow_downgrade`),
-    and the same included devices: the engine keeps the paid segment's device count, so a change
-    of the included number (spec 4.4: new included plus carried extras) waits for row 3.4.
-    """
+    """Whether a subscription may move from `current` to `target` (spec 4.4): another level,
+    allowed by the target's `eligibility` (`allow_upgrade`, `allow_downgrade`). Devices follow
+    the change by spec 3.3 in the engine (`device_pricing.carried_devices`)."""
     old, new = current.group, target.group
-    if new.tier_level == old.tier_level or new.devices.included != old.devices.included:
+    if new.tier_level == old.tier_level:
         return False
     flag = "allow_upgrade" if new.tier_level > old.tier_level else "allow_downgrade"
     return target.eligibility.get(flag, True) is not False
@@ -498,9 +515,11 @@ def translate(found: Mapping[str, Any], request: QuoteRequest, plan: _Plan, sett
             lines.append(QuoteLine(kind=kind_, amount_kop=amount, detail=detail))
 
     base, devices = kop(found.get("base_amount", "0")), kop(found.get("device_amount") or "0")
+    midterm = kop(found.get("device_midterm_amount") or "0")
     if kind in ("purchase", "renewal"):
-        lines.append(QuoteLine(kind="base", amount_kop=base - devices))
+        lines.append(QuoteLine(kind="base", amount_kop=base - devices - midterm))
         line("devices", devices)
+        line("devices_midterm", midterm)  # more devices for the rest of the term (spec 3.3)
         line("period_discount", -kop(found.get("period_discount_amount", "0")))
         source = (found.get("selected_secondary") or {}).get("source", "")
         secondary = "welcome" if source == "referral_welcome" else "discount"
@@ -518,9 +537,11 @@ def translate(found: Mapping[str, Any], request: QuoteRequest, plan: _Plan, sett
         extra = request.extra_devices
     else:
         extra = max(0, limit - plan.included)
-    warnings = ()
+    warnings: tuple[str, ...] = ()
     if plan.current_limit and limit < plan.current_limit:
         warnings = ("device_limit_decreases",)
+        if kind == "renewal" and found.get("device_change") is not None:
+            warnings += ("no_refund_for_fewer_devices",)  # fewer devices at once (spec 3.3)
     stars = None
     if request.method == "stars":
         rate = settings.payments.stars_rate

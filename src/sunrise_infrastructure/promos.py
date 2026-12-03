@@ -35,6 +35,7 @@ from .db import (
     Setting,
     Subscription,
     now,
+    take_subscription_seq,
     uid,
 )
 
@@ -710,7 +711,11 @@ class Promos:
                     active[0]
                     if active
                     else session.scalar(
-                        select(Subscription).where(Subscription.account_id == account.id).with_for_update()
+                        select(Subscription)
+                        .where(Subscription.account_id == account.id)
+                        .order_by(Subscription.seq.desc())
+                        .limit(1)
+                        .with_for_update()
                     )
                 )
             c._promo(session, account.id, normalized, "renew" if sub else "purchase")
@@ -784,8 +789,16 @@ class Promos:
                     "panel_mappings": {p.id: p.internal_squad_uuid for p in session.scalars(select(Product))},
                     "panel_configuration": c._setting(session, "panel_mapping", {}),
                 }
+                seq = take_subscription_seq(session, account.id)
+                if seq is None:
+                    raise DomainError(
+                        "subscription_seq_exhausted",
+                        "Новую подписку оформить нельзя: достигнут предел числа подписок.",
+                        409,
+                    )
                 sub = Subscription(
                     account_id=account.id,
+                    seq=seq,
                     product_id=product.id,
                     devices_limit=product.included_devices,
                     environment="live" if c.live else "local_test" if c.local_test else "sandbox",

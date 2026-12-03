@@ -68,21 +68,25 @@ class ShopApp:
         strict: bool = False,
     ):
         """`screens` defaults to `bot.default_screens()`. `extra_routers` (standalone admin,
-        cabinet login) are tried before the screens and get the same `ctx`. `strict` (tests)
-        turns misuse of the context, such as a lost callback answer, into an error."""
+        cabinet login) are tried before the screens and get the same `ctx`. `on_banned` defaults
+        to the `banned` view of the screens (row 3.2). `strict` (tests) turns misuse of the
+        context, such as a lost callback answer, into an error."""
         self.storage = storage
         self._dispatcher = Dispatcher(
             storage=storage, events_isolation=events_isolation or SimpleEventIsolation()
         )
+        deps = ScreenDeps(menu_ttl=menu_ttl, **({"options": options} if options else {}))
+        shop = Router(name="shop")
+        for register in default_screens() if screens is None else screens:
+            register(shop, deps)
+        shop.include_router(deps.last)
+        if on_banned is None:
+            on_banned = deps.views.get("banned")
         self._dispatcher.update.outer_middleware(
             ShopMiddleware(resolve, menu_ttl=menu_ttl, on_banned=on_banned, strict=strict)
         )
         for router in extra_routers:
             self._dispatcher.include_router(router)
-        deps = ScreenDeps(menu_ttl=menu_ttl, **({"options": options} if options else {}))
-        shop = Router(name="shop")
-        for register in default_screens() if screens is None else screens:
-            register(shop, deps)
         self._dispatcher.include_router(shop)
 
     @property

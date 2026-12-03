@@ -17,7 +17,7 @@
 `SettingsEditor.save` записывают одно и то же; `Payments.settle` и `mark_refunded` идемпотентны
 по id платежа и `tg_charge_id`; `MerchantGateway.request_invoice` и `request_check` по id платежа
 (повторная проверка ставит ту же задачу или снова спрашивает провайдера, а оплату записывает
-`settle`); `request_sync`, `remove_device` и `Jobs.schedule` по своей записи.
+`settle`); `request_sync` и `Jobs.schedule` по своей записи.
 
 Имена методов не повторяются между портами `Backends`: один объект может реализовать все порты.
 
@@ -45,6 +45,7 @@ from .models import (
     ConnectionInfo,
     Customer,
     Device,
+    DeviceRemoval,
     InvoiceState,
     JobRequest,
     LedgerPage,
@@ -70,6 +71,7 @@ from .models import (
     Settlement,
     ShopScope,
     Subscription,
+    SubscriptionExtras,
     TariffGroup,
     TgUser,
     Ticket,
@@ -104,6 +106,7 @@ __all__ = [
     "SettingsEditor",
     "SettingsSource",
     "Storefront",
+    "SubscriptionExtrasSource",
     "Subscriptions",
     "SupportDesk",
 ]
@@ -306,8 +309,20 @@ class PanelBackend(Protocol):
     async def devices(self, s: S, subscription: Subscription) -> list[Device]:
         """Устройства подписки с лимитом, прямым вызовом панели (план 3.3, spec 5.6)."""
 
-    async def remove_device(self, s: S, subscription: Subscription, hwid: str) -> None:
-        """Удаляет устройство подписки в панели (план 3.3, spec 5.6)."""
+    async def remove_devices(
+        self, s: S, subscription: Subscription, hwids: list[str], bulk: bool, request_key: str
+    ) -> DeviceRemoval:
+        """Removes the devices («Отключить все»: `bulk`), done or queued; the owner's ban: `Forbidden` code device_unlink_blocked (план 3.3, spec 5.6)."""
+
+
+@runtime_checkable
+class SubscriptionExtrasSource(Protocol):
+    """Only where the backend keeps it (row 3.3): standalone; hosted leaves the port out."""
+
+    async def subscription_extras(
+        self, s: S, customer_id: str, subscription_id: str
+    ) -> SubscriptionExtras:
+        """The panel's last report of the subscription; foreign: `NotFound` (план 3.3)."""
 
 
 @runtime_checkable
@@ -366,6 +381,7 @@ class Backends:
     balance: Balance
     promos: Promos | None = None
     referrals: Referrals | None = None
+    extras: SubscriptionExtrasSource | None = None
 
     def __post_init__(self) -> None:
         for item in fields(self):

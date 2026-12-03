@@ -81,8 +81,8 @@ async def seed(shop: Shop) -> None:
                     tier_level=tariff.tier_level,
                     price=monthly,
                     currency="RUB",
-                    # One number of included devices for all tariffs: the engine changes a tariff
-                    # only between equal ones until row 3.4 (`catalog.changeable`).
+                    # One number of included devices for all tariffs, as the existing tests
+                    # expect; tests of other numbers set them (`test_store_gaps.py`).
                     included_devices=data.TARIFFS[0].devices.included,
                     extra_device_price=Decimal(tariff.devices.extra_price_kop or 0) / 100,
                     internal_squad_uuid=SQUADS[tariff.id],

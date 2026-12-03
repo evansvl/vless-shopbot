@@ -14,6 +14,7 @@ the installation switches off):
     balance.make(ctx)   -> Balance                                                   row 2.6
     referrals.make(ctx) -> Referrals | None                                          row 2.6
     support.make(ctx)   -> SupportDesk                                               row 3.6a
+    store.card.make(ctx) -> SubscriptionExtrasSource                                 row 3.3
 
 The `Clock` port is `ctx.clock`. Until a module exists its ports are stubs that raise
 `NotYetImplemented`. Modules are imported lazily; an import error inside an existing module is
@@ -42,6 +43,7 @@ from vless_shopbot_core.ports import (
     SettingsEditor,
     SettingsSource,
     Storefront,
+    SubscriptionExtrasSource,
     Subscriptions,
     SupportDesk,
 )
@@ -93,6 +95,7 @@ MODULES: tuple[Module, ...] = (
     Module("balance", "2.6", (("balance", Balance),)),
     Module("referrals", "2.6", (("referrals", Referrals),)),
     Module("support", "3.6a", (("support_desk", SupportDesk),)),
+    Module("store.card", "3.3", (("extras", SubscriptionExtrasSource),)),
 )
 
 

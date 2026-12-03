@@ -26,7 +26,7 @@ hooks that stand for provider events and owner actions (`provider_event`, `decid
 """
 
 from ... import PORTS_VERSION
-from . import customers, delivery, money, money_rules, payments, shop, subscriptions
+from . import customers, delivery, extras, money, money_rules, payments, shop, subscriptions
 from ._support import REGISTRY, Contract, NotApplicable, failure_line, raises
 from .harness import Harness, Sent
 
@@ -45,7 +45,7 @@ __all__ = [
 ]
 
 # The modules register their contracts on import.
-_MODULES = (customers, delivery, money, money_rules, payments, shop, subscriptions)
+_MODULES = (customers, delivery, extras, money, money_rules, payments, shop, subscriptions)
 
 
 def by_port() -> dict[str, tuple[Contract, ...]]:
