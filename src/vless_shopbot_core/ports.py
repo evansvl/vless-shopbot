@@ -242,9 +242,15 @@ class Referrals(Protocol):
         """Заявка в работе или последняя решённая, для экрана рефералки (spec 4.14)."""
 
     async def request_withdrawal(
-        self, s: S, customer_id: str, method: PayoutMethod, amount_kop: int, request_key: str
+        self,
+        s: S,
+        customer_id: str,
+        method: PayoutMethod,
+        amount_kop: int,
+        details_seen: datetime,
+        request_key: str,
     ) -> WithdrawalRequest:
-        """Holds the amount and creates a pending request; one already in work: `Conflict`, no saved details of the method or below its minimum: `InvalidInput`, short of funds: `InsufficientFunds`; tells the owner once with `OwnerEvent` withdrawal_requested, in the same transaction (spec 4.14)."""
+        """Holds the amount and creates a pending request; one already in work: `Conflict`, no saved details of the method or below its minimum: `InvalidInput`, short of funds: `InsufficientFunds`; details saved since `details_seen` (their `PayoutDetailsHint.updated_at` on the confirm screen): `Conflict` code payout_details_changed; a repeat by key gives the first result before any check; tells the owner once with `OwnerEvent` withdrawal_requested, in the same transaction (spec 4.14)."""
 
     async def cancel_withdrawal(
         self, s: S, customer_id: str, withdrawal_id: str, request_key: str

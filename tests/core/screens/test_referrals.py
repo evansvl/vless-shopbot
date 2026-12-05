@@ -18,6 +18,7 @@ from vless_shopbot_core.callbacks import stable_callback
 from vless_shopbot_core.errors import TemporaryFailure
 from vless_shopbot_core.models import TgUser
 from vless_shopbot_core.money.referrals import JournalEntry
+from vless_shopbot_core.testing.contracts._support import withdraw
 from vless_shopbot_core.texts import render
 
 from .fixture import BOT_USERNAME, UID, Fixture, MemoryScreens
@@ -141,8 +142,8 @@ async def withdrawal_block_flow(backend) -> None:
         text, _ = await open_section(world, "Профиль")
         assert "💰 <b>Реферальный баланс: </b>500,00 ₽" in text
         assert "🏦 <b>Счета для вывода: </b>Банковская карта · •••• 1111" in text
-        request = await referrals.request_withdrawal(
-            world.scope, customer, "card", 20_000, "tg:example:withdrawal"
+        request = await withdraw(
+            referrals, world.scope, customer, "card", 20_000, "tg:example:withdrawal"
         )
         text, _ = await open_section(world)
         assert "💰 <b>Реферальный баланс: </b>300,00 ₽" in text

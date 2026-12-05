@@ -100,6 +100,7 @@ class ReferralPorts(Ledgers):
         customer_id: str,
         method: PayoutMethod,
         amount_kop: int,
+        details_seen: datetime,
         request_key: str,
     ) -> WithdrawalRequest:
         """Holds the amount and creates a pending request; one at a time (spec 4.14)."""
@@ -117,6 +118,8 @@ class ReferralPorts(Ledgers):
                 balance_kop=self._referral_balance(shop, customer_id),
                 settings=shop.settings.referrals.withdrawal,
                 has_details=saved is not None,
+                details_updated_at=saved[2] if saved is not None else None,
+                details_seen=details_seen,
                 has_pending=any(
                     owner == customer_id and w.status == "pending"
                     for owner, w in shop.withdrawals.values()

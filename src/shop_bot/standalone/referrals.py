@@ -483,13 +483,14 @@ class StandaloneReferrals:
         customer_id: str,
         method: PayoutMethod,
         amount_kop: int,
+        details_seen: datetime,
         request_key: str,
     ) -> WithdrawalView:
         """Holds the amount and opens a request; one in work at a time (spec 4.14)."""
         self._own(s)
         settings = (await self.ctx.settings()).settings.referrals.withdrawal
         view, _ = await self.payments._run(
-            self._request, customer_id, method, amount_kop, request_key, settings
+            self._request, customer_id, method, amount_kop, request_key, settings, details_seen
         )
         return view
 
@@ -578,6 +579,7 @@ class StandaloneReferrals:
         amount_kop: int,
         request_key: str,
         settings: Any,
+        details_seen: datetime,
     ) -> tuple[WithdrawalView, int]:
         now = self.ctx.clock.now()
         with self.ctx.transaction() as session:
@@ -613,6 +615,8 @@ class StandaloneReferrals:
                 settings=settings,
                 has_details=detail is not None,
                 has_pending=bool(pending),
+                details_updated_at=detail.updated_at if detail is not None else None,
+                details_seen=details_seen,
             )
             assert detail is not None
             row = WithdrawalRequest(

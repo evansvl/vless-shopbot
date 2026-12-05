@@ -36,10 +36,12 @@ from ._support import (
     new_quote,
     open_payment,
     raises,
+    withdraw,
 )
 from .harness import Harness
 
 CARD = "4111 1111 1111 1111"
+OTHER_CARD = "5555 5555 5555 4444"  # another Luhn-valid test number
 LEFT_KOP = 100_000  # what stays on a balance after paying an order, whatever the order costs
 
 
@@ -288,7 +290,7 @@ async def _withdrawal_ready(h: Harness, credit: int):
 @contract("Referrals")
 async def withdrawal_decisions_leave_pending_once(h: Harness) -> None:
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     results = await asyncio.gather(
         h.decide_withdrawal(s, request.id, "paid"),
         referrals.cancel_withdrawal(s, c.id, request.id, key(s)),
@@ -308,7 +310,7 @@ async def withdrawal_decisions_leave_pending_once(h: Harness) -> None:
 @contract("Referrals")
 async def a_rejected_withdrawal_releases_the_hold(h: Harness) -> None:
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     assert await _referral(b, s, c) == 30_000
     await h.decide_withdrawal(s, request.id, "reject", "Реквизиты не подходят")
     shown = await referrals.withdrawal(s, c.id)
@@ -329,13 +331,13 @@ async def a_new_withdrawal_tells_the_owner_once(h: Harness) -> None:
     """The owner hears of each new request once: not of a repeat, not of a refusal (spec 4.14)."""
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
     with raises(InvalidInput):
-        await referrals.request_withdrawal(s, c.id, "card", 1, key(s))
+        await withdraw(referrals, s, c.id, "card", 1, key(s))
     assert await _owner_events(h, s, "withdrawal_requested") == [], "a refused request"
     request_key = key(s)
-    await referrals.request_withdrawal(s, c.id, "card", 20_000, request_key)
-    await referrals.request_withdrawal(s, c.id, "card", 20_000, request_key)
+    await withdraw(referrals, s, c.id, "card", 20_000, request_key)
+    await withdraw(referrals, s, c.id, "card", 20_000, request_key)
     with raises(Conflict):
-        await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+        await withdraw(referrals, s, c.id, "card", 10_000, key(s))
     assert len(await _owner_events(h, s, "withdrawal_requested")) == 1
 
 
@@ -343,15 +345,15 @@ async def a_new_withdrawal_tells_the_owner_once(h: Harness) -> None:
 async def a_withdrawal_decision_tells_the_customer_once(h: Harness) -> None:
     """«Выплачено» and «Отказ» reach the customer with the amount; their own cancel does not."""
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
-    first = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    first = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     await h.decide_withdrawal(s, first.id, "paid")
     told = await _told(h, s, c)
     assert len(told) == 1 and "200,00 ₽" in told[0]
-    second = await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    second = await withdraw(referrals, s, c.id, "card", 10_000, key(s))
     await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
     told = await _told(h, s, c)
     assert len(told) == 2 and "Карта другого человека" in told[1] and "100,00 ₽" in told[1]
-    third = await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    third = await withdraw(referrals, s, c.id, "card", 10_000, key(s))
     await referrals.cancel_withdrawal(s, c.id, third.id, key(s))
     with raises(Stale):
         await h.decide_withdrawal(s, third.id, "paid")
@@ -362,7 +364,7 @@ async def a_withdrawal_decision_tells_the_customer_once(h: Harness) -> None:
 async def a_lost_decision_notice_is_sent_on_retry(h: Harness) -> None:
     """A decision whose notice failed is retried by the owner: one transition, one notice."""
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     await h.fail_next(s, "to_customer")
     try:
         await h.decide_withdrawal(s, request.id, "paid")
@@ -379,10 +381,10 @@ async def a_lost_decision_notice_is_sent_on_retry(h: Harness) -> None:
 async def a_repeated_decision_tells_nothing_new(h: Harness) -> None:
     """The same decision again changes nothing; another reason for a rejection is stale."""
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
-    first = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    first = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     await h.decide_withdrawal(s, first.id, "paid")
     await h.decide_withdrawal(s, first.id, "paid")
-    second = await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    second = await withdraw(referrals, s, c.id, "card", 10_000, key(s))
     await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
     await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
     with raises(Stale):
@@ -397,7 +399,7 @@ async def a_repeated_decision_tells_nothing_new(h: Harness) -> None:
 async def a_cancelled_withdrawal_tells_the_owner(h: Harness) -> None:
     """The owner hears of the customer's cancel, so a cancelled request is not paid by hand."""
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     cancel_key = key(s)
     await referrals.cancel_withdrawal(s, c.id, request.id, cancel_key)
     await referrals.cancel_withdrawal(s, c.id, request.id, cancel_key)
@@ -405,17 +407,34 @@ async def a_cancelled_withdrawal_tells_the_owner(h: Harness) -> None:
 
 
 @contract("Referrals")
+async def withdrawal_refuses_details_changed_since_confirm(h: Harness) -> None:
+    """The request goes only to the account the customer was shown (row 3.11, spec 4.14)."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    [shown] = await referrals.payout_details(s, c.id)
+    await h.advance(timedelta(seconds=1))
+    await referrals.save_payout_details(s, c.id, "card", OTHER_CARD)
+    with raises(Conflict) as refused:
+        await referrals.request_withdrawal(s, c.id, "card", 20_000, shown.updated_at, key(s))
+    assert refused.value.code == "payout_details_changed"
+    assert await referrals.withdrawal(s, c.id) is None
+    assert await _referral(b, s, c) == 50_000
+    [now] = await referrals.payout_details(s, c.id)
+    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, now.updated_at, key(s))
+    assert request.details_hint == now.hint and now.hint.endswith("4444")
+
+
+@contract("Referrals")
 async def the_referral_balance_follows_every_operation(h: Harness) -> None:
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
     invited = await customer(h, s, start=f"ref_{c.ref_code}")
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     await h.decide_withdrawal(s, request.id, "reject", "Реквизиты не подходят")
     payment, _ = await buy(h, s, invited)
     amount = payment.amount_kop or 0
     reward = share(amount, (await _percents(b, s, c))[0])
     part = amount // 4
     await h.provider_event(s, payment.id, "refund", "re_example_1", part)
-    second = await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    second = await withdraw(referrals, s, c.id, "card", 10_000, key(s))
     await h.decide_withdrawal(s, second.id, "paid")
     expected = 50_000 + reward - reward * part // amount - 10_000
     assert await _referral(b, s, c) == expected
@@ -1033,7 +1052,7 @@ async def money_calls_with_a_foreign_scope_are_not_found(h: Harness) -> None:
     assert b.referrals is not None
     await b.referrals.save_payout_details(s, referrer.id, "card", CARD)
     await h.credit_referral(s, referrer.id, 50_000)
-    request = await b.referrals.request_withdrawal(s, referrer.id, "card", 20_000, key(s))
+    request = await withdraw(b.referrals, s, referrer.id, "card", 20_000, key(s))
     quote = await new_quote(b, s, referrer.id)
 
     other, ob = await _shop(h, balance=True)
@@ -1061,7 +1080,7 @@ async def money_calls_with_a_foreign_scope_are_not_found(h: Harness) -> None:
         ),
         lambda: ob.balance.pay(other, referrer.id, quote.id, key(other)),
         lambda: ob.balance.history(other, referrer.id),
-        lambda: ob.referrals.request_withdrawal(other, referrer.id, "card", 10_000, key(other)),
+        lambda: withdraw(ob.referrals, other, referrer.id, "card", 10_000, key(other)),
         lambda: ob.referrals.payout_details(other, referrer.id),
         lambda: ob.referrals.save_payout_details(other, referrer.id, "card", CARD),
         lambda: ob.payments.mark_refunded(other, stars.id, charge),
@@ -1088,7 +1107,7 @@ async def a_withdrawal_flags_a_self_invite(h: Harness) -> None:
     await h.set_payer(s, payment.id, referrer.tg_user_id or 0)
     await b.referrals.save_payout_details(s, referrer.id, "card", CARD)
     await h.credit_referral(s, referrer.id, 50_000)
-    request = await b.referrals.request_withdrawal(s, referrer.id, "card", 20_000, key(s))
+    request = await withdraw(b.referrals, s, referrer.id, "card", 20_000, key(s))
     assert "self_invite" in request.flags, request.flags
     shown = await b.referrals.withdrawal(s, referrer.id)
     assert shown is not None and "self_invite" in shown.flags

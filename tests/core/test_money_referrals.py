@@ -609,6 +609,18 @@ def test_request_needs_a_method_still_enabled():
     assert _hold(settings=only_sbp, method="sbp").kind == "hold"
 
 
+def test_a_hold_needs_the_details_the_customer_was_shown():
+    """Row 3.11: details saved again after the confirm screen refuse the request."""
+    shown = NOW - timedelta(minutes=5)
+    with pytest.raises(Conflict) as caught:
+        _hold(details_updated_at=NOW, details_seen=shown)
+    assert caught.value.code == "payout_details_changed"
+    assert _hold(details_updated_at=shown, details_seen=shown).kind == "hold"
+    with pytest.raises(Conflict) as pending:
+        _hold(details_updated_at=NOW, details_seen=shown, has_pending=True)
+    assert pending.value.code == "withdrawal_pending"
+
+
 def test_paid_is_status_only_and_reject_or_cancel_release():
     assert _decide("pending", "paid").entry is None
     assert _decide("pending", "paid").status == "paid"

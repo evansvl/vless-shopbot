@@ -16,7 +16,7 @@ from ...errors import (
     TemporaryFailure,
 )
 from ...models import Settlement, TopupRequest, WithdrawalRequest
-from ._support import capability, contract, customer, fact, key, new_quote, raises
+from ._support import capability, contract, customer, fact, key, new_quote, raises, withdraw
 from .harness import Harness
 
 TOPUP_KOP = 100_000
@@ -256,7 +256,7 @@ async def _referral_ready(h: Harness, credit: int):
 async def withdrawal_without_funds_is_refused(h: Harness) -> None:
     s, b, referrals, c = await _referral_ready(h, 15_000)
     with raises(InsufficientFunds) as caught:
-        await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+        await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     error = caught.value
     assert isinstance(error, InsufficientFunds) and error.shortfall_kop == 5_000
     assert (await referrals.info(s, c.id)).referral_balance_kop == 15_000
@@ -267,15 +267,13 @@ async def withdrawal_without_funds_is_refused(h: Harness) -> None:
 async def withdrawal_holds_and_cancel_releases(h: Harness) -> None:
     s, b, referrals, c = await _referral_ready(h, 50_000)
     request_key = key(s)
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, request_key)
+    request = await withdraw(referrals, s, c.id, "card", 20_000, request_key)
     assert (request.status, request.amount_kop, request.method) == ("pending", 20_000, "card")
     assert request.details_hint.endswith("1111")
-    assert (await referrals.request_withdrawal(s, c.id, "card", 20_000, request_key)).id == (
-        request.id
-    )
+    assert (await withdraw(referrals, s, c.id, "card", 20_000, request_key)).id == (request.id)
     assert (await referrals.info(s, c.id)).referral_balance_kop == 30_000
     with raises(Conflict):
-        await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+        await withdraw(referrals, s, c.id, "card", 10_000, key(s))
     shown = await referrals.withdrawal(s, c.id)
     assert shown is not None and shown.id == request.id
     cancel_key = key(s)
@@ -294,7 +292,7 @@ async def withdrawal_of_another_customer_is_not_found(h: Harness) -> None:
     s, b, referrals, c = await _referral_ready(h, 50_000)
     other = await h.new_shop()
     intruder = await customer(h, s)
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     with raises(NotFound):
         await referrals.cancel_withdrawal(s, intruder.id, request.id, key(s))
     other_referrals = h.backends(other).referrals
@@ -311,8 +309,8 @@ async def withdrawal_of_another_customer_is_not_found(h: Harness) -> None:
 async def concurrent_withdrawals_hold_once(h: Harness) -> None:
     s, b, referrals, c = await _referral_ready(h, 50_000)
     results = await asyncio.gather(
-        referrals.request_withdrawal(s, c.id, "card", 20_000, key(s)),
-        referrals.request_withdrawal(s, c.id, "card", 20_000, key(s)),
+        withdraw(referrals, s, c.id, "card", 20_000, key(s)),
+        withdraw(referrals, s, c.id, "card", 20_000, key(s)),
         return_exceptions=True,
     )
     made = [r for r in results if isinstance(r, WithdrawalRequest)]
@@ -325,9 +323,9 @@ async def concurrent_withdrawals_hold_once(h: Harness) -> None:
 async def withdrawal_needs_saved_details_and_the_minimum(h: Harness) -> None:
     s, b, referrals, c = await _referral_ready(h, 50_000)
     with raises(InvalidInput):
-        await referrals.request_withdrawal(s, c.id, "sbp", 20_000, key(s))
+        await withdraw(referrals, s, c.id, "sbp", 20_000, key(s))
     with raises(InvalidInput):
-        await referrals.request_withdrawal(s, c.id, "card", 5_000, key(s))
+        await withdraw(referrals, s, c.id, "card", 5_000, key(s))
     assert await referrals.withdrawal(s, c.id) is None
     assert (await referrals.info(s, c.id)).referral_balance_kop == 50_000
 
@@ -348,6 +346,6 @@ async def leftovers_stay_withdrawable_with_withdrawal_off(h: Harness) -> None:
     await h.store_raw_setting(s, "referrals.withdrawal.enabled", False)
     info = await referrals.info(s, c.id)
     assert info.payout == "bonus" and info.referral_balance_kop == 50_000
-    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     assert request.status == "pending"
     assert (await referrals.info(s, c.id)).referral_balance_kop == 30_000

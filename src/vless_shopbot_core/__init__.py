@@ -13,4 +13,6 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 # 2.3 (row 3.11): `Button.copy_text`, a button that copies its text (Bot API CopyTextButton);
 # `Referrals` tells the owner of a new and a cancelled request, the owner's decision tells the
 # customer (`render.withdrawal_notice`), and repeating a decision changes nothing.
-PORTS_VERSION = "2.3"
+# 3.0 (row 3.11, incompatible): `Referrals.request_withdrawal` requires `details_seen` and
+# refuses a request to details saved after the customer confirmed (payout_details_changed).
+PORTS_VERSION = "3.0"

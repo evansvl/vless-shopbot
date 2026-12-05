@@ -156,7 +156,9 @@ class FakeShop:
     async def withdrawal(self, s, customer_id):
         return None
 
-    async def request_withdrawal(self, s, customer_id, method, amount_kop, request_key):
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
         raise InsufficientFunds(amount_kop)
 
     async def cancel_withdrawal(self, s, customer_id, withdrawal_id, request_key):
@@ -258,7 +260,9 @@ async def test_backends_from_fakes():
     assert quote.total_kop == 19900
     assert (await built.payments.redeem(SCOPE, "c1", "q1", KEY)).state == "applied"
     with pytest.raises(InsufficientFunds) as error:
-        await built.referrals.request_withdrawal(SCOPE, "c1", "sbp", 50000, KEY)
+        await built.referrals.request_withdrawal(
+            SCOPE, "c1", "sbp", 50000, datetime(2026, 1, 1, tzinfo=UTC), KEY
+        )
     assert error.value.shortfall_kop == 50000
 
 

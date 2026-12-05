@@ -7,7 +7,7 @@ import traceback
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ...models import (
@@ -22,8 +22,9 @@ from ...models import (
     TariffGroup,
     TariffOption,
     TgUser,
+    WithdrawalRequest,
 )
-from ...ports import Backends
+from ...ports import Backends, Referrals
 from .harness import Harness
 
 ContractFn = Callable[[Harness], Awaitable[None]]
@@ -179,7 +180,7 @@ async def open_payment(
     request = PaymentRequest(
         request_key=key(s),
         quote_id=quote.id,
-        method=method,  # type: ignore[arg-type]
+        method=method,
         merchant_method=methods[0].id if method == "merchant" and methods else None,
     )
     return await b.payments.open(s, c.id, request)
@@ -195,3 +196,29 @@ async def buy(
     settlement = await b.payments.settle(s, payment.id, fact(payment, b.clock.now()))
     assert settlement.subscription_id is not None
     return payment, settlement
+
+
+NO_DETAILS_SEEN = datetime(2000, 1, 1, tzinfo=UTC)
+"""`details_seen` for a method without saved details: the port refuses the request anyway."""
+
+
+async def withdraw(
+    referrals: Referrals,
+    s: ShopScope,
+    customer_id: str,
+    method: str,
+    amount_kop: int,
+    request_key: str,
+) -> WithdrawalRequest:
+    """`request_withdrawal` with `details_seen` of the details saved now, as the bot passes the
+    details of its confirm screen (row 3.11)."""
+    seen = {h.method: h.updated_at for h in await referrals.payout_details(s, customer_id)}
+    details_seen = seen.get(method, NO_DETAILS_SEEN)
+    return await referrals.request_withdrawal(
+        s,
+        customer_id,
+        method,
+        amount_kop,
+        details_seen,
+        request_key,
+    )

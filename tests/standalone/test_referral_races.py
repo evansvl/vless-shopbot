@@ -22,6 +22,7 @@ from vless_shopbot_core.testing.contracts._support import (
     customer,
     key,
     new_quote,
+    withdraw,
 )
 
 from .races import race
@@ -76,7 +77,7 @@ async def test_paid_and_cancel_of_one_request_at_once_move_it_once(shop):
     h, s, raw = shop
     for _ in range(3):
         b, c = await ready(h, s, 50_000)
-        request = await b.referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+        request = await withdraw(b.referrals, s, c.id, "card", 20_000, key(s))
         outcomes = await race(
             lambda request=request: h.decide_withdrawal(s, request.id, "paid"),
             lambda c=c, request=request: b.referrals.cancel_withdrawal(s, c.id, request.id, key(s)),
@@ -94,7 +95,7 @@ async def test_two_requests_at_once_hold_once(shop):
     h, s, raw = shop
     b, c = await ready(h, s, 50_000)
     outcomes = await race(
-        *(lambda: b.referrals.request_withdrawal(s, c.id, "card", 20_000, key(s)) for _ in range(2))
+        *(lambda: withdraw(b.referrals, s, c.id, "card", 20_000, key(s)) for _ in range(2))
     )
     assert sum(outcome.ok for outcome in outcomes) == 1
     assert all(isinstance(o.error, Conflict) for o in outcomes if not o.ok), outcomes

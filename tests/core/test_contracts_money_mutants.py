@@ -406,22 +406,30 @@ class CancelsAnyRequest(MemoryPlatform):
 
 
 class NoPendingCheck(MemoryPlatform):
-    async def request_withdrawal(self, s, customer_id, method, amount_kop, request_key):
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
         shop = self._shop(s)
         pending = {k: v for k, v in shop.withdrawals.items() if v[1].status == "pending"}
         for k, (owner, request) in pending.items():
             shop.withdrawals[k] = (owner, replace(request, status="paid"))
         try:
-            return await super().request_withdrawal(s, customer_id, method, amount_kop, request_key)
+            return await super().request_withdrawal(
+                s, customer_id, method, amount_kop, details_seen, request_key
+            )
         finally:
             shop.withdrawals.update(pending)
 
 
 class NoMinimum(MemoryPlatform):
-    async def request_withdrawal(self, s, customer_id, method, amount_kop, request_key):
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
         if (customer_id, method) in self._shop(s).payout:
             amount_kop = max(amount_kop, 10_000)
-        return await super().request_withdrawal(s, customer_id, method, amount_kop, request_key)
+        return await super().request_withdrawal(
+            s, customer_id, method, amount_kop, details_seen, request_key
+        )
 
 
 class NoDecisionGuard(MemoryPlatform):
@@ -451,9 +459,13 @@ class SilentRequest(MemoryPlatform):
 
 
 class OwnerToldOnRefusal(MemoryPlatform):
-    async def request_withdrawal(self, s, customer_id, method, amount_kop, request_key):
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
         try:
-            return await super().request_withdrawal(s, customer_id, method, amount_kop, request_key)
+            return await super().request_withdrawal(
+                s, customer_id, method, amount_kop, details_seen, request_key
+            )
         except DomainError:
             shop = self._shop(s)
             shop.sent.append(Sent("owner", "refused:" + request_key, "withdrawal_requested"))
@@ -461,8 +473,12 @@ class OwnerToldOnRefusal(MemoryPlatform):
 
 
 class OwnerToldOnEveryCall(MemoryPlatform):
-    async def request_withdrawal(self, s, customer_id, method, amount_kop, request_key):
-        made = await super().request_withdrawal(s, customer_id, method, amount_kop, request_key)
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
+        made = await super().request_withdrawal(
+            s, customer_id, method, amount_kop, details_seen, request_key
+        )
         shop = self._shop(s)
         shop.sent.append(Sent("owner", f"again:{len(shop.sent)}", "withdrawal_requested"))
         return made
@@ -503,6 +519,18 @@ class SilentCancel(MemoryPlatform):
     def _tell_owner(self, shop, kind, request):
         if kind != "withdrawal_cancelled":
             super()._tell_owner(shop, kind, request)
+
+
+class IgnoresDetailsSeen(MemoryPlatform):
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
+        saved = self._shop(s).payout.get((customer_id, method))
+        if saved is not None:
+            details_seen = saved[2]
+        return await super().request_withdrawal(
+            s, customer_id, method, amount_kop, details_seen, request_key
+        )
 
 
 def _invoice_cap(limit):
@@ -624,6 +652,11 @@ BROKEN = [
     (NoticeOnlyOnFirstDecision, R + "a_lost_decision_notice_is_sent_on_retry", "retried decision"),
     (RepeatTellsAgain, R + "a_repeated_decision_tells_nothing_new", "told the customer again"),
     (SilentCancel, R + "a_cancelled_withdrawal_tells_the_owner", "== 1"),
+    (
+        IgnoresDetailsSeen,
+        R + "withdrawal_refuses_details_changed_since_confirm",
+        "raises(Conflict) as refused",
+    ),
     (PayoutIgnoresSwitch, R + "leftovers_stay_withdrawable_with_withdrawal_off", "payout =="),
     (StarsOrderUncapped, P + "a_stars_order_fits_one_telegram_invoice", "raises(Conflict)"),
     (StarsOrderCapTooLow, P + "a_stars_order_fits_one_telegram_invoice", "was refused"),

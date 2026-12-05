@@ -36,6 +36,7 @@ from vless_shopbot_core.testing.contracts._support import (
     key,
     new_quote,
     open_payment,
+    withdraw,
 )
 
 CARD = "4111 1111 1111 1111"
@@ -60,7 +61,7 @@ async def test_payout_details_are_stored_encrypted_and_opened_with_an_audit(shop
     assert sealed.startswith(b"v1:")
     assert payout_cipher(raw.ctx.secrets_key).open(sealed, [int(c.id)], "card") == CARD
     await h.credit_referral(s, c.id, 50_000)
-    request = await b.referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(b.referrals, s, c.id, "card", 20_000, key(s))
     ports = StandaloneReferrals(raw.ctx)
     assert await ports.reveal(s, request.id, "owner") == CARD
     with raw.db.transaction() as session:
@@ -89,7 +90,7 @@ async def test_the_owner_and_the_customer_are_told_about_a_request(shop):
     c = await customer(h, s)
     await b.referrals.save_payout_details(s, c.id, "card", CARD)
     await h.credit_referral(s, c.id, 50_000)
-    request = await b.referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    request = await withdraw(b.referrals, s, c.id, "card", 20_000, key(s))
     await h.decide_withdrawal(s, request.id, "reject", "Реквизиты не подходят")
     sent = await h.sent(s)
     assert [m.text for m in sent if m.to == "owner"] == ["withdrawal_requested"]
@@ -191,7 +192,7 @@ async def test_details_saved_before_an_account_merge_still_open(shop):
     c = await customer(h, s)
     await b.referrals.save_payout_details(s, c.id, "card", CARD)
     await h.credit_referral(s, c.id, 50_000)
-    before = await b.referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    before = await withdraw(b.referrals, s, c.id, "card", 20_000, key(s))
     with raw.db.transaction() as session:
         email = Account(email="example-merge@example.test")
         session.add(email)
@@ -214,5 +215,5 @@ async def test_details_saved_before_an_account_merge_still_open(shop):
     ports = StandaloneReferrals(raw.ctx)
     assert await ports.reveal(s, before.id, "owner") == CARD
     await h.decide_withdrawal(s, before.id, "paid")
-    after = await b.referrals.request_withdrawal(s, str(survivor), "card", 20_000, key(s))
+    after = await withdraw(b.referrals, s, str(survivor), "card", 20_000, key(s))
     assert await ports.reveal(s, after.id, "owner") == CARD
