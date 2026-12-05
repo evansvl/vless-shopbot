@@ -39,6 +39,7 @@ __all__ = [
     "SECTION",
     "STABLE",
     "answer_message",
+    "await_ticket",
     "closed_message",
     "contact_rows",
     "register",
@@ -159,14 +160,26 @@ async def take_message(message: Message, ctx: UpdateContext) -> None:
 # Screens
 
 
-async def _section(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
+async def await_ticket(ctx: UpdateContext) -> str | None:
+    """Waits for the next message as a ticket message; the line about the open ticket, if any.
+
+    For the section and `/paysupport`: the message then goes through `take_message`, so the
+    one open ticket and the limits apply as in the section.
+    """
     tickets = await ctx.backends.support_desk.tickets(ctx.scope, _customer_id(ctx))
     ctx.conversation.expect(AWAIT)
-    body = ctx.texts("support_intro")
     current = _current(tickets)
+    if current is None:
+        return None
+    key = "support_ticket_answered" if current.status == "answered" else "support_ticket_open"
+    return ctx.texts(key, n=current.seq)
+
+
+async def _section(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
+    body = ctx.texts("support_intro")
+    current = await await_ticket(ctx)
     if current is not None:
-        key = "support_ticket_answered" if current.status == "answered" else "support_ticket_open"
-        body += "\n\n" + ctx.texts(key, n=current.seq)
+        body += "\n\n" + current
     return _screen(ctx, body), [*_extra_contact(ctx), nav_row(ctx)]
 
 

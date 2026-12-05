@@ -57,7 +57,7 @@ from ..render import CHECK_PAYMENT, order_message
 from . import ScreenDeps
 from .purchase import CHECKOUT
 from .start import show_documents
-from .support import contact_rows
+from .support import await_ticket, contact_rows
 from .ui import card, label, nav_row
 
 __all__ = ["register"]
@@ -363,15 +363,21 @@ async def _alert_owner(
 
 
 async def on_paysupport(message: Message, ctx: UpdateContext) -> None:
-    """How to get money back, the refunds section and the support ticket (spec 8.3, 8.6, 8.7)."""
+    """How to get money back, the refunds section and the support ticket (spec 8.3, 8.6, 8.7).
+
+    «Напишите сюда»: the next message is a ticket message, as in the «Поддержка» section.
+    """
     texts = ctx.texts
     legal = await ctx.backends.legal.current(ctx.scope)
     # Without documents (plan 10.13 item 2) there is no refunds section to point to.
     parts = [
-        texts("paysupport", link=legal.refund_url) if legal else texts("documents_unavailable")
+        texts("paysupport", link=legal.refund_url) if legal else texts("paysupport_no_documents")
     ]
     if ctx.settings.payments.stars_enabled:
         parts.append(texts("paysupport_stars"))
+    current = await await_ticket(ctx)
+    if current is not None:
+        parts.append(current)
     body = "\n\n".join(parts)
     await ctx.send(card("support", texts("support_title"), body), contact_rows(ctx))
 

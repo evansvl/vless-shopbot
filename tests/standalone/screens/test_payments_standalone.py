@@ -14,6 +14,7 @@ from core.screens.test_payments import (
     link_order_flow,
     paid_update,
     paysupport_flow,
+    paysupport_ticket_flow,
     stars_invoice_once_flow,
     stars_order,
     stars_order_flow,
@@ -64,3 +65,7 @@ async def test_documents_commands_on_standalone(standalone_screens):
 
 async def test_stars_invoice_once(standalone_screens):
     await stars_invoice_once_flow(standalone_screens)
+
+
+async def test_paysupport_ticket_on_standalone(standalone_screens):
+    await paysupport_ticket_flow(standalone_screens)

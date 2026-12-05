@@ -575,6 +575,30 @@ async def paysupport_flow(backend) -> None:
         await world.close()
 
 
+async def paysupport_ticket_flow(backend) -> None:
+    """Spec 8.7: «напишите сюда» of /paysupport means the next message is a ticket."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await send(world, "/paysupport")
+        await send(world, "Верните оплату за 01.12, 99 ₽")
+        assert TEXTS["ticket_opened"].default.split("{", 1)[0] in no_error(world)
+        tickets = await ports(world).support_desk.tickets(world.scope, world.seeded.customer_id)
+        assert len(tickets) == 1
+        # With a ticket open, /paysupport names it and the next message joins it.
+        await send(world, "/paysupport")
+        assert TEXTS["support_ticket_open"].default.split("{", 1)[0] in no_error(world)
+        await send(world, "Платёж был звёздами")
+        assert TEXTS["ticket_message_added"].default.split("{", 1)[0] in no_error(world)
+        tickets = await ports(world).support_desk.tickets(world.scope, world.seeded.customer_id)
+        assert len(tickets) == 1
+    finally:
+        await world.close()
+
+
+async def test_paysupport_ticket(memory_screens):
+    await paysupport_ticket_flow(memory_screens)
+
+
 async def documents_commands_flow(backend) -> None:
     world = await open_world(backend, Fixture(subscriptions=False))
     try:
@@ -624,8 +648,13 @@ async def test_commands_without_documents(memory_screens):
     try:
         memory_screens.platform.state(world.scope).legal = None
         unavailable = TEXTS["documents_unavailable"].default
-        for command in ("/paysupport", "/terms", "/privacy"):
+        for command in ("/terms", "/privacy"):
             await send(world, command)
             assert unavailable in no_error(world)
+        # Without the refunds section /paysupport still says how to get the money back.
+        await send(world, "/paysupport")
+        text = no_error(world)
+        assert TEXTS["paysupport_no_documents"].default in text, text
+        assert TEXTS["paysupport_stars"].default in text and unavailable not in text
     finally:
         await world.close()

@@ -1385,6 +1385,12 @@ _CATALOG = (
         required=("link",),
     ),
     _html(
+        "paysupport_no_documents",
+        "support",
+        "/paysupport без документов",
+        "Чтобы вернуть оплату, напишите в поддержку. Укажите дату и сумму платежа.",
+    ),
+    _html(
         "paysupport_stars",
         "support",
         "/paysupport: звёзды",
