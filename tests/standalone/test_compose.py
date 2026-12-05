@@ -350,3 +350,53 @@ async def test_redis_outage_repeats_the_update(standalone_harness):
     await app.feed(bot, successful_payment())
     assert recorded == ["charge-1"]
     await app.close()
+
+
+async def test_the_core_app_runs_due_jobs_and_records_a_kept_stars_payment(standalone_harness):
+    """Row 3.5 review M1: the controller's loop calls `run_due_jobs`; a kept fact is recorded."""
+    from vless_shopbot_core.models import JobRequest, PaymentFact
+    from vless_shopbot_core.testing.contracts._support import customer, new_quote, open_payment
+
+    scope = await standalone_harness.new_shop()
+    shop = standalone_harness.shop(scope)
+    policy = SimpleNamespace(
+        production=True,
+        scope=SimpleNamespace(bot_id=str(scope.tg_bot_id)),
+        require=lambda *args: None,
+    )
+    runtime = SimpleNamespace(
+        db=shop.db,
+        instance_id=scope.shop_id,
+        redis=shop.ctx.redis,
+        policy=policy,
+        commerce=shop.ctx.extra[COMMERCE_KEY],
+    )
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=FakeSession())
+    application = application_for(
+        runtime, bot, env={FLAG_ENV: "1"}, redis=fakeredis.FakeAsyncRedis()
+    )
+    b = standalone_harness.backends(scope)
+    c = await customer(standalone_harness, scope)
+    payment = await open_payment(
+        b, scope, c, await new_quote(b, scope, c.id, method="stars"), "stars"
+    )
+    fact = PaymentFact(
+        source="stars",
+        paid_at=b.clock.now(),
+        amount_stars=payment.amount_stars,
+        tg_charge_id="stxExampleLoop",
+    )
+    job = JobRequest(
+        kind="stars_scan",
+        payment_id=payment.id,
+        run_at=b.clock.now(),
+        fact=fact,
+        payer=c.tg_user_id,
+    )
+    await b.jobs.schedule(scope, job)
+    try:
+        assert await application.run_due_jobs() == 1
+        assert (await b.payments.for_payer(scope, payment.id, c.tg_user_id)).status == "succeeded"
+        assert await standalone_harness.jobs(scope) == []
+    finally:
+        await application.app.close()

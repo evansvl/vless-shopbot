@@ -21,7 +21,8 @@ from shop_bot.standalone.store.common import on_the_shop_clock
 from sunrise_infrastructure.db import Order, Segment
 from sunrise_infrastructure.db import Payment as PaymentRecord
 from vless_shopbot_core.errors import Conflict, Forbidden, InvalidInput, NotFound
-from vless_shopbot_core.models import MessageRef, PaymentFact, PaymentRequest
+from vless_shopbot_core.jobs import run_job
+from vless_shopbot_core.models import JobRequest, MessageRef, PaymentFact, PaymentRequest
 from vless_shopbot_core.testing.contracts._support import (
     buy,
     customer,
@@ -284,3 +285,43 @@ def test_engine_modules_on_payment_paths_follow_the_shop_clock(name):
     shop_time = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
     module = importlib.import_module(name)
     assert on_the_shop_clock(lambda: shop_time, lambda: module.now())() == shop_time
+
+
+async def test_a_kept_stars_payment_is_recorded_by_the_due_job(shop):
+    """Row 3.5 review M1: the job keeps the fact; `run_job` records it once the port takes it."""
+    h, s, raw = shop
+    b = h.backends(s)
+    c = await customer(h, s)
+    payment = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
+    paid = PaymentFact(
+        source="stars",
+        paid_at=b.clock.now(),
+        amount_stars=payment.amount_stars,
+        tg_charge_id="stxExampleKept",
+    )
+    job = JobRequest(
+        kind="stars_scan",
+        payment_id=payment.id,
+        run_at=b.clock.now(),
+        fact=paid,
+        payer=c.tg_user_id,
+    )
+    await b.jobs.schedule(s, job)
+    port = raw.ctx.port("jobs")
+    assert await port.run_due(lambda due: run_job(b, s, due)) == 1
+    found = await b.payments.for_payer(s, payment.id, c.tg_user_id)
+    assert found.status == "succeeded"
+    assert await port.run_due(lambda due: run_job(b, s, due)) == 0
+
+
+async def test_a_refused_kept_fact_stays_for_a_retry(shop):
+    h, s, raw = shop
+    b = h.backends(s)
+    paid = PaymentFact(
+        source="stars", paid_at=b.clock.now(), amount_stars=50, tg_charge_id="stxExampleLost"
+    )
+    job = JobRequest(kind="stars_scan", payment_id="missing", run_at=b.clock.now(), fact=paid)
+    await b.jobs.schedule(s, job)
+    port = raw.ctx.port("jobs")
+    assert await port.run_due(lambda due: run_job(b, s, due)) == 0
+    assert await h.jobs(s) == [job], "the job is scheduled again, not dropped"

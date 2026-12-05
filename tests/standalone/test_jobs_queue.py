@@ -13,7 +13,7 @@ from sunrise_infrastructure.db import Account, Audit, Database, Job, Notificatio
 from sunrise_infrastructure.operational_monitor import OperationalMonitor
 from sunrise_infrastructure.operations_queue import StandaloneOperationsQueue
 from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
-from vless_shopbot_core.models import JobRequest, ShopScope
+from vless_shopbot_core.models import JobRequest, PaymentFact, ShopScope
 from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.operations import OperationFilter, Resolution
 
@@ -349,3 +349,41 @@ def test_owner_signal_counts_stored_records(ctx, staff):
     assert monitor.notify_owner() == 0, "the same record is announced once"
     jobs.operations(ctx).resolve(Resolution("payment_event", review.id, review.token, "owner"))
     assert monitor.notify_owner() == 0, "a resolved record is no news"
+
+
+# Kept stars facts (row 3.5 review M1, M2)
+
+
+def kept(ctx, charge="stxExample1", kind="stars_scan", payment="example-payment", after=None):
+    fact = PaymentFact(
+        source="stars", paid_at=ctx.clock.now(), amount_stars=50, tg_charge_id=charge
+    )
+    run_at = ctx.clock.now() + (after or timedelta())
+    return JobRequest(kind=kind, payment_id=payment, run_at=run_at, fact=fact, payer=1_000_001)
+
+
+async def test_a_kept_fact_survives_in_the_job_and_is_one_job_per_charge(ctx):
+    port = jobs.make(ctx)
+    first = kept(ctx)
+    await port.schedule(SCOPE, first)
+    # Telegram never repeats it, but a repeat of our handler (another time) is one job.
+    await port.schedule(SCOPE, kept(ctx, after=timedelta(minutes=5)))
+    await port.schedule(SCOPE, kept(ctx, charge="stxExample2"))
+    await port.schedule(SCOPE, kept(ctx, kind="stars_refund"))
+    rows = job_rows(ctx)
+    assert len(rows) == 3
+    restored = {jobs.job_request(row) for row in rows}
+    assert first in restored
+    assert {(job.kind, job.fact.tg_charge_id, job.payer) for job in restored} == {
+        ("stars_scan", "stxExample1", 1_000_001),
+        ("stars_scan", "stxExample2", 1_000_001),
+        ("stars_refund", "stxExample1", 1_000_001),
+    }
+
+
+async def test_a_job_without_a_fact_keeps_its_old_key(ctx):
+    """Jobs queued before the fact was added keep their key, so nothing is queued twice."""
+    job = request(ctx, kind="stars_scan")
+    assert jobs.job_key(job) == "core-job:" + jobs.digest(
+        job.kind, job.payment_id, jobs.utc(job.run_at).isoformat()
+    )

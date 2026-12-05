@@ -1,12 +1,16 @@
 """Standalone `Jobs` and the stored part of the operations queue (plan 3.3 row 2.4, 3.5).
 
-Jobs. `schedule` writes a row of the existing `v5_jobs` table: kind `payment_check` or
-`stars_scan`, a key derived from (kind, payment, run_at), so the same request twice is one job.
+Jobs. `schedule` writes a row of the existing `v5_jobs` table: kind `payment_check`,
+`stars_scan` or `stars_refund`, a key derived from (kind, payment, run_at), so the same request
+twice is one job. A job with a kept stars fact (`JobRequest.fact`, a `successful_payment` or
+`refunded_payment` the port refused) stores the fact and the payer in its payload, and its key is
+(kind, payment, Telegram charge): the fact is the only record of the charge, one job per charge.
 The row uses its own states (`scheduled`, `running`, `done`, `failed`), never `pending`: the
 generic fallback of `Commerce.run_jobs` takes every `pending` job of a kind it does not know and
-defers it. `StandaloneJobs.run_due` is the worker loop of `Runtime.work` for these jobs: it
-claims due rows with a lease, so a worker that dies mid-job leaves the row to be claimed again,
-and hands each one to the handler the runtime passes (the core's payment check). A
+defers it. `StandaloneJobs.run_due` is the worker loop for these jobs, called by the core bot's
+background loop (`compose.StandaloneShop.run_due_jobs`, every 30 seconds next to the owner
+alerts): it claims due rows with a lease, so a worker that dies mid-job leaves the row to be
+claimed again, and hands each one to the handler (`vless_shopbot_core.jobs.run_job`). A
 `TemporaryFailure` reschedules the job; only after `GIVE_UP_AFTER` past its `run_at`, or on any
 other error, the job fails, and the failure becomes a record of the operations queue.
 
@@ -37,7 +41,7 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 
 from sunrise_infrastructure.db import Account, Audit, Job, Setting
 from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
-from vless_shopbot_core.models import JobRequest, ShopScope
+from vless_shopbot_core.models import JobRequest, PaymentFact, ShopScope
 from vless_shopbot_core.operations import (
     KINDS,
     OperationDetail,
@@ -77,7 +81,7 @@ __all__ = [
 
 log = logging.getLogger(__name__)
 
-JOB_KINDS = ("payment_check", "stars_scan")
+JOB_KINDS = ("payment_check", "stars_scan", "stars_refund")
 SCHEDULED, RUNNING, DONE, FAILED = "scheduled", "running", "done", "failed"
 LEASE = timedelta(minutes=10)
 """A claimed job not finished within this time is claimed again."""
@@ -142,15 +146,40 @@ def _transaction(db: Database) -> Iterator[Session]:
 
 
 def job_key(job: JobRequest) -> str:
+    if job.fact is not None:
+        return "core-job:" + digest(job.kind, job.payment_id, "charge", job.fact.tg_charge_id or "")
     return "core-job:" + digest(job.kind, job.payment_id, utc(job.run_at).isoformat())
+
+
+def job_payload(job: JobRequest) -> dict[str, Any]:
+    payload: dict[str, Any] = {"payment_id": job.payment_id, "run_at": utc(job.run_at).isoformat()}
+    if job.fact is not None:
+        fact = job.fact
+        payload["fact"] = {
+            "source": fact.source,
+            "paid_at": utc(fact.paid_at).isoformat(),
+            "amount_kop": fact.amount_kop,
+            "amount_stars": fact.amount_stars,
+            "tg_charge_id": fact.tg_charge_id,
+            "provider_payment_id": fact.provider_payment_id,
+        }
+    if job.payer is not None:
+        payload["payer"] = job.payer
+    return payload
 
 
 def job_request(row: Job) -> JobRequest:
     """The `JobRequest` a row was scheduled from; `available_at` moves, `run_at` does not."""
+    stored = row.payload.get("fact")
+    fact = None
+    if stored is not None:
+        fact = PaymentFact(**{**stored, "paid_at": datetime.fromisoformat(stored["paid_at"])})
     return JobRequest(
         kind=row.kind,
         payment_id=row.payload["payment_id"],
         run_at=datetime.fromisoformat(row.payload["run_at"]),
+        fact=fact,
+        payer=row.payload.get("payer"),
     )
 
 
@@ -158,7 +187,11 @@ JOB_FAILED_HINT = (
     "Фоновая проверка платежа остановлена. Проверьте платёж у провайдера и в карточке "
     "пользователя; доступ и деньги эта запись не меняет."
 )
-JOB_LABELS = {"payment_check": "проверка оплаты", "stars_scan": "проверка оплаты звёздами"}
+JOB_LABELS = {
+    "payment_check": "проверка оплаты",
+    "stars_scan": "проверка оплаты звёздами",
+    "stars_refund": "запись возврата звёзд",
+}
 
 
 def record_failed_job(session: Session, row: Job, at: datetime) -> OperationRecord:
@@ -173,12 +206,25 @@ def record_failed_job(session: Session, row: Job, at: datetime) -> OperationReco
             details=(
                 ("Задача", JOB_LABELS.get(row.kind, row.kind)),
                 ("Платёж", str(row.payload.get("payment_id", ""))),
+                *_fact_details(row.payload),
                 ("Попыток", str(row.attempts)),
                 ("Последняя ошибка", row.last_error or ""),
             ),
             hint=JOB_FAILED_HINT,
             can_resolve=True,
         ),
+    )
+
+
+def _fact_details(payload: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """The Telegram charge of a kept stars fact, so the record alone is enough to act on."""
+    fact = payload.get("fact")
+    if not fact:
+        return ()
+    return (
+        ("Списание Telegram", str(fact.get("tg_charge_id") or "")),
+        ("Сумма", f"{fact.get('amount_stars')} ⭐"),
+        ("Плательщик", str(payload.get("payer") or "")),
     )
 
 
@@ -216,7 +262,7 @@ class StandaloneJobs:
                     key=job_key(job),
                     kind=job.kind,
                     account_id=None,
-                    payload={"payment_id": job.payment_id, "run_at": run_at.isoformat()},
+                    payload=job_payload(job),
                     state=SCHEDULED,
                     attempts=0,
                     available_at=run_at,

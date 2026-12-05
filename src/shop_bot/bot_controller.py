@@ -85,11 +85,19 @@ class BotController:
             if application:
 
                 async def deliver_alerts():
+                    # The core bot also runs its due jobs here: a kept stars payment and the
+                    # payment checks (`StandaloneShop.run_due_jobs`); the old bot has none.
+                    run_jobs = getattr(application, "run_due_jobs", None)
                     while True:
                         try:
                             await application.deliver_owner_alerts()
                         except Exception as error:
                             log.error("operation=owner_alerts error_type=%s", type(error).__name__)
+                        if run_jobs is not None:
+                            try:
+                                await run_jobs()
+                            except Exception as error:
+                                log.error("operation=core_jobs error_type=%s", type(error).__name__)
                         await asyncio.sleep(30)
 
                 alerts = asyncio.create_task(deliver_alerts(), name="owner-alerts")

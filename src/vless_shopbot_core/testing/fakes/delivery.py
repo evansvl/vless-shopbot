@@ -46,6 +46,8 @@ class DeliveryPorts(Base):
         shop = self._shop(s, "schedule")
         if job.payment_id not in shop.payments:
             raise NotFound("Платёж не найден.")
+        if job.fact is not None and any(_same_fact(job, kept) for kept in shop.jobs):
+            return
         if job not in shop.jobs:
             shop.jobs.append(job)
 
@@ -105,3 +107,12 @@ class DeliveryPorts(Base):
         own = [row.ticket for row in shop.tickets.values() if row.customer_id == customer_id]
         ordered = sorted(own, key=lambda t: (t.created_at, t.seq), reverse=True)
         return [replace(ticket, just_opened=False) for ticket in ordered]
+
+
+def _same_fact(job: JobRequest, kept: JobRequest) -> bool:
+    """A kept fact is one job per kind, payment and Telegram charge, whatever its time."""
+    return kept.fact is not None and (kept.kind, kept.payment_id, kept.fact.tg_charge_id) == (
+        job.kind,
+        job.payment_id,
+        job.fact.tg_charge_id,
+    )

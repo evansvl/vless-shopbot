@@ -339,7 +339,9 @@ class Outbox(Protocol):
 @runtime_checkable
 class Jobs(Protocol):
     async def schedule(self, s: S, job: JobRequest) -> None:
-        """Ставит `payment_check` или `stars_scan` на `run_at` (план 3.2, spec 4.5)."""
+        # A job with `fact` keeps it and `payer` until it runs: the only record of a charge or
+        # refund the port refused, one job per `fact.tg_charge_id`. `jobs.run_job` runs them.
+        """Ставит `payment_check`, `stars_scan` или `stars_refund` на `run_at` (план 3.2, spec 4.5)."""
 
 
 @runtime_checkable

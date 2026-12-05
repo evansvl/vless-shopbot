@@ -56,6 +56,7 @@ __all__ = [
     "NotYetImplemented",
     "StandaloneContext",
     "SystemClock",
+    "backends_of",
     "build_backends",
     "is_stub",
 ]
@@ -105,6 +106,11 @@ def build_backends(ctx: StandaloneContext) -> Backends:
     ctx.ports["clock"] = ctx.clock
     for module in MODULES:
         ctx.ports.update(_build(module, ctx))
+    return backends_of(ctx)
+
+
+def backends_of(ctx: StandaloneContext) -> Backends:
+    """The `Backends` `build_backends` already made for `ctx`, without building them again."""
     return Backends(**{name: port for name, port in ctx.ports.items() if name != "settings_editor"})
 
 

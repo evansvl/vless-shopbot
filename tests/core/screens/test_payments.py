@@ -10,11 +10,14 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.methods import AnswerPreCheckoutQuery, SendInvoice
 
 from vless_shopbot_core.bot.support import ICON_WRITE
 from vless_shopbot_core.conversations import STATE_KEY
+from vless_shopbot_core.errors import DomainError, TemporaryFailure
+from vless_shopbot_core.jobs import run_job
 from vless_shopbot_core.texts import TEXTS
 
 from .fixture import FIRST_NAME, UID, Fixture
@@ -364,6 +367,148 @@ async def test_a_stars_payment_that_cannot_be_recorded_alerts_the_owner(memory_s
         await world.app.feed(world.bot, paid_update(world, "pay-unknown", 50))
         sent = await world.harness.sent(world.scope)
         assert [(item.to, item.text) for item in sent] == [("owner", "operations_attention")]
+        assert TEXTS["stars_payment_delayed"].default in no_error(world)
+    finally:
+        await world.close()
+
+
+def refuse_settle(monkeypatch, world: World, times: int) -> list[str]:
+    """The next `times` calls of `Payments.settle` raise a `DomainError`; returns the codes."""
+    payments = ports(world).payments
+    real = type(payments).settle
+    refused: list[str] = []
+
+    async def settle(self, s, payment_id, fact):
+        if len(refused) < times:
+            refused.append(fact.tg_charge_id)
+            raise DomainError("example_refusal", "Пример отказа.")
+        return await real(self, s, payment_id, fact)
+
+    monkeypatch.setattr(type(payments), "settle", settle)
+    return refused
+
+
+def owner_alerts(sent) -> list:
+    return [item for item in sent if item.to == "owner"]
+
+
+async def test_a_refused_stars_payment_is_kept_and_recorded_later(memory_screens, monkeypatch):
+    """Spec 4.5: the refused fact is a `stars_scan` job with the charge; the job records it."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        refuse_settle(monkeypatch, world, times=1)
+        await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        assert TEXTS["stars_payment_delayed"].default in no_error(world)
+        assert await subscriptions(world) == []
+        kept = [job for job in await world.harness.jobs(world.scope) if job.fact is not None]
+        assert [(job.kind, job.payment_id, job.payer) for job in kept] == [
+            ("stars_scan", payment.id, UID)
+        ]
+        assert kept[0].fact.tg_charge_id == "stxExample1"
+        assert kept[0].fact.amount_stars == payment.amount_stars
+        # The first run is refused again and stays for a retry; the next one records it.
+        b = ports(world)
+        refuse_settle(monkeypatch, world, times=1)
+        with pytest.raises(TemporaryFailure):
+            await run_job(b, world.scope, kept[0])
+        await run_job(b, world.scope, kept[0])
+        assert len(await subscriptions(world)) == 1
+        await run_job(b, world.scope, kept[0])
+        assert len(await subscriptions(world)) == 1, "a repeated run records nothing twice"
+    finally:
+        await world.close()
+
+
+async def test_two_refused_stars_payments_in_one_hour_are_two_records(memory_screens, monkeypatch):
+    """Each charge has its own job and its own owner alert with the payload and the charge."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        refuse_settle(monkeypatch, world, times=3)
+        for charge in ("stxExampleA", "stxExampleB", "stxExampleA"):
+            await world.app.feed(
+                world.bot, paid_update(world, payment.id, payment.amount_stars, charge)
+            )
+        kept = [job for job in await world.harness.jobs(world.scope) if job.fact is not None]
+        assert sorted(job.fact.tg_charge_id for job in kept) == ["stxExampleA", "stxExampleB"]
+        alerts = owner_alerts(await world.harness.sent(world.scope))
+        assert len(alerts) == 2
+        assert len({alert.request_key for alert in alerts}) == 2
+        for alert, charge in zip(alerts, ("stxExampleA", "stxExampleB"), strict=True):
+            assert charge in alert.request_key
+    finally:
+        await world.close()
+
+
+async def test_a_stars_alert_names_the_payload_and_the_charge(memory_screens, monkeypatch):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    alerts = []
+    real = type(ports(world).outbox).to_owner
+
+    async def to_owner(self, s, event, request_key):
+        alerts.append(event)
+        return await real(self, s, event, request_key)
+
+    monkeypatch.setattr(type(ports(world).outbox), "to_owner", to_owner)
+    try:
+        payment = await stars_order(world)
+        refuse_settle(monkeypatch, world, times=1)
+        await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        details = dict(alerts[-1].details)
+        assert details["Платёж"] == payment.id
+        assert details["Списание Telegram"] == "stxExample1"
+        assert details["Сумма"] == f"{payment.amount_stars} ⭐"
+        assert details["Плательщик"] == str(UID)
+    finally:
+        await world.close()
+
+
+async def test_a_refused_stars_refund_is_kept_and_alerted(memory_screens, monkeypatch):
+    """A `refunded_payment` the port refuses is a `stars_refund` job and an owner alert."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await send(world, "/start")
+        await world.app.feed(world.bot, refunded_update(world, "pay-unknown", 50, "stxRefund1"))
+        alerts = owner_alerts(await world.harness.sent(world.scope))
+        assert len(alerts) == 1 and "stxRefund1" in alerts[0].request_key
+        payment = await stars_order(world)
+        await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        b = ports(world)
+        real = type(b.payments).mark_refunded
+        calls = []
+
+        async def mark_refunded(self, s, payment_id, tg_charge_id):
+            calls.append(tg_charge_id)
+            if len(calls) == 1:
+                raise DomainError("example_refusal", "Пример отказа.")
+            return await real(self, s, payment_id, tg_charge_id)
+
+        monkeypatch.setattr(type(b.payments), "mark_refunded", mark_refunded)
+        await world.app.feed(
+            world.bot, refunded_update(world, payment.id, payment.amount_stars, "stxExample1")
+        )
+        kept = [job for job in await world.harness.jobs(world.scope) if job.kind == "stars_refund"]
+        assert [(job.payment_id, job.fact.tg_charge_id) for job in kept] == [
+            (payment.id, "stxExample1")
+        ]
+        await run_job(b, world.scope, kept[0])
+        assert (await latest_payment(world)).status == "refunded"
+        assert len(owner_alerts(await world.harness.sent(world.scope))) == 2
+    finally:
+        await world.close()
+
+
+async def test_a_stars_payment_in_another_currency_alerts_the_owner(memory_screens):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        update = paid_update(world, payment.id, payment.amount_stars, "stxOther1")
+        update["message"]["successful_payment"]["currency"] = "RUB"
+        await world.app.feed(world.bot, update)
+        alerts = owner_alerts(await world.harness.sent(world.scope))
+        assert len(alerts) == 1 and "stxOther1" in alerts[0].request_key
+        assert await subscriptions(world) == []
     finally:
         await world.close()
 

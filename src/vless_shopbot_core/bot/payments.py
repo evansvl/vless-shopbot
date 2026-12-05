@@ -12,7 +12,11 @@
   `pre_checkout_query` is checked against the stored payment (`money.stars.checkout_refusal`),
   `stars.scan` is scheduled and then Telegram gets ok. `successful_payment` is recorded once
   by `Payments.settle` (a repeat returns the first result) and `refunded_payment` marks the
-  payment refunded. Errors are not caught: a temporary one makes Telegram repeat the update.
+  payment refunded. Telegram does not repeat either once we answer, so a fact the port
+  refuses (`DomainError`) is kept as a job with the fact (`stars_scan` or `stars_refund`, run by
+  `vless_shopbot_core.jobs.run_job`) and the owner gets an alert with the payload and the
+  charge, one per charge. Only if neither is stored does the update fail with
+  `TemporaryFailure`, so Telegram repeats it. Other temporary errors are not caught either.
 - `/paysupport`: how to get money back, with the support ticket; `/terms` and `/privacy` show
   the «Документы» section (spec 8.6).
 """
@@ -34,12 +38,14 @@ from aiogram.types import (
 )
 
 from ..conversations import Action, OnAction, OnStable
-from ..errors import DomainError, InvalidInput
+from ..errors import DomainError, InvalidInput, TemporaryFailure
 from ..middleware import UpdateContext
 from ..models import (
+    JobKind,
     JobRequest,
     LegalSet,
     MessageRef,
+    OwnerEvent,
     Payment,
     PaymentFact,
     PaymentRequest,
@@ -58,10 +64,6 @@ __all__ = ["register"]
 log = logging.getLogger(__name__)
 
 _METHODS = ("merchant", "stars")
-
-
-class UnrecordedStarsPayment(RuntimeError):
-    """A `successful_payment` the port refused: the middleware alerts the owner (spec 8.2)."""
 
 
 def register(router: Router, deps: ScreenDeps) -> None:
@@ -207,6 +209,15 @@ async def on_successful_payment(message: Message, ctx: UpdateContext) -> None:
     paid = message.successful_payment
     if paid.currency != CURRENCY:
         log.error("operation=stars_payment result=ignored reason=currency")
+        await _alert_owner(
+            ctx,
+            f"currency:{paid.telegram_payment_charge_id}",
+            "Оплата пришла не в звёздах и не записана",
+            paid.invoice_payload,
+            paid.telegram_payment_charge_id,
+            f"{paid.total_amount} {paid.currency}",
+            reason="currency",
+        )
         return
     fact = PaymentFact(
         source="stars",
@@ -218,9 +229,11 @@ async def on_successful_payment(message: Message, ctx: UpdateContext) -> None:
     try:
         settlement = await ctx.backends.payments.settle(s, paid.invoice_payload, fact)
     except DomainError as error:
-        # Telegram already took the stars: a refusal is not the payer's mistake but ours, so it
-        # goes to the owner as an alert (spec 4.5), and `stars.scan` records it once fixed.
-        raise UnrecordedStarsPayment(error.code) from error
+        # Telegram already took the stars and will not repeat the update: the fact is kept
+        # for `stars_scan` to record once fixed, and the owner is told (spec 4.5).
+        await _keep(ctx, "stars_scan", paid.invoice_payload, fact, error, message.from_user.id)
+        await ctx.send(ctx.texts("stars_payment_delayed"), contact_rows(ctx))
+        return
     log.info(
         "operation=stars_payment result=%s payment=%s",
         "repeated" if settlement.repeated else settlement.state,
@@ -235,10 +248,101 @@ async def on_successful_payment(message: Message, ctx: UpdateContext) -> None:
 async def on_refunded_payment(message: Message, ctx: UpdateContext) -> None:
     """Telegram returned the stars: the payment becomes refunded once (spec 4.5)."""
     refunded = message.refunded_payment
-    await ctx.backends.payments.mark_refunded(
-        ctx.scope, refunded.invoice_payload, refunded.telegram_payment_charge_id
-    )
+    try:
+        await ctx.backends.payments.mark_refunded(
+            ctx.scope, refunded.invoice_payload, refunded.telegram_payment_charge_id
+        )
+    except DomainError as error:
+        fact = PaymentFact(
+            source="stars",
+            paid_at=ctx.now(),
+            amount_stars=refunded.total_amount,
+            tg_charge_id=refunded.telegram_payment_charge_id,
+        )
+        payer = message.from_user.id if message.from_user else None
+        await _keep(ctx, "stars_refund", refunded.invoice_payload, fact, error, payer)
+        return
     log.info("operation=stars_refund result=recorded payment=%s", refunded.invoice_payload)
+
+
+_KEPT = {
+    "stars_scan": "Оплата звёздами не записана, повторим запись",
+    "stars_refund": "Возврат звёзд не записан, повторим запись",
+}
+
+
+async def _keep(
+    ctx: UpdateContext,
+    kind: JobKind,
+    payload: str,
+    fact: PaymentFact,
+    error: DomainError,
+    payer: int | None,
+) -> None:
+    """Keeps a stars fact the port refused: a job with the fact and an owner alert.
+
+    Either one is enough: the job retries the fact, the alert carries it to the owner. If
+    neither is stored the update fails with `TemporaryFailure` and Telegram repeats it.
+    """
+    log.error(
+        "operation=%s result=refused code=%s payment=%s",
+        kind,
+        error.code,
+        payload,
+    )
+    job = JobRequest(kind=kind, payment_id=payload, run_at=ctx.now(), fact=fact, payer=payer)
+    kept = True
+    try:
+        await ctx.backends.jobs.schedule(ctx.scope, job)
+    except Exception as failure:
+        kept = False
+        log.error("operation=%s_keep result=failed error_type=%s", kind, type(failure).__name__)
+    alerted = await _alert_owner(
+        ctx,
+        f"{kind}:{fact.tg_charge_id}",
+        _KEPT[kind],
+        payload,
+        fact.tg_charge_id or "",
+        f"{fact.amount_stars} ⭐",
+        reason=error.code,
+        payer=payer,
+    )
+    if not (kept or alerted):
+        raise TemporaryFailure("the stars fact was not kept")
+
+
+async def _alert_owner(
+    ctx: UpdateContext,
+    key: str,
+    what: str,
+    payload: str,
+    charge: str,
+    amount: str,
+    *,
+    reason: str,
+    payer: int | None = None,
+) -> bool:
+    """An operations alert about one Telegram charge; repeats of the charge send it once."""
+    if payer is None and ctx.user is not None:
+        payer = ctx.user.id
+    event = OwnerEvent(
+        kind="operations_attention",
+        subject_id=f"stars:{charge}",
+        details=(
+            ("Что случилось", what),
+            ("Платёж", payload),
+            ("Списание Telegram", charge),
+            ("Сумма", amount),
+            ("Плательщик", str(payer) if payer is not None else ""),
+            ("Причина", reason),
+        ),
+    )
+    try:
+        await ctx.backends.outbox.to_owner(ctx.scope, event, f"stars:{ctx.scope.bot_id}:{key}")
+    except Exception as failure:
+        log.error("operation=stars_alert result=failed error_type=%s", type(failure).__name__)
+        return False
+    return True
 
 
 # Commands

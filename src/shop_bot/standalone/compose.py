@@ -29,10 +29,11 @@ from vless_shopbot_core.app import ShopApp, ShopContext, StaticResolver
 from vless_shopbot_core.bot import Register
 from vless_shopbot_core.conversations import MENU_TTL
 from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_core.jobs import run_job
 from vless_shopbot_core.middleware import BannedHandler
 from vless_shopbot_core.models import ShopScope
 
-from . import build_backends
+from . import backends_of, build_backends
 from .context import StandaloneContext
 
 if TYPE_CHECKING:
@@ -186,7 +187,8 @@ class StandaloneShop:
 
     `dispatcher` receives the updates, `conversations.redis` is closed when the bot stops.
     Owner alerts of the old bot are not delivered here yet: the Telegram admin moves to an
-    extra router in row 3.7.
+    extra router in row 3.7. `run_due_jobs` runs the due core jobs (`payment_check`,
+    `stars_scan`, `stars_refund`); `BotController` calls it every 30 seconds.
     """
 
     def __init__(self, app: ShopApp, redis: AsyncRedis, ctx: StandaloneContext):
@@ -200,6 +202,13 @@ class StandaloneShop:
 
     async def deliver_owner_alerts(self) -> int:
         return 0
+
+    async def run_due_jobs(self, limit: int = 20) -> int:
+        """Runs the due jobs of `StandaloneJobs` through the core's `run_job`."""
+        backends = backends_of(self.ctx)
+        scope = self.ctx.scope
+        jobs = self.ctx.port("jobs")
+        return await jobs.run_due(lambda job: run_job(backends, scope, job), limit)
 
 
 def application_for(

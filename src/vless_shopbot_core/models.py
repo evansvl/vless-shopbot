@@ -55,7 +55,7 @@ BalanceEntryKind = Literal["topup", "charge", "refund", "adjustment", "reversal"
 BonusEntryKind = Literal[
     "referral", "referral_reversal", "referral_restore", "spend", "spend_release", "spend_late"
 ]
-JobKind = Literal["payment_check", "stars_scan"]
+JobKind = Literal["payment_check", "stars_scan", "stars_refund"]
 # Outcome of removing devices: done in the panel, queued for the panel, or held for the owner's
 # review (row 3.3: hosted calls the panel, standalone queues the engine's revoke job).
 DeviceRemoval = Literal["done", "pending", "review"]
@@ -165,11 +165,19 @@ class OwnerEvent(_Model):
 
 @dataclass(frozen=True)
 class JobRequest(_Model):
-    """Отложенная проверка платежа или звёзд (план 3.2 `Jobs`, spec 4.5)."""
+    """Отложенная проверка платежа или звёзд (план 3.2 `Jobs`, spec 4.5).
+
+    `fact` есть у задачи, которая хранит то, что Telegram уже сделал, а порт не принял:
+    `stars_scan` с `successful_payment` (записать через `Payments.settle`) и `stars_refund`
+    с `refunded_payment` (`Payments.mark_refunded` по `fact.tg_charge_id`). `payer` это
+    Telegram id плательщика. Задачи с разными списаниями (`fact.tg_charge_id`) разные.
+    """
 
     kind: JobKind
     payment_id: str
     run_at: datetime
+    fact: PaymentFact | None = None
+    payer: int | None = None
 
 
 # Пользователь и документы
