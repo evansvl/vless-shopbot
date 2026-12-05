@@ -34,6 +34,7 @@ from ..models import (
 )
 from .bonuses import BonusEntry, bonus_cap_kop, check_transition, reserve
 from .review import ManualReview
+from .stars import MAX_INVOICE_STARS
 
 THEN_PAY_PREFIX = "then_pay:"
 HISTORY_PAGE_SIZE = 10  # spec 4.13: «по 10 на страницу, новые сверху»
@@ -152,7 +153,8 @@ def plan_topup(
     - balance off: no topups, even with leftovers («пополнять нельзя»);
     - merchant: from `min_payment_kop`, credited exactly as paid;
     - stars: «звёздами от 1 звезды по курсу»; the sum rounds up to whole stars and the credit is
-      what those stars buy, rounded down to the kopeck, so it is never below the request.
+      what those stars buy, rounded down to the kopeck, so it is never below the request; one
+      invoice asks at most `MAX_INVOICE_STARS`.
     """
     if not balance_enabled:
         raise Conflict("Пополнение баланса сейчас недоступно.", "balance_disabled")
@@ -169,6 +171,11 @@ def plan_topup(
         raise Conflict("Оплата звёздами сейчас недоступна.", "stars_unavailable")
     rate = _rate_kop(stars_rate)
     stars = max(1, math.ceil(request.amount_kop / rate))
+    if stars > MAX_INVOICE_STARS:
+        raise InvalidInput(
+            f"Звёздами можно пополнить не больше чем на {MAX_INVOICE_STARS} ⭐ за раз.",
+            "topup_stars_limit",
+        )
     credit = int(stars * rate)  # floor: stars * rate >= amount, so credit >= amount
     return TopupPlan("stars", credit, amount_stars=stars)
 

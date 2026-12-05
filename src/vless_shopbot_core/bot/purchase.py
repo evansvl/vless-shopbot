@@ -66,6 +66,7 @@ from ..models import (
     TariffOption,
 )
 from ..money.balance import PaymentRoute, payment_route, stars_for_kop, topup_and_pay_amount
+from ..money.stars import MAX_INVOICE_STARS
 from ..texts import html_escape
 from . import ScreenDeps
 from .info import rub, section
@@ -480,7 +481,7 @@ async def _pay_method_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
     if route is not None and route.route != "topup_and_pay":
         return replace(draft, method="balance", merchant=None, topup=None)
     if route is not None:
-        await _topup_methods(ctx, draft, trail)
+        await _topup_methods(ctx, draft, trail, route.shortfall_kop)
         return None
     if ctx.settings.balance.enabled:
         # Spec 4.13: with the balance on orders are paid only from it, and it pays rubles. A
@@ -533,7 +534,9 @@ async def _balance_route(ctx: UpdateContext, draft: Draft) -> PaymentRoute | Non
     return None if route.route == "invoice" else route
 
 
-async def _topup_methods(ctx: UpdateContext, draft: Draft, trail: tuple[str, ...]) -> None:
+async def _topup_methods(
+    ctx: UpdateContext, draft: Draft, trail: tuple[str, ...], shortfall_kop: int
+) -> None:
     """The balance is short: how to top it up; the order is then paid from it (spec 4.13)."""
     texts, scope = ctx.texts, ctx.scope
     status = await ctx.backends.storefront.status(scope)
@@ -545,7 +548,14 @@ async def _topup_methods(ctx: UpdateContext, draft: Draft, trail: tuple[str, ...
             data = draft.data(topup="merchant", merchant=method.id, **common)
             rows.append([ctx.button(method.title, QUOTE, **data)])
     payments = ctx.settings.payments
-    if payments.stars_enabled and payments.stars_rate is not None and status.stars_ok:
+    rate = payments.stars_rate
+    if (
+        payments.stars_enabled
+        and rate is not None
+        and status.stars_ok
+        # One Telegram invoice asks at most this many stars (review B5).
+        and stars_for_kop(shortfall_kop, rate) <= MAX_INVOICE_STARS
+    ):
         data = draft.data(topup="stars", merchant=None, **common)
         rows.append([ctx.button(label("stars", texts("pay_stars")), QUOTE, **data)])
     balance = label("quote_balance", texts("balance_amount", amount=rub(account.balance_kop)))

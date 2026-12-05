@@ -1,8 +1,10 @@
 """Main balance money rules (spec 4.13): examples per rule, properties and a state machine."""
 
+import math
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 from hypothesis import given, settings
@@ -52,6 +54,7 @@ from vless_shopbot_core.money.balance import (
     won_ref,
 )
 from vless_shopbot_core.money.bonuses import BonusEntry, bonus_balance, on_transition, reserve
+from vless_shopbot_core.money.stars import MAX_INVOICE_STARS
 
 MIN = 100  # min_payment_kop (spec 3.7)
 T0 = datetime(2026, 11, 30, 12, tzinfo=UTC)
@@ -123,11 +126,30 @@ def test_stars_topup_starts_at_one_star_and_credits_whole_stars():
 
 @given(amount=st.integers(1, 10**8), rate=st.decimals(Decimal("0.01"), Decimal(10_000), places=6))
 def test_stars_credit_covers_the_request_within_one_star(amount, rate):
-    plan = plan_topup(
-        _req(amount, "stars"), balance_enabled=True, min_payment_kop=MIN, stars_rate=rate
-    )
-    assert plan.amount_stars >= 1
+    request = _req(amount, "stars")
+    if math.ceil(Fraction(amount) / (Fraction(rate) * 100)) > MAX_INVOICE_STARS:
+        with pytest.raises(InvalidInput) as caught:
+            plan_topup(request, balance_enabled=True, min_payment_kop=MIN, stars_rate=rate)
+        assert caught.value.code == "topup_stars_limit"
+        return
+    plan = plan_topup(request, balance_enabled=True, min_payment_kop=MIN, stars_rate=rate)
+    assert 1 <= plan.amount_stars <= MAX_INVOICE_STARS
     assert amount <= plan.credit_kop < amount + rate * 100
+
+
+def test_a_stars_topup_fits_one_telegram_invoice():
+    """Telegram takes at most 100 000 stars in one invoice (the old bot's limit, review B5)."""
+    rate = Decimal("1.5")
+    at_limit = MAX_INVOICE_STARS * 150
+    plan = plan_topup(
+        _req(at_limit, "stars"), balance_enabled=True, min_payment_kop=MIN, stars_rate=rate
+    )
+    assert (plan.amount_stars, plan.credit_kop) == (MAX_INVOICE_STARS, at_limit)
+    with pytest.raises(InvalidInput) as caught:
+        plan_topup(
+            _req(at_limit + 1, "stars"), balance_enabled=True, min_payment_kop=MIN, stars_rate=rate
+        )
+    assert caught.value.code == "topup_stars_limit"
 
 
 def test_topup_by_an_unknown_method_is_refused():

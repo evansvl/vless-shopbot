@@ -12,6 +12,10 @@ from typing import Literal
 from ..consent import checkout_allowed
 from ..models import LegalEdition, Payment, SalesStatus
 
+MAX_INVOICE_STARS = 100_000
+"""Stars one Telegram invoice may ask at most, as the running bot checks it
+(`shop_bot.integrations.payments.telegram_stars.MAX_STARS_PER_INVOICE`)."""
+
 __all__ = [
     "CURRENCY",
     "INVOICE_CLAIM_TTL",

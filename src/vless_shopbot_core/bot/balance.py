@@ -28,7 +28,8 @@ from aiogram.types import CallbackQuery, Message
 
 from ..errors import InsufficientFunds, InvalidInput, NotFound
 from ..models import Button, LedgerEntry, TopupRequest
-from ..money.balance import merchant_topup_minimum_kop
+from ..money.balance import merchant_topup_minimum_kop, stars_for_kop
+from ..money.stars import MAX_INVOICE_STARS
 from ..texts import html_escape
 from . import Action, Expecting, OnAction, ScreenDeps, UpdateContext
 from .info import rub, section
@@ -201,6 +202,16 @@ async def _methods(ctx: UpdateContext) -> list[_Method]:
     return found
 
 
+def _takes(ctx: UpdateContext, method: _Method, amount_kop: int) -> bool:
+    """The method's minimum, and for stars at most one Telegram invoice of stars."""
+    if amount_kop < method.minimum_kop:
+        return False
+    rate = ctx.settings.payments.stars_rate
+    if method.method == "stars" and rate is not None:
+        return stars_for_kop(amount_kop, rate) <= MAX_INVOICE_STARS
+    return True
+
+
 async def on_topup(query: CallbackQuery, ctx: UpdateContext) -> None:
     """«Пополнить»: the amount, with the smallest one a method takes."""
     if not ctx.settings.balance.enabled:
@@ -238,7 +249,7 @@ def parse_rubles(text: str) -> int | None:
 async def on_amount(message: Message, ctx: UpdateContext) -> None:
     """The amount: the methods that take it, or the request again."""
     amount = parse_rubles(message.text or "")
-    methods = [m for m in await _methods(ctx) if amount is not None and m.minimum_kop <= amount]
+    methods = [m for m in await _methods(ctx) if amount is not None and _takes(ctx, m, amount)]
     if amount is None or not methods or not ctx.settings.balance.enabled:
         await ctx.send(*await _prompt(ctx))
         return

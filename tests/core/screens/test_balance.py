@@ -557,6 +557,36 @@ async def test_a_stars_only_tariff_offers_no_failing_button_with_the_balance_on(
         await world.close()
 
 
+async def test_stars_above_one_invoice_are_not_offered(memory_screens):
+    """Review B5: one Telegram invoice takes at most 100 000 stars (150 000 ₽ at 1.5 ₽)."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_topup(world, "150000")
+        assert "⭐ Звёзды Telegram" in screen(world)[1]
+        await to_topup(world, "150000,01")
+        _, labels = screen(world)
+        assert "⭐ Звёзды Telegram" not in labels and await merchant(world) in labels, labels
+    finally:
+        await world.close()
+
+
+async def test_stars_above_one_invoice_are_not_offered_for_top_up_and_pay():
+    standard, universal = TARIFFS
+    options = tuple(replace(o, price_kop=20_000_000 * o.months) for o in standard.options)
+    world = await open_world(
+        memory_backend(tariffs=(replace(standard, options=options), universal)),
+        Fixture(subscriptions=False),
+    )
+    try:
+        await balance_on(world)
+        await to_order(world)
+        _, labels = screen(world)
+        assert "⭐ Звёзды Telegram" not in labels and await merchant(world) in labels, labels
+    finally:
+        await world.close()
+
+
 async def test_topup_is_not_offered_with_the_balance_off(memory_screens):
     world = await open_world(memory_screens, Fixture(subscriptions=False))
     try:
