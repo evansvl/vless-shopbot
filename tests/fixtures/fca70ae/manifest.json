@@ -1,0 +1,1203 @@
+{
+ "columns": {
+  "shop_checkout_events": [
+   "id",
+   "checkout_id",
+   "status",
+   "received_at"
+  ],
+  "shop_checkouts": [
+   "id",
+   "provider",
+   "context",
+   "amount_minor",
+   "currency",
+   "external_id",
+   "url",
+   "state",
+   "review",
+   "provider_status",
+   "attempts",
+   "next_attempt",
+   "created_at",
+   "last_error",
+   "provider_amount",
+   "provider_currency"
+  ],
+  "v10_admin_authenticators": [
+   "account_id",
+   "secret_ciphertext",
+   "activated_at",
+   "pending_ciphertext",
+   "pending_session_id",
+   "pending_expires_at",
+   "last_totp_step",
+   "trusted_ip_digest",
+   "trust_verified_at"
+  ],
+  "v11_campaign_visits": [
+   "id",
+   "campaign_id",
+   "visitor_hash",
+   "secret_hash",
+   "account_id",
+   "created_at",
+   "last_seen_at"
+  ],
+  "v11_identity_operations": [
+   "id",
+   "account_id",
+   "session_id",
+   "kind",
+   "state",
+   "old_email",
+   "old_telegram_id",
+   "new_email",
+   "secret_hash",
+   "created_at",
+   "expires_at",
+   "completed_at",
+   "payload"
+  ],
+  "v11_notification_deliveries": [
+   "id",
+   "notification_id",
+   "channel",
+   "recipient",
+   "state",
+   "attempts",
+   "available_at",
+   "delivered_at",
+   "last_error"
+  ],
+  "v11_notifications": [
+   "id",
+   "account_id",
+   "event_key",
+   "kind",
+   "title",
+   "body",
+   "severity",
+   "target",
+   "nodes",
+   "actions",
+   "created_at",
+   "audience"
+  ],
+  "v11_panel_events": [
+   "id",
+   "event_key",
+   "kind",
+   "panel_user_id",
+   "subscription_id",
+   "payload",
+   "state",
+   "received_at",
+   "available_at",
+   "attempts",
+   "last_error"
+  ],
+  "v11_panel_observations": [
+   "id",
+   "subscription_id",
+   "kind",
+   "resource_id",
+   "status",
+   "traffic_bytes",
+   "traffic_limit_bytes",
+   "observed_at",
+   "last_error",
+   "payload"
+  ],
+  "v11_staff_roles": [
+   "account_id",
+   "role",
+   "granted_at",
+   "granted_by"
+  ],
+  "v5_account_aliases": [
+   "old_id",
+   "canonical_id"
+  ],
+  "v5_accounts": [
+   "id",
+   "email",
+   "email_verified",
+   "telegram_id",
+   "password_hash",
+   "credit_balance",
+   "bonus_balance",
+   "bonus_reserved",
+   "referrer_id",
+   "created_at",
+   "credit_reserved",
+   "credit_currency",
+   "credit_provenance",
+   "legacy_consent",
+   "pending_promo",
+   "telegram_username",
+   "unlink_warnings",
+   "unlink_warnings_total",
+   "unlink_blocked",
+   "telegram_notifications_blocked"
+  ],
+  "v5_agreements": [
+   "id",
+   "account_id",
+   "subscription_id",
+   "provider_id",
+   "state",
+   "consent_amount",
+   "currency",
+   "consent",
+   "next_charge_at",
+   "created_at"
+  ],
+  "v5_alembic_version": [
+   "version_num"
+  ],
+  "v5_audit": [
+   "id",
+   "actor_id",
+   "action",
+   "target",
+   "reason",
+   "details",
+   "created_at"
+  ],
+  "v5_bonus_ledger": [
+   "id",
+   "account_id",
+   "operation",
+   "amount",
+   "created_at"
+  ],
+  "v5_challenges": [
+   "id",
+   "email",
+   "digest",
+   "context",
+   "expires_at",
+   "used"
+  ],
+  "v5_credit_ledger": [
+   "id",
+   "account_id",
+   "original_account_id",
+   "operation",
+   "amount",
+   "currency",
+   "provenance",
+   "created_at"
+  ],
+  "v5_devices": [
+   "id",
+   "subscription_id",
+   "name",
+   "last_seen_at",
+   "revoked",
+   "panel_hwid",
+   "generation",
+   "observed_at",
+   "platform"
+  ],
+  "v5_jobs": [
+   "id",
+   "key",
+   "kind",
+   "account_id",
+   "payload",
+   "state",
+   "attempts",
+   "available_at",
+   "last_error"
+  ],
+  "v5_legacy_issues": [
+   "id",
+   "source_table",
+   "source_id",
+   "reason"
+  ],
+  "v5_legacy_purchases": [
+   "id",
+   "account_id",
+   "original_account_id",
+   "amount",
+   "status",
+   "item_name",
+   "raw_date",
+   "provider",
+   "invoice_id",
+   "source"
+  ],
+  "v5_merge_proofs": [
+   "id",
+   "source_id",
+   "target_id",
+   "secret_hash",
+   "expires_at",
+   "used"
+  ],
+  "v5_orders": [
+   "id",
+   "account_id",
+   "quote_id",
+   "idempotency_key",
+   "status",
+   "amount",
+   "currency",
+   "source",
+   "environment",
+   "subscription_id",
+   "created_at",
+   "fulfilled_at"
+  ],
+  "v5_payment_inbox": [
+   "id",
+   "event_key",
+   "payload",
+   "state",
+   "created_at",
+   "attempts",
+   "available_at",
+   "last_error"
+  ],
+  "v5_payments": [
+   "id",
+   "provider",
+   "provider_id",
+   "terminal",
+   "environment",
+   "order_id",
+   "account_id",
+   "amount",
+   "currency",
+   "fee",
+   "fee_currency",
+   "net_usdt",
+   "status",
+   "paid_at",
+   "original_account_id"
+  ],
+  "v5_products": [
+   "id",
+   "code",
+   "name",
+   "description",
+   "tier_level",
+   "price",
+   "currency",
+   "included_devices",
+   "extra_device_price",
+   "internal_squad_uuid",
+   "available",
+   "version",
+   "content",
+   "presentation"
+  ],
+  "v5_promo_uses": [
+   "order_id",
+   "account_id",
+   "code",
+   "state"
+  ],
+  "v5_provider_operations": [
+   "id",
+   "order_id",
+   "provider_id",
+   "terminal",
+   "state",
+   "request",
+   "pay_url"
+  ],
+  "v5_quotes": [
+   "id",
+   "account_id",
+   "subscription_id",
+   "snapshot",
+   "expires_at"
+  ],
+  "v5_recurring_attempts": [
+   "id",
+   "agreement_id",
+   "cycle_number",
+   "state",
+   "occurred_at",
+   "created_at"
+  ],
+  "v5_recurring_cycles": [
+   "id",
+   "agreement_id",
+   "cycle_number",
+   "order_id",
+   "provider_payment_id",
+   "state"
+  ],
+  "v5_refunds": [
+   "id",
+   "payment_id",
+   "operation_id",
+   "amount",
+   "occurred_at"
+  ],
+  "v5_security_blocks": [
+   "id",
+   "context",
+   "rule",
+   "count",
+   "threshold",
+   "started_at",
+   "ends_at",
+   "revoked_at"
+  ],
+  "v5_segments": [
+   "id",
+   "subscription_id",
+   "order_id",
+   "product_id",
+   "starts_at",
+   "ends_at",
+   "devices",
+   "paid_value",
+   "price_basis",
+   "kind"
+  ],
+  "v5_sessions": [
+   "id",
+   "account_id",
+   "csrf",
+   "expires_at",
+   "confirmed_at",
+   "mfa_at",
+   "email_confirmed_at",
+   "public_id",
+   "auth_method",
+   "created_at",
+   "last_seen_at",
+   "ip_address",
+   "browser_label"
+  ],
+  "v5_settings": [
+   "key",
+   "value"
+  ],
+  "v5_settlements": [
+   "id",
+   "payment_id",
+   "operation_id",
+   "fee",
+   "fee_currency",
+   "net_usdt",
+   "occurred_at",
+   "recorded_at",
+   "source",
+   "time_source"
+  ],
+  "v5_subscriptions": [
+   "id",
+   "account_id",
+   "product_id",
+   "name",
+   "status",
+   "expires_at",
+   "devices_limit",
+   "panel_uuid",
+   "short_uuid",
+   "connection_url",
+   "version",
+   "environment",
+   "panel_user_id"
+  ],
+  "v6_legal_consents": [
+   "id",
+   "account_id",
+   "original_account_id",
+   "document_type",
+   "document_version",
+   "document_url",
+   "accepted_at",
+   "source",
+   "context"
+  ],
+  "v6_promo_claims": [
+   "id",
+   "account_id",
+   "code",
+   "segment_id",
+   "result",
+   "created_at"
+  ],
+  "v6_refund_reviews": [
+   "id",
+   "refund_id",
+   "payment_id",
+   "segment_id",
+   "state",
+   "evidence",
+   "resolution",
+   "created_at",
+   "resolved_at"
+  ],
+  "v9_device_unlinks": [
+   "id",
+   "account_id",
+   "original_account_id",
+   "subscription_id",
+   "device_id",
+   "completed_at",
+   "generation",
+   "unlink_mode",
+   "unlink_operation",
+   "device_name"
+  ]
+ },
+ "counts": {
+  "shop_checkout_events": 3,
+  "shop_checkouts": 6,
+  "v10_admin_authenticators": 0,
+  "v11_campaign_visits": 0,
+  "v11_identity_operations": 0,
+  "v11_notification_deliveries": 7,
+  "v11_notifications": 7,
+  "v11_panel_events": 0,
+  "v11_panel_observations": 0,
+  "v11_staff_roles": 0,
+  "v5_account_aliases": 0,
+  "v5_accounts": 11,
+  "v5_agreements": 0,
+  "v5_alembic_version": 1,
+  "v5_audit": 5,
+  "v5_bonus_ledger": 1,
+  "v5_challenges": 0,
+  "v5_credit_ledger": 2,
+  "v5_devices": 0,
+  "v5_jobs": 11,
+  "v5_legacy_issues": 0,
+  "v5_legacy_purchases": 0,
+  "v5_merge_proofs": 0,
+  "v5_orders": 6,
+  "v5_payment_inbox": 0,
+  "v5_payments": 3,
+  "v5_products": 2,
+  "v5_promo_uses": 0,
+  "v5_provider_operations": 0,
+  "v5_quotes": 6,
+  "v5_recurring_attempts": 0,
+  "v5_recurring_cycles": 0,
+  "v5_refunds": 0,
+  "v5_security_blocks": 1,
+  "v5_segments": 4,
+  "v5_sessions": 0,
+  "v5_settings": 59,
+  "v5_settlements": 0,
+  "v5_subscriptions": 4,
+  "v6_legal_consents": 0,
+  "v6_promo_claims": 0,
+  "v6_refund_reviews": 0,
+  "v9_device_unlinks": 0
+ },
+ "dashboard": {
+  "account_id": "4",
+  "subscription_id": "999d344b-db0a-48dd-806e-ff6b7d435b35"
+ },
+ "digests": {
+  "shop_checkout_events": "e3f7cf5dd23bc368aacd0df3deeedd7a",
+  "shop_checkouts": "692a3ee4cee42497479a3e0e1248c88b",
+  "v10_admin_authenticators": "d41d8cd98f00b204e9800998ecf8427e",
+  "v11_campaign_visits": "d41d8cd98f00b204e9800998ecf8427e",
+  "v11_identity_operations": "d41d8cd98f00b204e9800998ecf8427e",
+  "v11_notification_deliveries": "3084295a0cfcb72083f5f538f8dc8df8",
+  "v11_notifications": "b58c465ae727afe883216eb2a732b844",
+  "v11_panel_events": "d41d8cd98f00b204e9800998ecf8427e",
+  "v11_panel_observations": "d41d8cd98f00b204e9800998ecf8427e",
+  "v11_staff_roles": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_account_aliases": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_accounts": "cce041b3881d0e193e7486f897211091",
+  "v5_agreements": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_alembic_version": "9ae23cf2766c2ca64bdd29a6b287e116",
+  "v5_audit": "26686be6d4a8d441aba0f1b743c8bc86",
+  "v5_bonus_ledger": "c928537e4854dead0a627fb170e3cbbf",
+  "v5_challenges": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_credit_ledger": "7ea20686c16c47f009aeb93be1c9823a",
+  "v5_devices": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_jobs": "a26a2e7a3a4a685c572cd2d5dd1f7e2b",
+  "v5_legacy_issues": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_legacy_purchases": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_merge_proofs": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_orders": "7186adbaa976b65656f21bec983bd5aa",
+  "v5_payment_inbox": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_payments": "6cb1c531e3d3bc6335865d5ae1a3840c",
+  "v5_products": "36658e2b547f8cf6f2b84731e25265be",
+  "v5_promo_uses": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_provider_operations": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_quotes": "20a4758942e6b7d22990f3a68607ff8b",
+  "v5_recurring_attempts": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_recurring_cycles": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_refunds": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_security_blocks": "337a162d01d098328d081cd123c70e0d",
+  "v5_segments": "90b8cb28b0caf994f63abb192052e011",
+  "v5_sessions": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_settings": "89d2a53191ceb1aef30d883387fc6434",
+  "v5_settlements": "d41d8cd98f00b204e9800998ecf8427e",
+  "v5_subscriptions": "c9f97cc1c05995eb3211543588873e4e",
+  "v6_legal_consents": "d41d8cd98f00b204e9800998ecf8427e",
+  "v6_promo_claims": "d41d8cd98f00b204e9800998ecf8427e",
+  "v6_refund_reviews": "d41d8cd98f00b204e9800998ecf8427e",
+  "v9_device_unlinks": "d41d8cd98f00b204e9800998ecf8427e"
+ },
+ "revision": "shop_0023",
+ "site": {
+  "admin_telegram_id": "100000001",
+  "service_name": "Example VPN",
+  "telegram_bot_username": "example_vpn_bot"
+ },
+ "source_commit": "fca70ae",
+ "values": {
+  "shop_checkouts": {
+   "columns": [
+    "provider",
+    "state",
+    "amount_minor",
+    "currency",
+    "external_id",
+    "url",
+    "review"
+   ],
+   "key": "id",
+   "rows": {
+    "2eab2e5f-9a5d-4bf9-85f2-d6626c669ffb": [
+     "cryptobot",
+     "fulfilled",
+     "318288",
+     "RUB",
+     "cryptobot-100000005",
+     "https://pay.example.com/cryptobot/cryptobot-100000005",
+     "false"
+    ],
+    "3a89b7eb-7f4c-4ec4-b76c-9c16b042fad2": [
+     "cryptobot",
+     "pending",
+     "18905",
+     "RUB",
+     "cryptobot-100000008",
+     "https://pay.example.com/cryptobot/cryptobot-100000008",
+     "false"
+    ],
+    "3f10ee97-5312-46c5-a247-6c40fca285a5": [
+     "platega",
+     "fulfilled",
+     "19900",
+     "RUB",
+     "platega-100000004",
+     "https://pay.example.com/platega/platega-100000004",
+     "false"
+    ],
+    "64d06475-cdbd-463b-a7a7-ce285efc54f4": [
+     "platega",
+     "pending",
+     "101490",
+     "RUB",
+     "platega-100000007",
+     "https://pay.example.com/platega/platega-100000007",
+     "false"
+    ],
+    "84dfa33d-969a-491d-8af7-7f0436ae75dc": [
+     "heleket",
+     "fulfilled",
+     "53730",
+     "RUB",
+     "heleket-100000006",
+     "https://pay.example.com/heleket/heleket-100000006",
+     "false"
+    ],
+    "88edd84f-c981-4154-a0b2-75f9e28327f5": [
+     "heleket",
+     "pending",
+     "34900",
+     "RUB",
+     "heleket-100000009",
+     "https://pay.example.com/heleket/heleket-100000009",
+     "false"
+    ]
+   }
+  },
+  "v5_accounts": {
+   "columns": [
+    "telegram_id",
+    "telegram_username",
+    "bonus_balance",
+    "referrer_id",
+    "credit_balance",
+    "credit_reserved",
+    "credit_currency",
+    "credit_provenance"
+   ],
+   "key": "id",
+   "rows": {
+    "1": [
+     "100000001",
+     "example_owner",
+     "0.000000",
+     null,
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "10": [
+     "100000010",
+     "example_banned",
+     "0.000000",
+     null,
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "11": [
+     "100000011",
+     "example_old_trial",
+     "0.000000",
+     null,
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "2": [
+     "100000002",
+     "example_referrer",
+     "468.290000",
+     null,
+     "120.500000",
+     "0.000000",
+     "RUB",
+     "owner_adjustment"
+    ],
+    "3": [
+     "100000003",
+     "example_trial",
+     "0.000000",
+     null,
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "4": [
+     "100000004",
+     "example_paid_platega",
+     "0.000000",
+     null,
+     "250.000000",
+     "0.000000",
+     "RUB",
+     "owner_adjustment"
+    ],
+    "5": [
+     "100000005",
+     "example_paid_cryptobot",
+     "0.000000",
+     "2",
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "6": [
+     "100000006",
+     "example_paid_heleket",
+     "0.000000",
+     null,
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "7": [
+     "100000007",
+     "example_pending_platega",
+     "0.000000",
+     null,
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "8": [
+     "100000008",
+     "example_pending_cryptobot",
+     "0.000000",
+     "2",
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ],
+    "9": [
+     "100000009",
+     "example_pending_heleket",
+     "0.000000",
+     null,
+     "0.000000",
+     "0.000000",
+     "RUB",
+     "application_import"
+    ]
+   }
+  },
+  "v5_alembic_version": {
+   "columns": [
+    "version_num"
+   ],
+   "key": "version_num",
+   "rows": {
+    "shop_0023": [
+     "shop_0023"
+    ]
+   }
+  },
+  "v5_credit_ledger": {
+   "columns": [
+    "account_id",
+    "amount",
+    "currency",
+    "provenance"
+   ],
+   "key": "operation",
+   "rows": {
+    "admin-credit:2:fixture-credit-refund": [
+     "2",
+     "120.500000",
+     "RUB",
+     "owner_adjustment"
+    ],
+    "admin-credit:4:fixture-credit-outage": [
+     "4",
+     "250.000000",
+     "RUB",
+     "owner_adjustment"
+    ]
+   }
+  },
+  "v5_orders": {
+   "columns": [
+    "account_id",
+    "status",
+    "amount",
+    "currency"
+   ],
+   "key": "id",
+   "rows": {
+    "2eab2e5f-9a5d-4bf9-85f2-d6626c669ffb": [
+     "5",
+     "paid",
+     "3182.88",
+     "RUB"
+    ],
+    "3a89b7eb-7f4c-4ec4-b76c-9c16b042fad2": [
+     "8",
+     "awaiting_payment",
+     "189.05",
+     "RUB"
+    ],
+    "3f10ee97-5312-46c5-a247-6c40fca285a5": [
+     "4",
+     "paid",
+     "199.00",
+     "RUB"
+    ],
+    "64d06475-cdbd-463b-a7a7-ce285efc54f4": [
+     "7",
+     "awaiting_payment",
+     "1014.90",
+     "RUB"
+    ],
+    "84dfa33d-969a-491d-8af7-7f0436ae75dc": [
+     "6",
+     "paid",
+     "537.30",
+     "RUB"
+    ],
+    "88edd84f-c981-4154-a0b2-75f9e28327f5": [
+     "9",
+     "awaiting_payment",
+     "349.00",
+     "RUB"
+    ]
+   }
+  },
+  "v5_payments": {
+   "columns": [
+    "order_id",
+    "provider",
+    "provider_id",
+    "amount",
+    "currency"
+   ],
+   "key": "id",
+   "rows": {
+    "3e44f118-c4fe-428e-9bab-68967d78f663": [
+     "2eab2e5f-9a5d-4bf9-85f2-d6626c669ffb",
+     "cryptobot",
+     "cryptobot-100000005",
+     "3182.88",
+     "RUB"
+    ],
+    "8fdefb36-e955-4031-9237-b645737a9b12": [
+     "3f10ee97-5312-46c5-a247-6c40fca285a5",
+     "platega",
+     "platega-100000004",
+     "199.00",
+     "RUB"
+    ],
+    "922d8434-c9fd-4b8c-bbed-5f7b83938a53": [
+     "84dfa33d-969a-491d-8af7-7f0436ae75dc",
+     "heleket",
+     "heleket-100000006",
+     "537.30",
+     "RUB"
+    ]
+   }
+  },
+  "v5_products": {
+   "columns": [
+    "code",
+    "name",
+    "price",
+    "currency",
+    "included_devices",
+    "internal_squad_uuid",
+    "available"
+   ],
+   "key": "id",
+   "rows": {
+    "058325f8-0259-448c-b9e4-87f73249447b": [
+     "plan_4b284b04fecf27ee94a46ce8712b4e96e28199d7",
+     "Базовый",
+     "199.00",
+     "RUB",
+     "2",
+     "5e6f0a1c-0000-4000-8000-000000000001",
+     "true"
+    ],
+    "d8da2853-b24f-4c0d-bf2b-5a9c6750dadc": [
+     "plan_3f759b317471dc2043124fbd045d3b9a9e101d4f",
+     "Семейный",
+     "349.00",
+     "RUB",
+     "5",
+     "5e6f0a1c-0000-4000-8000-000000000002",
+     "true"
+    ]
+   }
+  },
+  "v5_security_blocks": {
+   "columns": [
+    "context",
+    "rule",
+    "ends_at",
+    "revoked_at"
+   ],
+   "key": "id",
+   "rows": {
+    "75927f4c-2e52-46fa-abb0-2bd98e209252": [
+     "account:10",
+     "admin_ban",
+     "2126-11-06 11:39:48.094504+00",
+     null
+    ]
+   }
+  },
+  "v5_segments": {
+   "columns": [
+    "subscription_id",
+    "product_id",
+    "starts_at",
+    "ends_at",
+    "paid_value"
+   ],
+   "key": "id",
+   "rows": {
+    "170aa87d-6f12-4d3b-a3dc-a4b66f07779a": [
+     "7ea14b6e-b7a9-4945-a582-f1e32af9e285",
+     "d8da2853-b24f-4c0d-bf2b-5a9c6750dadc",
+     "2026-11-30 11:39:49.401069+00",
+     "2027-11-30 11:39:49.401069+00",
+     "3182.88"
+    ],
+    "4f5f941c-6885-44b0-9cf2-c9ca8735d7b0": [
+     "999d344b-db0a-48dd-806e-ff6b7d435b35",
+     "058325f8-0259-448c-b9e4-87f73249447b",
+     "2026-11-30 11:39:48.753752+00",
+     "2026-12-30 11:39:48.753752+00",
+     "199.00"
+    ],
+    "653b6793-1d7c-4416-a450-4017c9edf8f1": [
+     "5fac4cf5-603b-4c6f-aceb-4889953e8480",
+     "058325f8-0259-448c-b9e4-87f73249447b",
+     "2026-11-30 11:39:48.507523+00",
+     "2026-12-03 11:39:48.507523+00",
+     "0.00"
+    ],
+    "7e586daa-0785-4647-8a30-1e9156577d5f": [
+     "2121ae0f-eaf9-4cec-9c99-f0528b24fa03",
+     "058325f8-0259-448c-b9e4-87f73249447b",
+     "2026-11-30 11:39:49.85504+00",
+     "2027-02-28 11:39:49.85504+00",
+     "537.30"
+    ]
+   }
+  },
+  "v5_settings": {
+   "columns": [
+    "value"
+   ],
+   "key": "key",
+   "rows": {
+    "admin_op:1:75af3cc9b0d3fa879beee93a679f8fa1dcb101c2": [
+     "{\"request\": {\"kind\": \"grant\", \"target\": \"3\", \"product_id\": \"058325f8-0259-448c-b9e4-87f73249447b\", \"days\": 3, \"subscription_id\": null, \"devices\": 2}, \"result\": {\"subscription_id\": \"5fac4cf5-603b-4c6f-aceb-4889953e8480\", \"expires_at\": \"2026-12-03T11:39:48.507523+00:00\", \"provisioning_state\": \"pending\"}}"
+    ],
+    "application_instance": [
+     "{\"id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"source_fingerprint\": \"0fe3db01dc5d058a83e5095b67357b2a94ead8b7867799cb3dc0d2edb47a68c1\", \"source\": \"sqlite-reviewed-empty-commerce\"}"
+    ],
+    "campaign_conversion:2eab2e5f-9a5d-4bf9-85f2-d6626c669ffb": [
+     "{\"order_id\": \"2eab2e5f-9a5d-4bf9-85f2-d6626c669ffb\", \"payment_id\": \"3e44f118-c4fe-428e-9bab-68967d78f663\", \"account_id\": \"5\", \"paid_at\": \"2026-11-30T11:39:49.528300+00:00\", \"amount\": \"3182.88\", \"currency\": \"RUB\", \"environment\": \"live\", \"first_campaign_id\": null, \"last_campaign_id\": null}"
+    ],
+    "campaign_conversion:3f10ee97-5312-46c5-a247-6c40fca285a5": [
+     "{\"order_id\": \"3f10ee97-5312-46c5-a247-6c40fca285a5\", \"payment_id\": \"8fdefb36-e955-4031-9237-b645737a9b12\", \"account_id\": \"4\", \"paid_at\": \"2026-11-30T11:39:48.905296+00:00\", \"amount\": \"199\", \"currency\": \"RUB\", \"environment\": \"live\", \"first_campaign_id\": null, \"last_campaign_id\": null}"
+    ],
+    "campaign_conversion:84dfa33d-969a-491d-8af7-7f0436ae75dc": [
+     "{\"order_id\": \"84dfa33d-969a-491d-8af7-7f0436ae75dc\", \"payment_id\": \"922d8434-c9fd-4b8c-bbed-5f7b83938a53\", \"account_id\": \"6\", \"paid_at\": \"2026-11-30T11:39:49.970907+00:00\", \"amount\": \"537.3\", \"currency\": \"RUB\", \"environment\": \"live\", \"first_campaign_id\": null, \"last_campaign_id\": null}"
+    ],
+    "discounts": [
+     "{\"referrals_enabled\": true, \"cap\": \"100\", \"bonus_cap\": \"100\", \"secondary\": [], \"referral_percent\": \"10\", \"referral_welcome\": {\"enabled\": true, \"percent\": \"5\"}}"
+    ],
+    "engagement:2121ae0f-eaf9-4cec-9c99-f0528b24fa03": [
+     "{\"version\": 1, \"subscription_id\": \"2121ae0f-eaf9-4cec-9c99-f0528b24fa03\", \"owner_id\": \"6\", \"environment\": \"live\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"user_id\": \"4\", \"origin_nonce\": \"110a8dbccf3b4a7995076a14af8f7a5a\", \"created_at\": null, \"creation_job_id\": null, \"creation_order_id\": null, \"ever_connected_at\": null, \"first_connected_at\": null, \"known_never_connected\": true, \"observed_at\": \"2026-11-30T11:39:50.244264+00:00\", \"observed_expiry\": \"2027-02-28T11:39:49.855040+00:00\", \"observed_status\": \"ACTIVE\", \"help_intent_id\": null, \"connected_intent_id\": null, \"traffic_intent_cycle\": null, \"traffic_intent_threshold\": null}"
+    ],
+    "engagement:5fac4cf5-603b-4c6f-aceb-4889953e8480": [
+     "{\"version\": 1, \"subscription_id\": \"5fac4cf5-603b-4c6f-aceb-4889953e8480\", \"owner_id\": \"3\", \"environment\": \"live\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"user_id\": \"1\", \"origin_nonce\": \"c2806e35775c4062bba4d8bbac1314c0\", \"created_at\": null, \"creation_job_id\": null, \"creation_order_id\": null, \"ever_connected_at\": null, \"first_connected_at\": null, \"known_never_connected\": true, \"observed_at\": \"2026-11-30T11:39:48.724857+00:00\", \"observed_expiry\": \"2026-12-03T11:39:48.507523+00:00\", \"observed_status\": \"ACTIVE\", \"help_intent_id\": null, \"connected_intent_id\": null, \"traffic_intent_cycle\": null, \"traffic_intent_threshold\": null}"
+    ],
+    "engagement:7ea14b6e-b7a9-4945-a582-f1e32af9e285": [
+     "{\"version\": 1, \"subscription_id\": \"7ea14b6e-b7a9-4945-a582-f1e32af9e285\", \"owner_id\": \"5\", \"environment\": \"live\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"user_id\": \"3\", \"origin_nonce\": \"b3036fdce39f4921bb7214d104cb50bd\", \"created_at\": null, \"creation_job_id\": null, \"creation_order_id\": null, \"ever_connected_at\": null, \"first_connected_at\": null, \"known_never_connected\": true, \"observed_at\": \"2026-11-30T11:39:49.773257+00:00\", \"observed_expiry\": \"2027-11-30T11:39:49.401069+00:00\", \"observed_status\": \"ACTIVE\", \"help_intent_id\": null, \"connected_intent_id\": null, \"traffic_intent_cycle\": null, \"traffic_intent_threshold\": null}"
+    ],
+    "engagement:999d344b-db0a-48dd-806e-ff6b7d435b35": [
+     "{\"version\": 1, \"subscription_id\": \"999d344b-db0a-48dd-806e-ff6b7d435b35\", \"owner_id\": \"4\", \"environment\": \"live\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"user_id\": \"2\", \"origin_nonce\": \"97880110749e406e960c053fdb6dc3ac\", \"created_at\": null, \"creation_job_id\": null, \"creation_order_id\": null, \"ever_connected_at\": null, \"first_connected_at\": null, \"known_never_connected\": true, \"observed_at\": \"2026-11-30T11:39:49.320339+00:00\", \"observed_expiry\": \"2026-12-30T11:39:48.753752+00:00\", \"observed_status\": \"ACTIVE\", \"help_intent_id\": null, \"connected_intent_id\": null, \"traffic_intent_cycle\": null, \"traffic_intent_threshold\": null}"
+    ],
+    "legal": [
+     "{\"documents\": [{\"document_type\": \"offer\", \"version\": \"2026-11-01\", \"url\": \"https://example.com/legal/terms\"}, {\"document_type\": \"privacy\", \"version\": \"2026-11-01\", \"url\": \"https://example.com/legal/privacy\"}]}"
+    ],
+    "panel_contact:601de0e3e49ea2a41b68b7ec0a3461d96b2232c1869255d1d4b17720e2c46558": [
+     "{\"version\": 1, \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"subscription_id\": \"7ea14b6e-b7a9-4945-a582-f1e32af9e285\", \"goal_generation\": 1}"
+    ],
+    "panel_contact:6285e5ac66212e2831b6018a86d72e0085f62d7aedeb554a715ab1e909d313b1": [
+     "{\"version\": 1, \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"subscription_id\": \"2121ae0f-eaf9-4cec-9c99-f0528b24fa03\", \"goal_generation\": 1}"
+    ],
+    "panel_contact:bb525703b337158aedd2162ace01cbf392087711be35be153367330a30b8107d": [
+     "{\"version\": 1, \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"subscription_id\": \"999d344b-db0a-48dd-806e-ff6b7d435b35\", \"goal_generation\": 1}"
+    ],
+    "panel_contact:da759beb27ba81a558c25937a821b8c1947b900878ca0241ce7b6513fa607784": [
+     "{\"version\": 1, \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"subscription_id\": \"5fac4cf5-603b-4c6f-aceb-4889953e8480\", \"goal_generation\": 1}"
+    ],
+    "panel_production:2121ae0f-eaf9-4cec-9c99-f0528b24fa03": [
+     "{\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin\": \"new_project_identity\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"subscription_id\": \"2121ae0f-eaf9-4cec-9c99-f0528b24fa03\", \"account_id\": \"6\", \"environment\": \"live\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"110a8dbccf3b4a7995076a14af8f7a5a\", \"user_id\": \"4\", \"uuid\": null, \"username\": \"shop__example_paid_helek_100000006_1\", \"short_uuid\": \"634986abc5d44429b6abe89da7d90125\"}, \"connection_url\": \"https://sub.example.com/634986abc5d44429b6abe89da7d90125\", \"naming\": {\"version\": 1, \"prefix\": \"shop_\", \"sequence\": 1}, \"creation_contacts\": {\"telegramId\": 100000006}, \"creation_intent\": {\"version\": 1, \"subscription_id\": \"2121ae0f-eaf9-4cec-9c99-f0528b24fa03\", \"owner_id\": \"6\", \"environment\": \"live\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"origin_nonce\": \"110a8dbccf3b4a7995076a14af8f7a5a\", \"username\": \"shop__example_paid_helek_100000006_1\", \"short_uuid\": \"634986abc5d44429b6abe89da7d90125\", \"job_id\": \"a7d659ee-9848-4a7c-b281-a9f1201f1a3c\", \"order_id\": \"84dfa33d-969a-491d-8af7-7f0436ae75dc\", \"attempted_at\": \"2026-11-30T11:39:50.185443+00:00\"}, \"creation_attempt\": {\"job_id\": \"a7d659ee-9848-4a7c-b281-a9f1201f1a3c\", \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"110a8dbccf3b4a7995076a14af8f7a5a\", \"user_id\": null, \"uuid\": null, \"username\": \"shop__example_paid_helek_100000006_1\", \"short_uuid\": \"634986abc5d44429b6abe89da7d90125\"}, \"started_at\": \"2026-11-30T11:39:50.211067+00:00\"}}"
+    ],
+    "panel_production:5fac4cf5-603b-4c6f-aceb-4889953e8480": [
+     "{\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin\": \"new_project_identity\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"subscription_id\": \"5fac4cf5-603b-4c6f-aceb-4889953e8480\", \"account_id\": \"3\", \"environment\": \"live\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"c2806e35775c4062bba4d8bbac1314c0\", \"user_id\": \"1\", \"uuid\": null, \"username\": \"shop__example_trial_100000003_1\", \"short_uuid\": \"0b15827403634a4683faf0b01abde240\"}, \"connection_url\": \"https://sub.example.com/0b15827403634a4683faf0b01abde240\", \"naming\": {\"version\": 1, \"prefix\": \"shop_\", \"sequence\": 1}, \"creation_contacts\": {\"telegramId\": 100000003}, \"creation_attempt\": {\"job_id\": \"36b3a5e9-7e3e-4870-a3bb-5c70ce4a8db2\", \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"c2806e35775c4062bba4d8bbac1314c0\", \"user_id\": null, \"uuid\": null, \"username\": \"shop__example_trial_100000003_1\", \"short_uuid\": \"0b15827403634a4683faf0b01abde240\"}, \"started_at\": \"2026-11-30T11:39:48.676863+00:00\"}}"
+    ],
+    "panel_production:7ea14b6e-b7a9-4945-a582-f1e32af9e285": [
+     "{\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin\": \"new_project_identity\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"subscription_id\": \"7ea14b6e-b7a9-4945-a582-f1e32af9e285\", \"account_id\": \"5\", \"environment\": \"live\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"b3036fdce39f4921bb7214d104cb50bd\", \"user_id\": \"3\", \"uuid\": null, \"username\": \"shop__example_paid_crypt_100000005_1\", \"short_uuid\": \"ac7581464d6648aa9f4301e83e75cb9d\"}, \"connection_url\": \"https://sub.example.com/ac7581464d6648aa9f4301e83e75cb9d\", \"naming\": {\"version\": 1, \"prefix\": \"shop_\", \"sequence\": 1}, \"creation_contacts\": {\"telegramId\": 100000005}, \"creation_intent\": {\"version\": 1, \"subscription_id\": \"7ea14b6e-b7a9-4945-a582-f1e32af9e285\", \"owner_id\": \"5\", \"environment\": \"live\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"origin_nonce\": \"b3036fdce39f4921bb7214d104cb50bd\", \"username\": \"shop__example_paid_crypt_100000005_1\", \"short_uuid\": \"ac7581464d6648aa9f4301e83e75cb9d\", \"job_id\": \"bcbfebf8-526d-4453-9f3a-4851067d66ce\", \"order_id\": \"2eab2e5f-9a5d-4bf9-85f2-d6626c669ffb\", \"attempted_at\": \"2026-11-30T11:39:49.721295+00:00\"}, \"creation_attempt\": {\"job_id\": \"bcbfebf8-526d-4453-9f3a-4851067d66ce\", \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"b3036fdce39f4921bb7214d104cb50bd\", \"user_id\": null, \"uuid\": null, \"username\": \"shop__example_paid_crypt_100000005_1\", \"short_uuid\": \"ac7581464d6648aa9f4301e83e75cb9d\"}, \"started_at\": \"2026-11-30T11:39:49.742185+00:00\"}}"
+    ],
+    "panel_production:999d344b-db0a-48dd-806e-ff6b7d435b35": [
+     "{\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin\": \"new_project_identity\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"subscription_id\": \"999d344b-db0a-48dd-806e-ff6b7d435b35\", \"account_id\": \"4\", \"environment\": \"live\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"97880110749e406e960c053fdb6dc3ac\", \"user_id\": \"2\", \"uuid\": null, \"username\": \"shop__example_paid_plate_100000004_1\", \"short_uuid\": \"c970019819674634a8a31d57203da727\"}, \"connection_url\": \"https://sub.example.com/c970019819674634a8a31d57203da727\", \"naming\": {\"version\": 1, \"prefix\": \"shop_\", \"sequence\": 1}, \"creation_contacts\": {\"telegramId\": 100000004}, \"creation_intent\": {\"version\": 1, \"subscription_id\": \"999d344b-db0a-48dd-806e-ff6b7d435b35\", \"owner_id\": \"4\", \"environment\": \"live\", \"contract\": \"3.4_id\", \"panel_host\": \"panel.example.com\", \"origin_nonce\": \"97880110749e406e960c053fdb6dc3ac\", \"username\": \"shop__example_paid_plate_100000004_1\", \"short_uuid\": \"c970019819674634a8a31d57203da727\", \"job_id\": \"6448c153-b450-4049-a3e9-72a7cc2d558d\", \"order_id\": \"3f10ee97-5312-46c5-a247-6c40fca285a5\", \"attempted_at\": \"2026-11-30T11:39:49.264787+00:00\"}, \"creation_attempt\": {\"job_id\": \"6448c153-b450-4049-a3e9-72a7cc2d558d\", \"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"binding\": {\"scope_id\": \"dd17817a-10b7-470f-bdc2-0e1c7de5c380\", \"generation\": 1, \"origin_nonce\": \"97880110749e406e960c053fdb6dc3ac\", \"user_id\": null, \"uuid\": null, \"username\": \"shop__example_paid_plate_100000004_1\", \"short_uuid\": \"c970019819674634a8a31d57203da727\"}, \"started_at\": \"2026-11-30T11:39:49.285235+00:00\"}}"
+    ],
+    "payment_methods": [
+     "{\"version\": 2, \"minimum_subscription_amount\": \"0.01\", \"methods\": [{\"id\": \"platega\", \"label\": \"Platega\", \"provider\": \"platega\", \"provider_method\": \"platega\", \"discount_percent\": \"0\", \"enabled\": true, \"currencies\": [\"RUB\"], \"mapping_contract\": \"gateway-v1\"}, {\"id\": \"cryptobot\", \"label\": \"CryptoBot\", \"provider\": \"cryptobot\", \"provider_method\": \"cryptobot\", \"discount_percent\": \"0\", \"enabled\": true, \"currencies\": [\"RUB\"], \"mapping_contract\": \"gateway-v1\"}, {\"id\": \"telegram_stars\", \"label\": \"Telegram Stars\", \"provider\": \"telegram_stars\", \"provider_method\": \"telegram_stars\", \"discount_percent\": \"0\", \"enabled\": true, \"currencies\": [\"RUB\"], \"mapping_contract\": \"gateway-v1\"}]}"
+    ],
+    "periods": [
+     "[{\"days\": 30, \"months\": \"1\", \"discount_percent\": \"0\"}]"
+    ],
+    "recurring": [
+     "{\"enabled\": false}"
+    ],
+    "retention": [
+     "{\"enabled\": false, \"days_after_expiry\": 30}"
+    ],
+    "site:about_text": [
+     "{\"value\": \"Example VPN: \\u0441\\u0438\\u043d\\u0442\\u0435\\u0442\\u0438\\u0447\\u0435\\u0441\\u043a\\u0438\\u0439 \\u043c\\u0430\\u0433\\u0430\\u0437\\u0438\\u043d \\u0434\\u043b\\u044f \\u0442\\u0435\\u0441\\u0442\\u0430 \\u043e\\u0431\\u043d\\u043e\\u0432\\u043b\\u0435\\u043d\\u0438\\u044f.\"}"
+    ],
+    "site:admin_telegram_id": [
+     "{\"value\": \"100000001\"}"
+    ],
+    "site:android_url": [
+     "{\"value\": \"https://example.com/apps/android\"}"
+    ],
+    "site:bonus_cap": [
+     "{\"value\": \"30\"}"
+    ],
+    "site:channel_url": [
+     "{\"value\": \"https://t.me/example_vpn_news\"}"
+    ],
+    "site:cryptobot_environment": [
+     "{\"value\": \"testnet\"}"
+    ],
+    "site:discount_cap": [
+     "{\"value\": \"50\"}"
+    ],
+    "site:enable_referrals": [
+     "{\"value\": \"true\"}"
+    ],
+    "site:force_subscription": [
+     "{\"value\": \"false\"}"
+    ],
+    "site:heleket_merchant_id": [
+     "{\"value\": \"0c0ffee0-0000-4000-8000-000000000002\"}"
+    ],
+    "site:ios_url": [
+     "{\"value\": \"https://example.com/apps/ios\"}"
+    ],
+    "site:linux_url": [
+     "{\"value\": \"https://telegra.ph/Instrukciya-Linux-11-09\"}"
+    ],
+    "site:minimum_withdrawal": [
+     "{\"value\": \"100\"}"
+    ],
+    "site:panel_login": [
+     "{\"value\": \"admin\"}"
+    ],
+    "site:platega_merchant_id": [
+     "{\"value\": \"0c0ffee0-0000-4000-8000-000000000001\"}"
+    ],
+    "site:privacy_url": [
+     "{\"value\": \"https://example.com/legal/privacy\"}"
+    ],
+    "site:privacy_version": [
+     "{\"value\": \"2026-11-01\"}"
+    ],
+    "site:referral_discount": [
+     "{\"value\": \"5\"}"
+    ],
+    "site:referral_percentage": [
+     "{\"value\": \"10\"}"
+    ],
+    "site:remnawave_base_url": [
+     "{\"value\": \"https://panel.example.com\"}"
+    ],
+    "site:remnawave_subscription_hosts": [
+     "{\"value\": \"sub.example.com\"}"
+    ],
+    "site:service_name": [
+     "{\"value\": \"Example VPN\"}"
+    ],
+    "site:support_text": [
+     "{\"value\": \"\\u041f\\u0438\\u0448\\u0438\\u0442\\u0435 \\u0432 \\u043f\\u043e\\u0434\\u0434\\u0435\\u0440\\u0436\\u043a\\u0443 Example VPN, \\u043e\\u0442\\u0432\\u0435\\u0442\\u0438\\u043c \\u0432 \\u0442\\u0435\\u0447\\u0435\\u043d\\u0438\\u0435 \\u0434\\u043d\\u044f.\"}"
+    ],
+    "site:support_user": [
+     "{\"value\": \"https://t.me/example_vpn_support\"}"
+    ],
+    "site:telegram_bot_username": [
+     "{\"value\": \"example_vpn_bot\"}"
+    ],
+    "site:telegram_custom_emoji": [
+     "{\"value\": \"false\"}"
+    ],
+    "site:terms_url": [
+     "{\"value\": \"https://example.com/legal/terms\"}"
+    ],
+    "site:terms_version": [
+     "{\"value\": \"2026-11-01\"}"
+    ],
+    "site:trial_duration_days": [
+     "{\"value\": \"3\"}"
+    ],
+    "site:trial_enabled": [
+     "{\"value\": \"true\"}"
+    ],
+    "site:windows_url": [
+     "{\"value\": \"https://telegra.ph/Instrukciya-Windows-11-09\"}"
+    ],
+    "tariff-save:3f759b317471dc2043124fbd045d3b9a9e101d4f669586e8": [
+     "{\"id\": \"d8da2853-b24f-4c0d-bf2b-5a9c6750dadc\"}"
+    ],
+    "tariff-save:4b284b04fecf27ee94a46ce8712b4e96e28199d7b25ad193": [
+     "{\"id\": \"058325f8-0259-448c-b9e4-87f73249447b\"}"
+    ],
+    "telegram_theme": [
+     "{\"icons\": {\"catalog\": {\"custom_emoji_id\": \"5983399041197675256\", \"fallback\": \"\\ud83d\\udecd\"}, \"subscriptions\": {\"custom_emoji_id\": \"5875462364110787088\", \"fallback\": \"\\ud83d\\uddc2\"}, \"profile\": {\"custom_emoji_id\": \"5771887475421090729\", \"fallback\": \"\\ud83d\\udc64\"}, \"bonus\": {\"custom_emoji_id\": \"6032937473162614352\", \"fallback\": \"\\ud83d\\udd39\"}, \"stats\": {\"custom_emoji_id\": \"5967548335542767952\", \"fallback\": \"\\ud83d\\udd39\"}, \"help\": {\"custom_emoji_id\": \"5886666250158870040\", \"fallback\": \"\\ud83d\\udcac\"}, \"admin\": {\"custom_emoji_id\": \"5877260593903177342\", \"fallback\": \"\\u2699\\ufe0f\"}, \"referrals\": {\"custom_emoji_id\": \"5915556996215476302\", \"fallback\": \"\\ud83d\\udd39\"}, \"back\": {\"custom_emoji_id\": \"5875082500023258804\", \"fallback\": \"\\u2b05\\ufe0f\"}, \"home\": {\"custom_emoji_id\": \"5967822972931542886\", \"fallback\": \"\\ud83d\\udd39\"}, \"next\": {\"custom_emoji_id\": \"6005807101056651268\", \"fallback\": \"\\ud83d\\udd39\"}, \"bonuses\": {\"custom_emoji_id\": \"6032937473162614352\", \"fallback\": \"\\ud83c\\udf81\"}, \"promo\": {\"custom_emoji_id\": \"6032937473162614352\", \"fallback\": \"\\ud83c\\udff7\"}, \"history\": {\"custom_emoji_id\": \"5967548335542767952\", \"fallback\": \"\\ud83d\\udcb3\"}, \"main\": {\"custom_emoji_id\": \"5967822972931542886\", \"fallback\": \"\\ud83c\\udfe0\"}, \"admin_stats\": {\"custom_emoji_id\": \"5967548335542767952\", \"fallback\": \"\\ud83d\\udd39\"}, \"admin_referrals\": {\"custom_emoji_id\": \"5915556996215476302\", \"fallback\": \"\\ud83d\\udd39\"}}, \"styles\": {}}"
+    ],
+    "trial-used:11": [
+     "{\"source\": \"previous_application\"}"
+    ],
+    "trial:3": [
+     "{\"product_id\": \"058325f8-0259-448c-b9e4-87f73249447b\", \"devices\": 2, \"days\": 3}"
+    ]
+   }
+  },
+  "v5_subscriptions": {
+   "columns": [
+    "account_id",
+    "product_id",
+    "status",
+    "expires_at",
+    "devices_limit",
+    "panel_uuid",
+    "panel_user_id",
+    "short_uuid",
+    "connection_url",
+    "environment"
+   ],
+   "key": "id",
+   "rows": {
+    "2121ae0f-eaf9-4cec-9c99-f0528b24fa03": [
+     "6",
+     "058325f8-0259-448c-b9e4-87f73249447b",
+     "active",
+     "2027-02-28 11:39:49.85504+00",
+     "2",
+     null,
+     "4",
+     "634986abc5d44429b6abe89da7d90125",
+     "https://sub.example.com/634986abc5d44429b6abe89da7d90125",
+     "live"
+    ],
+    "5fac4cf5-603b-4c6f-aceb-4889953e8480": [
+     "3",
+     "058325f8-0259-448c-b9e4-87f73249447b",
+     "active",
+     "2026-12-03 11:39:48.507523+00",
+     "2",
+     null,
+     "1",
+     "0b15827403634a4683faf0b01abde240",
+     "https://sub.example.com/0b15827403634a4683faf0b01abde240",
+     "live"
+    ],
+    "7ea14b6e-b7a9-4945-a582-f1e32af9e285": [
+     "5",
+     "d8da2853-b24f-4c0d-bf2b-5a9c6750dadc",
+     "active",
+     "2027-11-30 11:39:49.401069+00",
+     "5",
+     null,
+     "3",
+     "ac7581464d6648aa9f4301e83e75cb9d",
+     "https://sub.example.com/ac7581464d6648aa9f4301e83e75cb9d",
+     "live"
+    ],
+    "999d344b-db0a-48dd-806e-ff6b7d435b35": [
+     "4",
+     "058325f8-0259-448c-b9e4-87f73249447b",
+     "active",
+     "2026-12-30 11:39:48.753752+00",
+     "2",
+     null,
+     "2",
+     "c970019819674634a8a31d57203da727",
+     "https://sub.example.com/c970019819674634a8a31d57203da727",
+     "live"
+    ]
+   }
+  }
+ }
+}

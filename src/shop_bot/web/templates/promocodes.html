@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Промокоды · VLESS Shop{% endblock %}
+{% block head_extra %}<style>
+	.promo-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr);gap:15px;align-items:start}.promo-card{padding:19px}.promo-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.promo-row:last-child{border-bottom:0}.promo-code{font:750 14px ui-monospace,SFMono-Regular,monospace;color:#263952}.promo-summary{margin-top:4px;color:var(--muted);font-size:11px}.promo-details{margin-top:12px}.promo-details summary{cursor:pointer;color:var(--accent);font-size:11px;font-weight:700}.promo-form .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.promo-form .form-group{margin-bottom:12px}.promo-form .span-two{grid-column:1/-1}.promo-delete{display:flex;align-items:center;gap:8px;margin-top:12px}.promo-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.promo-tags span{padding:3px 7px;border-radius:12px;background:#f1f4f8;color:#718096;font-size:9px}.referral-filter{display:flex;gap:8px;margin-bottom:14px}@media(max-width:980px){.promo-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.promo-form .form-grid{grid-template-columns:minmax(0,1fr)}.promo-form .span-two{grid-column:auto}.promo-row{align-items:flex-start;flex-direction:column}.promo-delete{width:100%}.promo-delete .form-group{flex:1;width:100%}}
+</style>{% endblock %}
+{% block content %}
+<header class="page-heading"><div><span class="eyebrow">ПРОДВИЖЕНИЕ</span><h1>Промокоды</h1><p>Скидки, бесплатные дни и ограничения активаций.</p></div></header>
+
+<div class="promo-grid">
+	<section class="panel-card promo-card">
+		<div class="section-heading"><div><span class="eyebrow">УПРАВЛЕНИЕ КОДАМИ</span><h2>Активные промокоды</h2></div><span class="section-note">{{ promos|length }} кодов</span></div>
+		{% for promo in promos %}
+		<article class="promo-row"><div><strong class="promo-code">{{ promo.code }}</strong><div class="promo-summary">
+			{% if promo.reward_type == 'percent' %}Скидка {{ promo.percent }}%{% elif promo.reward_type == 'fixed_rub' %}Скидка {{ promo.amount_rub }} RUB{% else %}{{ promo.reward_days }} бесплатных дней{% endif %}
+			· {{ {'all':'Все клиенты','first_purchase':'Новые клиенты','renewal':'Продление'}.get(promo.audience, promo.audience) }}
+		</div><div class="promo-tags"><span>{{ 'Включён' if promo.enabled else 'Отключён' }}</span><span>Использовано {{ promo.redeemed_count }}</span><span>Активировали {{ promo.activated_users }}</span>{% if promo.remaining_uses is not none %}<span>Осталось {{ promo.remaining_uses }}</span>{% else %}<span>Без лимита</span>{% endif %}</div></div>
+			<form class="promo-delete" action="{{ url_for('delete_promocode_route', code=promo.code) }}" method="post" data-confirm="Отключить промокод {{ promo.code }}? Его история и текущие заказы сохранятся."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-group"><input name="reason" minlength="5" maxlength="500" placeholder="Причина отключения" required></div><button class="button button-danger button-small" type="submit">Отключить</button></form>
+		</article>
+		{% else %}<div class="empty-state"><span class="empty-icon">%</span><strong>Промокодов пока нет</strong><small>Создайте первый код в форме рядом.</small></div>{% endfor %}
+	</section>
+
+	<section class="panel-card promo-card">
+		<div class="section-heading"><div><span class="eyebrow">НОВОЕ ПРЕДЛОЖЕНИЕ</span><h2>Создать промокод</h2></div></div>
+		<form class="promo-form" action="{{ url_for('promocodes_page') }}" method="post">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div class="form-grid">
+				<div class="form-group span-two"><label for="promoCode">Код</label><input id="promoCode" name="code" pattern="[A-Za-z0-9_-]{1,40}" maxlength="40" placeholder="WELCOME10" required></div>
+				<div class="form-group"><label for="promoType">Тип награды</label><select id="promoType" name="reward_type"><option value="percent">Скидка в процентах</option><option value="fixed_rub">Скидка в рублях</option><option value="free_days">Бесплатные дни</option></select></div>
+				<div class="form-group"><label for="promoAudience">Кому доступен</label><select id="promoAudience" name="audience"><option value="all">Всем клиентам</option><option value="first_purchase">Только первая покупка</option><option value="renewal">При продлении</option></select></div>
+				<div class="form-group promo-reward-field" data-reward="percent"><label for="promoPercent">Скидка, %</label><input id="promoPercent" name="percent" type="number" min="0.01" max="100" step="0.01" value="10"></div>
+				<div class="form-group promo-reward-field" data-reward="fixed_rub" hidden><label for="promoAmount">Скидка, RUB</label><input id="promoAmount" name="amount_rub" type="number" min="0.01" step="0.01"></div>
+				<div class="form-group promo-reward-field" data-reward="free_days" hidden><label for="promoDays">Бесплатных дней</label><input id="promoDays" name="reward_days" type="number" min="1" max="3650" step="1"></div>
+				<div class="form-group promo-reward-field span-two" data-reward="free_days" hidden><label for="promoProduct">Тариф подарка</label><select id="promoProduct" name="product_id"><option value="">Выберите тариф</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select></div>
+				<div class="form-group"><label for="promoLimit">Лимит активаций</label><input id="promoLimit" name="total_limit" type="number" min="1" step="1" placeholder="Пусто — без лимита"></div>
+				<div class="form-group"><label for="promoReason">Причина</label><input id="promoReason" name="reason" minlength="5" maxlength="500" placeholder="Например, акция ноября" required></div>
+				<div class="form-group"><label for="promoStarts">Начало, UTC</label><input id="promoStarts" name="starts_at" type="datetime-local"></div>
+				<div class="form-group"><label for="promoEnds">Окончание, UTC</label><input id="promoEnds" name="ends_at" type="datetime-local"></div>
+			</div>
+			<label class="checkbox-label"><input type="checkbox" name="enabled" checked> Сразу включить промокод</label>
+			<p class="form-help">Одно применение на аккаунт. Срок действия задаётся по UTC.</p>
+			<button class="button button-primary" type="submit">Сохранить промокод</button>
+		</form>
+	</section>
+</div>
+<script>
+	document.addEventListener('DOMContentLoaded', () => {
+		const type = document.getElementById('promoType');
+		const update = () => document.querySelectorAll('.promo-reward-field').forEach(field => { field.hidden = !field.dataset.reward.split(' ').includes(type.value); });
+		type?.addEventListener('change', update); update();
+	});
+</script>
+{% endblock %}

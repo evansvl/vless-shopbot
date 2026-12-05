@@ -1,0 +1,13 @@
+"""Ядро vless-shopbot: сценарии, модели и порты, общие для standalone и hosted.
+
+Ядро не знает, в каком режиме работает: всё, что отличается, стоит за портами (`ports`),
+данные между ними ходят в моделях (`models`), ошибки описаны в `errors`. Ядро не импортирует
+Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (план 3.1, 5.3).
+"""
+
+# Version of the port contract (plan 9.1): the major number grows with an incompatible change
+# of a port, the minor one with a compatible addition. botgate pins the exact tag.
+# 2.1 (row 3.5): `JobRequest.fact` and `payer` that `Jobs` must keep, the job kind
+# `stars_refund`, `Payments.claim_stars_invoice`, `release_stars_invoice` and `stars_invoice_sent`.
+# 2.2 (row 3.10): `Balance.then_paid`, the order a «top up and pay» topup paid.
+PORTS_VERSION = "2.2"

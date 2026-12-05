@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "operations/_record.html" as ops with context %}
+{% block title %}{{ detail.record.kind_label }} {{ detail.record.short_id }} · VLESS Shop{% endblock %}
+{% block head_extra %}{{ ops.styles() }}{% endblock %}
+{% block content %}
+<header class="page-heading"><div><span class="eyebrow">ОЧЕРЕДЬ ОПЕРАЦИЙ</span><h1>{{ detail.record.kind_label }} {{ detail.record.short_id }}</h1><p><a class="op-link" href="{{ url_for('operations_page') }}">← К очереди</a></p></div></header>
+
+<section class="panel-card settings-section op-card" aria-labelledby="op-record-title">
+	<div class="section-heading"><div><span class="eyebrow">{{ 'ЗАКРЫТА' if detail.record.resolved else 'ЗАПИСЬ' }}</span><h2 id="op-record-title">Состояние: {{ detail.record.state_label }}</h2></div><span class="section-note">{{ detail.record.age_label }}</span></div>
+	{{ ops.record_body(detail.record, {}) }}
+</section>
+
+<section class="panel-card settings-section op-card" aria-labelledby="op-journal-title">
+	<div class="section-heading"><div><span class="eyebrow">ЖУРНАЛ</span><h2 id="op-journal-title">Кто и когда закрывал</h2></div></div>
+	{{ ops.journal(detail.journal, kinds, 'Эту запись ещё никто не закрывал.') }}
+</section>
+{% endblock %}

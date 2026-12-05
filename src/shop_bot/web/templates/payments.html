@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Платежи · VLESS Shop{% endblock %}
+{% block content %}
+<header class="page-heading"><div><span class="eyebrow">КОММЕРЦИЯ</span><h1>Платежи и заказы</h1><p>История платежей магазина и статусы заказов пользователей.</p></div></header>
+
+<section class="metric-grid" aria-label="Показатели магазина">
+	<article class="metric-card"><div class="metric-label"><span class="metric-icon metric-icon-blue">₽</span><span>Поступления</span></div><strong class="metric-value">{{ '%.2f'|format(stats.revenue) }} <small>RUB</small></strong><span class="metric-caption">Подтверждённые оплаты</span></article>
+	<article class="metric-card"><div class="metric-label"><span class="metric-icon metric-icon-violet">▤</span><span>Подписки</span></div><strong class="metric-value">{{ stats.subscriptions }}</strong><span class="metric-caption">Оформлено всего</span></article>
+	<article class="metric-card"><div class="metric-label"><span class="metric-icon metric-icon-teal">✓</span><span>Платежи</span></div><strong class="metric-value">{{ total }}</strong><span class="metric-caption">В журнале операций</span></article>
+</section>
+
+<section class="panel-card settings-section">
+	<div class="section-heading"><div><span class="eyebrow">ЖУРНАЛ ОПЕРАЦИЙ</span><h2>Последние платежи</h2></div><span class="section-note">Страница {{ current_page }} из {{ total_pages }}</span></div>
+	<div class="table-scroll"><table class="users-table">
+		<thead><tr><th>Дата</th><th>Пользователь</th><th>Тариф</th><th>Способ</th><th>Сумма</th><th>Статус</th></tr></thead>
+		<tbody>{% for payment in payments %}
+		<tr><td>{{ payment.created_date.strftime('%d.%m.%Y %H:%M') if payment.created_date else '—' }}</td><td><span class="table-id">{{ payment.user_id or '—' }}</span><br><small>@{{ payment.username or '—' }}</small></td><td>{{ payment.plan_name or payment.service_name or 'Подписка' }}</td><td>{{ {'platega':'Platega','cryptobot':'CryptoBot','telegram_stars':'Telegram Stars','heleket':'Heleket'}.get(payment.payment_method, payment.payment_method or '—') }}</td><td><strong>{{ '%.2f'|format(payment.amount_rub) }} RUB</strong></td><td><span class="status-badge {{ 'status-active' if payment.status in ['paid','fulfilled'] else 'status-pending' if payment.status in ['pending','awaiting_payment','provisioning'] else 'status-inactive' }}">{{ {'paid':'Оплачен','fulfilled':'Выполнен','pending':'Ожидает','awaiting_payment':'Ожидает оплаты','provisioning':'Выдаётся','refunded':'Возврат','partially_refunded':'Частичный возврат','chargeback':'Оспорен'}.get(payment.status, payment.status) }}</span></td></tr>
+		{% else %}<tr><td colspan="6"><div class="empty-state"><span class="empty-icon">₽</span><strong>Платежей пока нет</strong><small>Когда появятся заказы, они отобразятся здесь.</small></div></td></tr>{% endfor %}</tbody>
+	</table></div>
+	{% if total_pages > 1 %}<nav class="pagination" aria-label="Страницы"><a href="{{ url_for('payments_page', page=current_page - 1) }}" class="{{ 'disabled' if current_page <= 1 else '' }}">←</a>{% for page in range(1, total_pages + 1) %}<a href="{{ url_for('payments_page', page=page) }}" class="{{ 'active' if current_page == page else '' }}">{{ page }}</a>{% endfor %}<a href="{{ url_for('payments_page', page=current_page + 1) }}" class="{{ 'disabled' if current_page >= total_pages else '' }}">→</a></nav>{% endif %}
+</section>
+{% endblock %}

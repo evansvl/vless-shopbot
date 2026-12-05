@@ -2,8 +2,106 @@ services:
   bot:
     build: .
     restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      POSTGRES_ADMIN_PASSWORD: ''
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
-      - '1488:1488'
+      - "127.0.0.1:${WEB_PORT:-3002}:${WEB_PORT:-3002}"
     volumes:
-      - .:/app/project
-      - /app/.venv
+      - ./data:/app/data
+    stop_grace_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      POSTGRES_ADMIN_PASSWORD: ''
+    command: [python, -m, shop_bot.port.migrate]
+    restart: 'no'
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+  bootstrap:
+    image: postgres:17-alpine
+    restart: 'no'
+    entrypoint: [bash, /bootstrap/postgres-init.sh]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Run install.sh to generate store credentials}
+      PGHOST: postgres
+      SHOPBOT_DB_NAME: ${POSTGRES_DB:-shopbot}
+      SHOPBOT_DB_USER: ${POSTGRES_USER:-shopbot}
+      SHOPBOT_DB_PASSWORD: ${POSTGRES_PASSWORD:?Run install.sh to generate store credentials}
+    volumes:
+      - ./deployment/postgres-init.sh:/bootstrap/postgres-init.sh:ro
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Run install.sh to generate store credentials}
+      SHOPBOT_DB_NAME: ${POSTGRES_DB:-shopbot}
+      SHOPBOT_DB_USER: ${POSTGRES_USER:-shopbot}
+      SHOPBOT_DB_PASSWORD: ${POSTGRES_PASSWORD:?Run install.sh to generate store credentials}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U postgres -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run install.sh to generate store credentials}
+    command: [sh, -c, 'exec redis-server --appendonly yes --appendfsync always --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,26 +1,62 @@
-from typing import Callable, Dict, Any, Awaitable
-from aiogram import BaseMiddleware
-from aiogram.types import TelegramObject, Message, CallbackQuery, Chat
-from shop_bot.data_manager.database import get_user
+import asyncio
+import logging
 
-class BanMiddleware(BaseMiddleware):
-    async def __call__(
-        self,
-        handler: Callable[[TelegramObject, Dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
-        data: Dict[str, Any]
-    ) -> Any:
-        user = data.get('event_from_user')
-        if not user:
+from aiogram import BaseMiddleware, types
+from aiogram.exceptions import TelegramBadRequest
+
+from shop_bot.core.exceptions import ServiceError
+from shop_bot.db.repositories import get_user
+
+log = logging.getLogger(__name__)
+
+
+class ActivityMiddleware(BaseMiddleware):
+    def __init__(self):
+        self.tasks = set()
+
+    async def __call__(self, handler, event, data):
+        task = asyncio.current_task()
+        self.tasks.add(task)
+        try:
             return await handler(event, data)
+        finally:
+            self.tasks.discard(task)
 
-        user_data = get_user(user.id)
-        if user_data and user_data.get('is_banned'):
-            ban_message_text = "Вы заблокированы и не можете использовать этого бота."
-            if isinstance(event, CallbackQuery):
-                await event.answer(ban_message_text, show_alert=True)
-            elif isinstance(event, Message):
-                await event.answer(ban_message_text)
-            return
-        
-        return await handler(event, data)
+    async def close(self):
+        if self.tasks:
+            _, pending = await asyncio.wait(list(self.tasks), timeout=10)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+
+
+class SafetyMiddleware(BaseMiddleware):
+    async def __call__(self, handler, event, data):
+        user = get_user(event.from_user.id) if event.from_user else None
+        if user and user["is_banned"]:
+            text = "Вы заблокированы и не можете использовать этого бота."
+        else:
+            try:
+                return await handler(event, data)
+            except TelegramBadRequest as exc:
+                if "message is not modified" in exc.message:
+                    return
+                log.warning(
+                    "operation=telegram telegram_id=%s error_type=%s",
+                    event.from_user.id,
+                    type(exc).__name__,
+                )
+                text = "Не удалось выполнить действие. Попробуйте /start."
+            except ServiceError as exc:
+                text = str(exc)
+            except Exception as exc:
+                log.error(
+                    "operation=bot telegram_id=%s error_type=%s",
+                    event.from_user.id,
+                    type(exc).__name__,
+                )
+                text = "Произошла ошибка. Попробуйте позже или обратитесь в поддержку."
+        if isinstance(event, types.CallbackQuery):
+            await event.message.answer(text)
+        else:
+            await event.answer(text)

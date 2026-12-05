@@ -1,0 +1,37 @@
+			<section class="settings-section">
+				<h2>Настройка Бота</h2>
+{% if customer_runtime %}<div class="form-group"><label>Название сервиса:</label><input name="service_name" maxlength="100" value="{{ settings.service_name or 'VLESS Shop Bot' }}"></div>
+<div class="form-group"><input type="hidden" name="maintenance_enabled" value="false"><label><input type="checkbox" name="maintenance_enabled" value="true" {% if settings.maintenance_enabled == 'true' %}checked{% endif %}> Техническое обслуживание</label></div>{% endif %}
+				<div class="form-group password-wrapper">
+					<label for="telegram_bot_token">Токен бота:</label>
+					<input
+						type="password"
+						id="telegram_bot_token"
+						name="telegram_bot_token"
+						autocomplete="new-password"
+						
+					/>
+					<button type="button" class="toggle-password">👁️</button>
+				</div>
+				<div class="form-group">
+					<label for="telegram_bot_username">Username бота (без @):</label>
+					<input
+						type="text"
+						id="telegram_bot_username"
+						name="telegram_bot_username"
+						value="{{ settings.telegram_bot_username or '' }}"
+						required
+					/>
+				</div>
+				<div class="form-group">
+					<label for="admin_telegram_id">Telegram ID Администратора:</label>
+					<input
+						type="text"
+						id="admin_telegram_id"
+						name="admin_telegram_id"
+						value="{{ settings.admin_telegram_id or '' }}"
+						required
+					/>
+				</div>
+			</section>
+<div class="form-group"><input type="hidden" name="telegram_custom_emoji" value="false"><label><input type="checkbox" name="telegram_custom_emoji" value="true" {% if settings.telegram_custom_emoji != 'false' %}checked{% endif %}> Emoji кнопок Sunrise Shop</label><p>Для custom emoji требуется Telegram Premium у владельца бота или дополнительный username Fragment. При явном отказе Telegram бот использует обычные кнопки и записывает предупреждение в журнал. После изменения перезапустите Shop-бот.</p></div>

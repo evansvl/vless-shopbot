@@ -1,0 +1,180 @@
+{
+  "scenario": "promo",
+  "steps": [
+    {
+      "step": "send: /start",
+      "calls": [
+        {
+          "method": "send",
+          "parse_mode": "HTML",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.",
+          "keyboard": [
+            [
+              {
+                "text": "🛍 Каталог",
+                "callback": "products <token 1>",
+                "data": {
+                  "intent": "purchase"
+                },
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "🗂 Подписки",
+                "callback": "subscriptions <token 2>",
+                "data": {}
+              },
+              {
+                "text": "👤 Профиль",
+                "callback": "profile <token 3>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🎁 Бонусы",
+                "callback": "bonuses <token 4>",
+                "data": {}
+              },
+              {
+                "text": "🏷 Промокод",
+                "callback": "promo <token 5>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 FAQ",
+                "callback": "help <token 6>",
+                "data": {}
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Промокод",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🎟 Промокод</b>\n\nОтправьте промокод одним сообщением. Он сохранится в вашем аккаунте до использования.",
+          "keyboard": [
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "main <token 7>",
+                "data": {},
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 8>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "send: WELCOME10",
+      "calls": [
+        {
+          "method": "send",
+          "parse_mode": "HTML",
+          "text": "<b>🎟 Промокод</b>\n\nПромокод активирован и сохранён. Он будет учтён в подходящем заказе. Новый код можно активировать после использования текущего.\n\n🔖 <b>Код: </b>WELCOME10\n\n🎁 <b>Награда: </b>Скидка 10%",
+          "keyboard": [
+            [
+              {
+                "text": "▶️ Открыть каталог",
+                "callback": "products <token 9>",
+                "data": {
+                  "intent": "purchase"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "main <token 10>",
+                "data": {},
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 11>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Главное меню",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.",
+          "keyboard": [
+            [
+              {
+                "text": "🛍 Каталог",
+                "callback": "products <token 12>",
+                "data": {
+                  "intent": "purchase"
+                },
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "🗂 Подписки",
+                "callback": "subscriptions <token 13>",
+                "data": {}
+              },
+              {
+                "text": "👤 Профиль",
+                "callback": "profile <token 14>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🎁 Бонусы",
+                "callback": "bonuses <token 15>",
+                "data": {}
+              },
+              {
+                "text": "🏷 Промокод",
+                "callback": "promo <token 16>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 FAQ",
+                "callback": "help <token 17>",
+                "data": {}
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

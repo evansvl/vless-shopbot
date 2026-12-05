@@ -1,0 +1,241 @@
+"""Standalone build of the core `ShopApp` for the single bot of an installation (plan 3.4, row 3.1).
+
+The core bot is switched on by the environment variable `SHOPBOT_CORE_APP` (`1`, `true`, `yes`
+or `on`). It is off by default: then `application_for` returns exactly what
+`Runtime.application_for` returns, the old `BotApplication`, and nothing changes. Row 3.8 makes
+the core the default and removes the old path.
+
+With the flag on the bot gets `ShopApp` over `build_backends(ctx)`: the ports of this
+installation, one `ShopScope` (`bot_id` "shop") and conversation state in Redis under
+`shopbot:<instance>:conversations:<telegram bot id>:...`. Keys of the old bot
+(`...:conversations:<user>`) are not read; they expire after their 900 seconds (plan 6.1).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
+from contextlib import asynccontextmanager, contextmanager
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
+
+from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder, StorageKey
+from aiogram.fsm.storage.redis import RedisEventIsolation, RedisStorage
+from redis.asyncio.lock import Lock
+from redis.exceptions import RedisError
+
+from vless_shopbot_core.app import ShopApp, ShopContext, StaticResolver
+from vless_shopbot_core.bot import Register
+from vless_shopbot_core.conversations import MENU_TTL
+from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_core.jobs import run_job
+from vless_shopbot_core.middleware import BannedHandler
+from vless_shopbot_core.models import ShopScope
+
+from . import backends_of, build_backends
+from .context import StandaloneContext
+
+if TYPE_CHECKING:
+    from aiogram import Bot, Dispatcher, Router
+    from redis.asyncio import Redis as AsyncRedis
+
+log = logging.getLogger(__name__)
+
+__all__ = [
+    "FLAG_ENV",
+    "ConversationLock",
+    "ConversationStorage",
+    "StandaloneShop",
+    "application_for",
+    "compose",
+    "context_for",
+    "conversation_storage",
+    "core_app_enabled",
+]
+
+FLAG_ENV = "SHOPBOT_CORE_APP"
+"""Environment switch of the core bot; off by default until row 3.8."""
+_ON = frozenset({"1", "true", "yes", "on"})
+
+
+def core_app_enabled(env: Mapping[str, str] | None = None) -> bool:
+    """Whether the running bot uses the core `ShopApp` instead of the old `BotApplication`."""
+    value = (os.environ if env is None else env).get(FLAG_ENV, "")
+    return value.strip().lower() in _ON
+
+
+@contextmanager
+def _redis_errors() -> Iterator[None]:
+    """A Redis outage is temporary: the update escapes with `TemporaryFailure` and is repeated."""
+    try:
+        yield
+    except RedisError as error:
+        raise TemporaryFailure("conversation state unavailable") from error
+
+
+class ConversationStorage(RedisStorage):
+    """`RedisStorage` whose outages are `TemporaryFailure`, with a Redis lock per user."""
+
+    async def set_state(self, key: StorageKey, state: Any = None) -> None:
+        with _redis_errors():
+            await super().set_state(key, state)
+
+    async def get_state(self, key: StorageKey) -> str | None:
+        with _redis_errors():
+            return await super().get_state(key)
+
+    async def set_data(self, key: StorageKey, data: Mapping[str, Any]) -> None:
+        with _redis_errors():
+            await super().set_data(key, data)
+
+    async def get_data(self, key: StorageKey) -> dict[str, Any]:
+        with _redis_errors():
+            return await super().get_data(key)
+
+    def create_isolation(self, **kwargs: Any) -> ConversationLock:
+        return ConversationLock(redis=self.redis, key_builder=self.key_builder, **kwargs)
+
+
+class ConversationLock(RedisEventIsolation):
+    """Serializes the updates of one user across processes; an outage is `TemporaryFailure`.
+
+    Only taking the lock is converted: errors of the update inside it pass unchanged. A lock that
+    cannot be released expires by its timeout.
+    """
+
+    @asynccontextmanager
+    async def lock(self, key: StorageKey) -> AsyncIterator[None]:
+        lock = self.redis.lock(
+            name=self.key_builder.build(key, "lock"), **self.lock_kwargs, lock_class=Lock
+        )
+        with _redis_errors():
+            if not await lock.acquire():
+                raise TemporaryFailure("conversation lock is busy")
+        try:
+            yield
+        finally:
+            try:
+                await lock.release()
+            except RedisError as error:
+                log.warning(
+                    "operation=conversation_lock release=failed error_type=%s", type(error).__name__
+                )
+
+
+def conversation_storage(redis: AsyncRedis, ctx: StandaloneContext) -> ConversationStorage:
+    """Redis storage of dialog state; keys carry the installation and the Telegram bot id."""
+    return ConversationStorage(
+        redis,
+        key_builder=DefaultKeyBuilder(prefix=f"{ctx.redis_prefix}conversations", with_bot_id=True),
+        state_ttl=MENU_TTL,
+        data_ttl=MENU_TTL,
+    )
+
+
+def compose(
+    ctx: StandaloneContext,
+    *,
+    storage: BaseStorage,
+    screens: Sequence[Register] | None = None,
+    extra_routers: Sequence[Router] = (),
+    on_banned: BannedHandler | None = None,
+) -> ShopApp:
+    """`ShopApp` serving only the installation's bot (`ctx.scope.tg_bot_id`).
+
+    With a Redis storage the updates of one user are serialized by a Redis lock next to the
+    state (`RedisEventIsolation`); its keys expire, so no lock outlives its update.
+    """
+    shop = ShopContext(scope=ctx.scope, backends=build_backends(ctx))
+    isolation = storage.create_isolation() if isinstance(storage, RedisStorage) else None
+    return ShopApp(
+        StaticResolver({ctx.scope.tg_bot_id: shop}),
+        storage=storage,
+        screens=screens,
+        extra_routers=extra_routers,
+        on_banned=on_banned,
+        events_isolation=isolation,
+    )
+
+
+def context_for(runtime: Any, bot: Bot, env: Mapping[str, str] | None = None) -> StandaloneContext:
+    """`StandaloneContext` of the running installation (`shop_bot.port.runtime.Runtime`).
+
+    The ports share the runtime's engine `Commerce` (panel, runtime policy, scope) as
+    `ctx.extra["store.commerce"]`, as the store, payments and panel modules expect.
+    """
+    from .panel import bot_code_in
+    from .store import COMMERCE_KEY
+
+    with runtime.db.transaction() as session:
+        code = bot_code_in(session)
+    scope = ShopScope(
+        shop_id=str(runtime.instance_id), bot_id="shop", bot_code=code, tg_bot_id=bot.id
+    )
+    return StandaloneContext(
+        db=runtime.db,
+        scope=scope,
+        redis=runtime.redis,
+        env=os.environ if env is None else env,
+        bot=bot,
+        extra={COMMERCE_KEY: runtime.commerce},
+    )
+
+
+class StandaloneShop:
+    """The core bot in the shape `BotController` expects of an application.
+
+    `dispatcher` receives the updates, `conversations.redis` is closed when the bot stops.
+    Owner alerts of the old bot are not delivered here yet: the Telegram admin moves to an
+    extra router in row 3.7. `run_due_jobs` runs the due core jobs (`payment_check`,
+    `stars_scan`, `stars_refund`); `BotController` calls it every 30 seconds.
+    """
+
+    def __init__(self, app: ShopApp, redis: AsyncRedis, ctx: StandaloneContext):
+        self.app = app
+        self.ctx = ctx
+        self.conversations = SimpleNamespace(redis=redis)
+
+    @property
+    def dispatcher(self) -> Dispatcher:
+        return self.app.dispatcher
+
+    async def deliver_owner_alerts(self) -> int:
+        return 0
+
+    async def run_due_jobs(self, limit: int = 20) -> int:
+        """Runs the due jobs of `StandaloneJobs` through the core's `run_job`."""
+        backends = backends_of(self.ctx)
+        scope = self.ctx.scope
+        jobs = self.ctx.port("jobs")
+        return await jobs.run_due(lambda job: run_job(backends, scope, job), limit)
+
+
+def application_for(
+    runtime: Any,
+    bot: Bot,
+    *,
+    env: Mapping[str, str] | None = None,
+    redis: AsyncRedis | None = None,
+) -> Any:
+    """The application for the shop bot: the old `BotApplication` unless the flag is on.
+
+    `redis` replaces the asyncio Redis client made from the runtime's `redis_url` (tests).
+    """
+    if not core_app_enabled(env):
+        return runtime.application_for(bot)
+    from redis.asyncio import Redis
+
+    from sunrise_bot.safety import GuardedSession, ProductionBotSafety
+
+    safety = ProductionBotSafety(runtime.policy)
+    safety.validate(bot.token)
+    if not isinstance(bot.session, GuardedSession):
+        bot.session = GuardedSession(bot.session, safety)
+    ctx = context_for(runtime, bot, env)
+    if redis is None:
+        redis = Redis.from_url(
+            runtime.settings.redis_url, socket_timeout=5, socket_connect_timeout=5
+        )
+    app = compose(ctx, storage=conversation_storage(redis, ctx))
+    return StandaloneShop(app, redis, ctx)

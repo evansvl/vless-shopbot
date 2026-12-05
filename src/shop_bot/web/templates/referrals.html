@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Рефералы · VLESS Shop{% endblock %}
+{% block content %}
+<header class="page-heading"><div><span class="eyebrow">ПРИВЛЕЧЕНИЕ</span><h1>Реферальная программа</h1><p>Клиенты, приглашения и начисленные вознаграждения.</p></div></header>
+
+<section class="panel-card settings-section">
+	<div class="section-heading"><div><span class="eyebrow">ТОП КЛИЕНТОВ</span><h2>{{ 'По вознаграждениям' if metric == 'rewards' else 'По приглашениям' }}</h2></div><span class="section-note">{{ referral_total }} участников</span></div>
+	<div class="referral-filter"><a class="button {{ 'button-primary' if metric == 'rewards' else 'button-secondary' }}" href="{{ url_for('referrals_page', metric='rewards') }}">По выплатам</a><a class="button {{ 'button-primary' if metric == 'invited' else 'button-secondary' }}" href="{{ url_for('referrals_page', metric='invited') }}">По приглашениям</a></div>
+	<div class="table-scroll"><table class="users-table">
+		<thead><tr><th>Telegram ID</th><th>Аккаунт</th><th>Приглашено</th><th>Начислено</th></tr></thead>
+		<tbody>{% for item in referrals %}<tr><td class="table-id">{{ item.telegram_id or '—' }}</td><td>{{ '@' + item.username if item.username else item.email or ('ID ' + item.account_id) }}</td><td>{{ item.invited_users }}</td><td><strong>{{ '%.2f'|format(item.rewards) }} RUB</strong></td></tr>
+		{% else %}<tr><td colspan="4"><div class="empty-state"><span class="empty-icon">♙</span><strong>Пока нет рефералов</strong><small>Информация обновится после приглашений и покупок.</small></div></td></tr>{% endfor %}</tbody>
+	</table></div>
+</section>
+{% endblock %}

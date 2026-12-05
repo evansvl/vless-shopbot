@@ -1,0 +1,39 @@
+VLESS Shop Bot by evansvl
+
+This combined distribution incorporates Python bot and shared service code from
+https://github.com/shipap/vless-vpn-shop-telegram-bot
+at commit cbcea3b332348bae58ddaa500da307f67e03b6d7, copyright 2026 shipap,
+under AGPL-3.0-only. The upstream website is not included.
+
+The combined work is distributed under AGPL-3.0-only. Original VLESS Shop Bot
+components retain their GPL-3.0 terms; see vendor/shopbot/LICENSE.GPL-3.0.
+Upstream notices are preserved in vendor/shipap/NOTICE and vendor/shipap/LICENSE.
+Third-party dependencies retain their own licenses.
+
+When deploying a modified version for network users, provide the corresponding
+source as required by AGPL section 13, including local modifications and build
+and installation instructions. The source must match the deployed version.
+
+Later upstream changes ported into this distribution:
+- 4085a2b (delivery part): Telegram delivery recovery. A notification is blocked
+  only for a blocked or deactivated user, a new message or button press lifts the
+  block, markup errors retry once as plain text.
+- 00705c1 (reminder part): renewal reminders reach inactive users. Per-subscription
+  panel refresh, reminder without a price, stage dedupe, renewal button in the bot.
+  Our schedule is a setting (72 and 24 hours by default) instead of discount tiers.
+- f5d6a2a: background jobs no longer stall. The generic job loop leaves contact
+  sync and connection help to their own handlers, a missing panel user goes to
+  review, archiving closes contact sync, an early renewal extends the panel term
+  at once. Our additions: the handlers run from Runtime.work, stale backlog
+  completes without messages, failed jobs back off.
+- 4085a2b (renewal errors part): a clear reason why renewal, tariff change or an
+  extra device is unavailable. Our addition: a retired tariff has its own reason.
+- 6ab4572, 00705c1, f5d6a2a (operational monitor parts): one owner alert per set of
+  problem records, no hourly repeats, stale delivery checks close themselves. Our
+  additions: runs from Runtime.work, counts bot checkouts, first run sends at most
+  one alert, the alert lists records instead of linking to a queue page.
+- cbcea3b tests (bot and contract parts): bot scenarios through the real aiogram
+  Dispatcher (tests/bot) and Remnawave adapter contracts (tests/contract, panel
+  parts), ported to tests/port_reference and tests/port_contract and adapted to
+  this build. Tests of features this build does not have were dropped; payment
+  history checks are kept as strict xfail until that screen returns.

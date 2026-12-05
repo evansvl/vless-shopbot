@@ -1,189 +1,246 @@
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-CYAN='\033[0;36m'
-RED='\033[0;31m'
-NC='\033[0m'
-
-handle_error() {
-    echo -e "\n${RED}Ошибка на строке $1. Установка прервана.${NC}"
-    exit 1
-}
-trap 'handle_error $LINENO' ERR
-
-read_input() {
-    read -p "$1" "$2" < /dev/tty
-}
-
-read_input_yn() {
-    read -p "$1" -n 1 -r REPLY < /dev/tty
-    echo
-}
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+trap 'printf "Ошибка на строке %s. Проверьте вывод выше; данные сохранены.\n" "$LINENO" >&2' ERR
+# git pull may replace this very file. Execute a stable copy throughout the upgrade.
+if [[ "${SHOPBOT_INSTALLER_SNAPSHOT:-0}" != 1 && -f "${BASH_SOURCE[0]}" ]]; then
+    installer_copy=$(mktemp /tmp/vless-shopbot-install.XXXXXXXX)
+    cp -- "${BASH_SOURCE[0]}" "$installer_copy"
+    trap 'rm -f -- "$installer_copy"' EXIT
+    SHOPBOT_INSTALLER_SNAPSHOT=1 bash "$installer_copy" "$@"
+    exit $?
+fi
 
 REPO_URL="https://github.com/evansvl/vless-shopbot.git"
-PROJECT_DIR="vless-shopbot"
-NGINX_CONF_FILE="/etc/nginx/sites-available/${PROJECT_DIR}.conf"
-
-echo -e "${GREEN}--- Запуск скрипта установки/обновления VLESS Shop Bot ---${NC}"
-
-if [ -f "$NGINX_CONF_FILE" ]; then
-    echo -e "\n${CYAN}Обнаружена существующая конфигурация. Скрипт запущен в режиме обновления.${NC}"
-
-    if [ ! -d "$PROJECT_DIR" ]; then
-        echo -e "${RED}Ошибка: Конфигурация Nginx существует, но папка проекта '${PROJECT_DIR}' не найдена!${NC}"
-        echo -e "${YELLOW}Возможно, вы переместили или удалили папку. Для исправления удалите файл конфигурации Nginx и запустите установку заново:${NC}"
-        echo -e "sudo rm ${NGINX_CONF_FILE}"
-        exit 1
-    fi
-
-    cd $PROJECT_DIR
-
-    echo -e "\n${CYAN}Шаг 1: Обновление кода из репозитория Git...${NC}"
-    git pull
-    echo -e "${GREEN}✔ Код успешно обновлен.${NC}"
-
-    echo -e "\n${CYAN}Шаг 2: Пересборка и перезапуск Docker-контейнеров...${NC}"
-    sudo docker-compose down --remove-orphans && sudo docker-compose up -d --build
-    
-    echo -e "\n\n${GREEN}==============================================${NC}"
-    echo -e "${GREEN}      🎉 Обновление успешно завершено! 🎉      ${NC}"
-    echo -e "${GREEN}==============================================${NC}"
-    echo -e "\nБот был обновлен до последней версии и перезапущен."
-
-    exit 0
-fi
-
-echo -e "\n${YELLOW}Существующая конфигурация не найдена. Запускается первоначальная установка...${NC}"
-
-echo -e "\n${CYAN}Шаг 1: Установка системных зависимостей...${NC}"
-install_package() {
-    if ! command -v $1 &> /dev/null; then
-        echo -e "${YELLOW}Утилита '$1' не найдена. Устанавливаем...${NC}"
-        sudo apt-get update
-        sudo apt-get install -y $2
+if [[ -z "${PROJECT_DIR:-}" ]]; then
+    if [[ -d .git && -f pyproject.toml && -d src/shop_bot ]]; then
+        PROJECT_DIR="$PWD"
+    elif [[ -d "$PWD/vless-shopbot/.git" ]]; then
+        PROJECT_DIR="$PWD/vless-shopbot"
     else
-        echo -e "${GREEN}✔ $1 уже установлен.${NC}"
+        PROJECT_DIR=/opt/vless-shopbot
     fi
-}
-
-install_package "git" "git"
-install_package "docker" "docker.io"
-install_package "docker-compose" "docker-compose"
-install_package "nginx" "nginx"
-install_package "curl" "curl"
-install_package "certbot" "certbot python3-certbot-nginx"
-
-for service in docker nginx; do
-    if ! sudo systemctl is-active --quiet $service; then
-        echo -e "${YELLOW}Сервис $service не запущен. Запускаем и добавляем в автозагрузку...${NC}"
-        sudo systemctl start $service
-        sudo systemctl enable $service
-    fi
-done
-echo -e "${GREEN}✔ Все системные зависимости установлены.${NC}"
-
-echo -e "\n${CYAN}Шаг 2: Клонирование репозитория...${NC}"
-if [ ! -d "$PROJECT_DIR" ]; then
-    git clone $REPO_URL
 fi
-cd $PROJECT_DIR
-echo -e "${GREEN}✔ Репозиторий готов.${NC}"
+[[ "$PROJECT_DIR" = /* && "$PROJECT_DIR" != / ]] || { echo 'PROJECT_DIR должен быть абсолютным путём проекта.' >&2; exit 1; }
+if (( EUID != 0 )); then
+    echo 'Запустите установщик через sudo; PROJECT_DIR указывает существующий каталог при обновлении.' >&2
+    exit 1
+fi
+command -v apt-get >/dev/null || { echo 'Поддерживаются Ubuntu/Debian.' >&2; exit 1; }
+command -v flock >/dev/null || { echo 'Требуется flock из util-linux.' >&2; exit 1; }
+install -d -m 700 /run/vless-shopbot-installer
+exec 9>/run/vless-shopbot-installer/lock
+flock -n 9 || { echo 'Установка/обновление уже выполняется.' >&2; exit 1; }
+missing=()
+for item in git curl openssl; do command -v "$item" >/dev/null || missing+=("$item"); done
+if ((${#missing[@]})); then apt-get update; apt-get install -y "${missing[@]}"; fi
+setup_docker_repository() {
+    # Docker's signed repository also supplies Compose on Debian releases without a distro package.
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    [[ "$ID" == ubuntu || "$ID" == debian ]] || { echo 'Поддерживаются Ubuntu/Debian.' >&2; exit 1; }
+    apt-get update
+    apt-get install -y ca-certificates curl
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/vless-shopbot-docker.asc
+    chmod a+r /etc/apt/keyrings/vless-shopbot-docker.asc
+    cat >/etc/apt/sources.list.d/vless-shopbot-docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/$ID
+Suites: ${UBUNTU_CODENAME:-$VERSION_CODENAME}
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/vless-shopbot-docker.asc
+EOF
+    apt-get update
+}
+if ! command -v docker >/dev/null; then
+    setup_docker_repository
+    apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+fi
+if ! docker compose version >/dev/null 2>&1; then
+    apt-get update
+    if apt-cache show docker-compose-plugin >/dev/null 2>&1; then
+        apt-get install -y docker-compose-plugin
+    elif apt-cache show docker-compose-v2 >/dev/null 2>&1; then
+        apt-get install -y docker-compose-v2
+    else
+        setup_docker_repository
+        apt-get install -y docker-compose-plugin docker-buildx-plugin
+    fi
+fi
+systemctl enable --now docker
 
-echo -e "\n${CYAN}Шаг 3: Настройка домена и получение SSL-сертификатов...${NC}"
+if [[ -d "$PROJECT_DIR/.git" ]]; then
+    cd "$PROJECT_DIR"
+    [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo 'Есть локальные изменения. Сохраните их перед обновлением.' >&2; exit 1; }
+    git pull --ff-only
+else
+    [[ ! -e "$PROJECT_DIR" ]] || { echo 'Каталог существует и не является checkout проекта.' >&2; exit 1; }
+    git clone "$REPO_URL" "$PROJECT_DIR"
+    cd "$PROJECT_DIR"
+    touch .proxy-setup-pending
+fi
 
-read_input "Введите ваш домен (например, my-vpn-shop.com): " USER_INPUT_DOMAIN
+[[ ! -L .env ]] || { echo '.env не должен быть symlink.' >&2; exit 1; }
 
-if [ -z "$USER_INPUT_DOMAIN" ]; then
-    echo -e "${RED}Ошибка: Домен не может быть пустым. Установка прервана.${NC}"
+if [[ ! -f .env ]]; then
+    read -rp 'Домен магазина (без https://): ' shop_domain </dev/tty
+    [[ "$shop_domain" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ && "$shop_domain" == *.* ]] || { echo 'Неверный домен.' >&2; exit 1; }
+    read -rp 'URL панели Remnawave (https://panel.example.com): ' remna_url </dev/tty
+    [[ "$remna_url" =~ ^https://[a-zA-Z0-9.:/-]+$ ]] || { echo 'Неверный URL Remnawave.' >&2; exit 1; }
+    read -rsp 'API токен Remnawave: ' remna_token </dev/tty; echo
+    [[ "$remna_token" =~ ^[a-zA-Z0-9._~-]+$ ]] || { echo 'Неверный токен.' >&2; exit 1; }
+    panel_password=$(openssl rand -hex 20)
+    session_secret=$(openssl rand -hex 48)
+    env_temp=$(mktemp "$PROJECT_DIR/.env.XXXXXXXX")
+    cat >"$env_temp" <<EOF
+SESSION_SECRET=$session_secret
+PANEL_LOGIN=admin
+PANEL_PASSWORD=$panel_password
+APPLICATION_URL=https://$shop_domain
+WEB_PORT=3002
+COOKIE_SECURE=true
+BOT_AUTOSTART=true
+CUSTOMER_RUNTIME=true
+REMNAWAVE_BASE_URL=$remna_url
+REMNAWAVE_API_TOKEN=$remna_token
+EOF
+    mv -- "$env_temp" .env
+    echo 'Первый вход: admin. Случайный пароль хранится в .env (PANEL_PASSWORD).'
+fi
+
+web_port_count=$(grep -c '^WEB_PORT=' .env || true)
+if (( web_port_count > 1 )); then echo 'Дублирован параметр WEB_PORT в .env.' >&2; exit 1; fi
+if (( web_port_count == 0 )); then
+    env_temp=$(mktemp "$PROJECT_DIR/.env.XXXXXXXX")
+    cat .env >"$env_temp"
+    printf '\nWEB_PORT=3002\n' >>"$env_temp"
+    chmod 600 "$env_temp"
+    mv -- "$env_temp" .env
+fi
+web_port=$(sed -n 's/^WEB_PORT=//p' .env)
+if [[ "$web_port" == 1488 ]]; then
+    env_temp=$(mktemp "$PROJECT_DIR/.env.XXXXXXXX")
+    sed 's/^WEB_PORT=1488$/WEB_PORT=3002/' .env >"$env_temp"
+    chmod 600 "$env_temp"
+    mv -- "$env_temp" .env
+    web_port=3002
+fi
+if ! [[ "$web_port" =~ ^[0-9]{1,5}$ ]] || (( 10#$web_port < 1 || 10#$web_port > 65535 )); then
+    echo 'WEB_PORT должен быть числом от 1 до 65535.' >&2
     exit 1
 fi
 
-DOMAIN=$(echo "$USER_INPUT_DOMAIN" | sed -e 's%^https\?://%%' -e 's%/.*$%%')
-
-read_input "Введите ваш email (для регистрации SSL-сертификатов Let's Encrypt): " EMAIL
-
-echo -e "${GREEN}✔ Домен для работы: ${DOMAIN}${NC}"
-SERVER_IP=$(curl -s ifconfig.me || hostname -I | awk '{print $1}')
-DOMAIN_IP=$(dig +short $DOMAIN @8.8.8.8 | tail -n1)
-echo -e "${YELLOW}IP вашего сервера: $SERVER_IP${NC}"
-echo -e "${YELLOW}IP, на который указывает домен '$DOMAIN': $DOMAIN_IP${NC}"
-
-if [ "$SERVER_IP" != "$DOMAIN_IP" ]; then
-    echo -e "${RED}ВНИМАНИЕ: DNS-запись для домена $DOMAIN не указывает на IP-адрес этого сервера!${NC}"
-    read_input_yn "Продолжить установку? (y/n): "
-    if [[ ! $REPLY =~ ^[Yy]$ ]]; then echo "Установка прервана."; exit 1; fi
-fi
-
-if command -v ufw &> /dev/null && sudo ufw status | grep -q 'Status: active'; then
-    echo -e "${YELLOW}Обнаружен активный файрвол (ufw). Открываем порты...${NC}"
-    sudo ufw allow 80/tcp
-    sudo ufw allow 443/tcp
-    sudo ufw allow 1488/tcp
-    sudo ufw allow 8443/tcp
-fi
-
-if [ -d "/etc/letsencrypt/live/$DOMAIN" ]; then
-    echo -e "${GREEN}✔ SSL-сертификаты для домена $DOMAIN уже существуют.${NC}"
-else
-    echo -e "${YELLOW}Получаем SSL-сертификаты для $DOMAIN...${NC}"
-    sudo certbot --nginx -d $DOMAIN --email $EMAIL --agree-tos --non-interactive --redirect
-    echo -e "${GREEN}✔ SSL-сертификаты успешно получены.${NC}"
-fi
-
-echo -e "\n${CYAN}Шаг 4: Настройка Nginx...${NC}"
-read_input "Какой порт вы будете использовать для вебхуков YooKassa? (443 или 8443, рекомендуется 443): " YOOKASSA_PORT_INPUT
-YOOKASSA_PORT=${YOOKASSA_PORT_INPUT:-443}
-
-NGINX_ENABLED_FILE="/etc/nginx/sites-enabled/${PROJECT_DIR}.conf"
-
-echo -e "Создаем конфигурацию Nginx..."
-sudo rm -rf /etc/nginx/sites-enabled/default
-sudo bash -c "cat > $NGINX_CONF_FILE" <<EOF
+if [[ -f .proxy-setup-pending ]]; then
+    shop_domain=$(sed -n 's|^APPLICATION_URL=https://||p' .env)
+    [[ "$shop_domain" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ && "$shop_domain" == *.* ]] || { echo 'Проверьте APPLICATION_URL в .env.' >&2; exit 1; }
+        apt-get update
+        apt-get install -y nginx certbot python3-certbot-nginx
+        read -rp "Email для Let's Encrypt: " cert_email </dev/tty
+        [[ "$cert_email" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+$ ]] || { echo 'Неверный email.' >&2; exit 1; }
+        nginx_conf=/etc/nginx/sites-available/vless-shopbot.conf
+        if [[ ! -e "$nginx_conf" ]]; then
+        cat >"$nginx_conf" <<EOF
+# Managed by VLESS Shop Bot installer
 server {
-    listen ${YOOKASSA_PORT} ssl http2;
-    listen [::]:${YOOKASSA_PORT} ssl http2;
-    server_name ${DOMAIN};
-
-    ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
-    include /etc/letsencrypt/options-ssl-nginx.conf;
-    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
-
+    listen 80;
+    server_name $shop_domain;
     location / {
-        proxy_pass http://127.0.0.1:1488;
+        proxy_pass http://127.0.0.1:$web_port;
         proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
     }
 }
 EOF
-
-if [ ! -f "$NGINX_ENABLED_FILE" ]; then
-    sudo ln -s $NGINX_CONF_FILE $NGINX_ENABLED_FILE
+        else
+            grep -q '# Managed by VLESS Shop Bot installer' "$nginx_conf" || { echo 'Существующая конфигурация Nginx требует ручной проверки.' >&2; exit 1; }
+        fi
+        if [[ ! -e /etc/nginx/sites-enabled/vless-shopbot.conf ]]; then
+            ln -s "$nginx_conf" /etc/nginx/sites-enabled/vless-shopbot.conf
+        fi
+        nginx -t
+        systemctl enable --now nginx
+        systemctl reload nginx
+        certbot --nginx -d "$shop_domain" --email "$cert_email" --agree-tos --non-interactive --redirect
+        rm -f -- .proxy-setup-pending
 fi
-
-echo -e "${GREEN}✔ Конфигурация Nginx создана.${NC}"
-echo -e "${YELLOW}Проверяем и перезагружаем Nginx...${NC}"
-sudo nginx -t && sudo systemctl reload nginx
-
-echo -e "\n${CYAN}Шаг 5: Сборка и запуск Docker-контейнера...${NC}"
-if [ "$(sudo docker-compose ps -q)" ]; then
-    sudo docker-compose down
+chmod 600 .env
+# An actual legacy installation may have no environment file, or only old keys.
+# Never source user-controlled environment files as shell scripts.
+if ! grep -q '^SESSION_SECRET=' .env || ! grep -q '^PANEL_PASSWORD=' .env; then
+    env_temp=$(mktemp "$PROJECT_DIR/.env.XXXXXXXX")
+    cp -- .env "$env_temp"
+    if ! grep -q '^SESSION_SECRET=' .env; then printf '\nSESSION_SECRET=%s\n' "$(openssl rand -hex 48)" >>"$env_temp"; fi
+    if ! grep -q '^PANEL_PASSWORD=' .env; then printf '\nPANEL_PASSWORD=%s\n' "$(openssl rand -hex 20)" >>"$env_temp"; fi
+    chmod 600 "$env_temp"
+    mv -- "$env_temp" .env
 fi
-sudo docker-compose up -d --build
-
-echo -e "\n\n${GREEN}=====================================================${NC}"
-echo -e "${GREEN}      🎉 Установка и запуск успешно завершены! 🎉      ${NC}"
-echo -e "${GREEN}=====================================================${NC}"
-echo -e "\nВеб-панель доступна по адресу:"
-echo -e "  - ${YELLOW}https://${DOMAIN}:${YOOKASSA_PORT}/login${NC}"
-echo -e "\nДанные для первого входа:"
-echo -e "  - Логин:   ${CYAN}admin${NC}"
-echo -e "  - Пароль:  ${CYAN}admin${NC}"
-echo -e "\n${RED}ПЕРВЫЕ ШАГИ:${NC}"
-echo -e "1. Войдите в панель и ${RED}сразу же смените логин и пароль${NC}."
-echo -e "2. На странице 'Настройки' введите ваш Telegram токен, username бота и ваш Telegram ID."
-echo -e "3. Нажмите 'Сохранить' и затем 'Запустить Бота'."
-echo -e "\n${CYAN}Не забудьте указать URL для вебхуков в YooKassa:${NC}"
-echo -e "  - ${YELLOW}https://${DOMAIN}:${YOOKASSA_PORT}/yookassa-webhook${NC}"
-echo -e "\n"
+# Add store credentials once. Never silently rotate a password for initialized stores.
+for store_key in POSTGRES_ADMIN_PASSWORD POSTGRES_PASSWORD REDIS_PASSWORD; do
+    store_count=$(grep -c "^$store_key=" .env || true)
+    if (( store_count > 1 )); then echo "Дублирован параметр $store_key в .env." >&2; exit 1; fi
+    store_value=$(sed -n "s/^$store_key=//p" .env)
+    if [[ -n "$store_value" && ${#store_value} -lt 32 ]]; then echo "Слишком короткий $store_key в .env." >&2; exit 1; fi
+    if [[ -z "$store_value" ]]; then
+        [[ ! -e .stores-initialized ]] || { echo "Восстановите $store_key из резервной копии .env; пароль хранилища не изменён." >&2; exit 1; }
+        env_temp=$(mktemp "$PROJECT_DIR/.env.XXXXXXXX")
+        sed "/^$store_key=/d" .env >"$env_temp"
+        printf '\n%s=%s\n' "$store_key" "$(openssl rand -hex 32)" >>"$env_temp"
+        chmod 600 "$env_temp"
+        mv -- "$env_temp" .env
+    fi
+done
+[[ ! -L data && ! -L backups ]] || { echo 'data/backups не должны быть symlink.' >&2; exit 1; }
+mkdir -p data backups
+chmod 700 data backups
+env_backup_temp=$(mktemp "$PROJECT_DIR/backups/.environment.XXXXXXXX")
+cp -- .env "$env_backup_temp"
+chmod 600 "$env_backup_temp"
+mv -- "$env_backup_temp" "backups/environment-$(date -u +%Y%m%dT%H%M%S%NZ)-$(openssl rand -hex 4).env"
+# Build before stopping the running service; build errors leave the old service online.
+docker compose config --quiet
+docker compose build
+docker compose run --rm --no-deps bot python -c "from shop_bot.core.config import get_settings; s=get_settings(); s.validate_startup(); from shop_bot.port.stores import StoreSettings; StoreSettings(); assert str(s.database_path)=='/app/data/users.db', 'Installer requires DATABASE_PATH=/app/data/users.db'"
+docker compose run --rm --no-deps -v "$PROJECT_DIR:/legacy:ro" bot python -m shop_bot.port.preflight
+# A logical PostgreSQL backup stays consistent while the running app is online.
+if [[ -n "$(docker compose ps --status running -q postgres)" ]]; then
+    pg_backup=$(mktemp "$PROJECT_DIR/backups/.postgres.XXXXXXXX")
+    docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$SHOPBOT_DB_USER" "$SHOPBOT_DB_NAME"' >"$pg_backup"
+    docker compose exec -T postgres pg_restore --list <"$pg_backup" >/dev/null
+    mv -- "$pg_backup" "backups/postgres-$(date -u +%Y%m%dT%H%M%S%NZ)-$(openssl rand -hex 4).dump"
+fi
+docker compose stop
+# Preserve the old root-level database using SQLite backup, never a live-file cp.
+if [[ -f users.db && ! -f data/users.db ]]; then
+    docker compose run --rm --no-deps --user 0 -v "$PROJECT_DIR:/legacy:ro" bot python -m shop_bot.db.backup /legacy/users.db /app/data/users.db
+fi
+chown -R 10001:10001 data
+if [[ -f data/users.db ]]; then
+    backup_file="backups/users-$(date -u +%Y%m%dT%H%M%S%NZ)-$(openssl rand -hex 4).db"
+    # cap_drop: ALL also removes root's DAC override; read app-owned data as the app UID.
+    chown 10001:10001 backups
+    docker compose run --rm --no-deps -v "$PROJECT_DIR/backups:/backup" bot python -m shop_bot.db.backup /app/data/users.db "/backup/${backup_file##*/}"
+    chown 0:0 backups
+fi
+docker compose run --rm --no-deps bot python -c 'from shop_bot.core.config import get_settings; from shop_bot.core.instance import single_instance; from shop_bot.db.migrations import initialize_db; from shop_bot.services.settings import initialize_credentials; s=get_settings(); s.validate_startup(); lock=single_instance(s.database_path); lock.__enter__(); initialize_db(); initialize_credentials()'
+# Protect issued credentials BEFORE stores can initialize, even if startup is interrupted.
+touch .stores-initialized
+docker compose up -d --wait --wait-timeout 120
+nginx_conf=/etc/nginx/sites-available/vless-shopbot.conf
+if [[ -f "$nginx_conf" ]] && grep -q '# Managed by VLESS Shop Bot installer' "$nginx_conf"; then
+    proxy_count=$(grep -Ec '^[[:space:]]*proxy_pass http://127\.0\.0\.1:[0-9]+;' "$nginx_conf" || true)
+    if (( proxy_count == 1 )) && ! grep -Eq "^[[:space:]]*proxy_pass http://127\\.0\\.0\\.1:${web_port};" "$nginx_conf"; then
+        proxy_backup="backups/nginx-$(date -u +%Y%m%dT%H%M%S%NZ)-$(openssl rand -hex 4).conf"
+        cp -- "$nginx_conf" "$proxy_backup"
+        chmod 600 "$proxy_backup"
+        sed -E -i "s|proxy_pass http://127\\.0\\.0\\.1:[0-9]+;|proxy_pass http://127.0.0.1:${web_port};|" "$nginx_conf"
+        if ! nginx -t; then
+            cp -- "$proxy_backup" "$nginx_conf"
+            nginx -t
+            exit 1
+        fi
+        systemctl reload nginx
+    fi
+fi
+echo 'VLESS Shop Bot запущен. Войдите в /login и проверьте Telegram, тарифы и платежные настройки. Старые ключи требуют ручной привязки.'

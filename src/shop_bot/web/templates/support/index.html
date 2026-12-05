@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "support/_styles.html" as sp with context %}
+{% block title %}Поддержка · VLESS Shop{% endblock %}
+{% block head_extra %}{{ sp.styles() }}{% endblock %}
+{% block content %}
+<header class="page-heading"><div><span class="eyebrow">МАГАЗИН</span><h1>Поддержка</h1><p>Обращения пользователей из бота. Ответ приходит пользователю в бот с кнопкой «Ответить».</p></div></header>
+
+<section class="panel-card settings-section sp-card" aria-labelledby="sp-list-title">
+	<div class="section-heading"><div><span class="eyebrow">ОБРАЩЕНИЯ</span><h2 id="sp-list-title">{{ labels[status] if status else 'Все обращения' }}</h2></div></div>
+	<nav class="sp-tabs" aria-label="Состояние обращений">
+		{% for key in ('open', 'answered', 'closed') %}<a class="button button-small {{ 'button-primary' if status == key else 'button-secondary' }}" href="{{ url_for('support_page', status=key) }}"{% if status == key %} aria-current="page"{% endif %}>{{ labels[key] }} ({{ counts[key] }})</a>{% endfor %}
+		<a class="button button-small {{ 'button-primary' if not status else 'button-secondary' }}" href="{{ url_for('support_page', status='all') }}"{% if not status %} aria-current="page"{% endif %}>Все</a>
+	</nav>
+	{% if tickets %}
+	<ul class="sp-list">
+		{% for ticket in tickets %}
+		<li><a class="sp-row" href="{{ url_for('support_ticket_page', ticket_id=ticket.id) }}">
+			<span class="sp-main"><span class="sp-seq">Обращение #{{ ticket.seq }}</span><span class="sp-who">{{ ticket.customer_label }}</span><span class="sp-preview">{{ ticket.preview }}</span></span>
+			{{ sp.badge(ticket.status, ticket.status_label) }}
+			<time class="sp-age" datetime="{{ ticket.last_message_at.isoformat() }}">{{ sp.moment(ticket.last_message_at) }}</time>
+		</a></li>
+		{% endfor %}
+	</ul>
+	{% else %}
+	<div class="empty-state"><span class="empty-icon">✓</span><strong>Обращений нет</strong><small>{{ 'В этом состоянии обращений нет.' if status else 'Пользователи ещё не писали в поддержку.' }}</small></div>
+	{% endif %}
+</section>
+{% endblock %}

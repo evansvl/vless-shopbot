@@ -1,0 +1,75 @@
+{
+  "brand": "Sample VPN",
+  "bot_url": "https://t.me/sample_vpn_bot",
+  "clients": [
+    "Happ",
+    "INCY"
+  ],
+  "payment_methods": [
+    "банковские карты",
+    "СБП",
+    "криптовалюта"
+  ],
+  "refund_hours": 24,
+  "hosted": false,
+  "features": {
+    "main_balance": true,
+    "promo_codes": true,
+    "device_limit": true,
+    "referral": true,
+    "referral_withdrawal": true,
+    "crypto_withdrawal": true
+  },
+  "referral": {
+    "levels": [
+      50,
+      10,
+      5
+    ],
+    "welcome_percent": 0,
+    "bonus_cap": 0,
+    "withdrawal": [
+      {
+        "name": "по СБП или на банковскую карту",
+        "min": 1000
+      },
+      {
+        "name": "в криптовалюте USDT (сеть TRC20) или TON",
+        "min": 100
+      }
+    ],
+    "withdrawal_details": [
+      "номер телефона и банк для СБП, номер карты, адрес кошелька USDT (TRC20)",
+      "TON"
+    ]
+  },
+  "labels": {
+    "instruction": "Инструкция",
+    "buy": "Оформить подписку",
+    "balance": "Баланс",
+    "referral": "Реферальная система",
+    "support": "Поддержка",
+    "documents": "Документы",
+    "history": "История операций",
+    "link_account": "Привязать счёт",
+    "subscriptions": "Мои подписки"
+  },
+  "meta": {
+    "terms": "",
+    "policy": ""
+  },
+  "addresses": {
+    "terms": "",
+    "policy": ""
+  },
+  "periods_days": [
+    30,
+    90,
+    180,
+    360
+  ],
+  "expiry_in_main_menu": true,
+  "month_30_days": false,
+  "balance_enabled": true,
+  "withdrawal_enabled": true
+}

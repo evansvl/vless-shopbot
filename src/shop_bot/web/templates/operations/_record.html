@@ -1,0 +1,54 @@
+{% macro moment(value) %}{{ value[8:10] }}.{{ value[5:7] }}.{{ value[:4] }} {{ value[11:16] }} UTC{% endmacro %}
+
+{% macro styles() %}<style>
+	.op-card{padding:19px}.op-filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:14px}.op-filter .form-group{margin-bottom:0;min-width:0;flex:1 1 200px}.op-filter-actions{display:flex;flex-wrap:wrap;gap:8px}.op-since{margin:0 0 14px;color:var(--muted);font-size:12px}.op-since a,.op-link{color:var(--accent);font-weight:700}
+	.op-item{border-bottom:1px solid var(--line)}.op-item:last-of-type{border-bottom:0}
+	.op-item summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:13px 8px;margin:0 -8px;border-radius:10px;cursor:pointer;list-style:none}.op-item summary::-webkit-details-marker{display:none}.op-item summary:hover{background:var(--surface-soft)}.op-item summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+	.op-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;flex:1 1 220px;min-width:0}.op-kind{font-weight:700;color:var(--ink)}.op-age{color:var(--muted);font-size:12px;white-space:nowrap}
+	.op-toggle{display:inline-flex;align-items:center;gap:7px;margin-left:auto;color:var(--accent);font-size:12px;font-weight:700;white-space:nowrap}.op-toggle::after{content:"";width:6px;height:6px;margin-top:-3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}.op-item[open] .op-toggle::after{margin-top:3px;transform:rotate(-135deg)}.op-item[open] .op-more,.op-item:not([open]) .op-less{display:none}
+	.op-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:18px;padding:4px 0 18px}.op-hint{margin:0 0 12px;color:var(--ink)}.op-details{display:grid;gap:6px;margin:0}.op-details div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;font-size:12px}.op-details dt{color:var(--muted)}.op-details dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,monospace}.op-resolve .form-group{margin-bottom:10px}.op-note{margin:0;color:var(--muted);font-size:12px}
+	.op-pages{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.op-truncated{margin:12px 0 0;color:var(--amber);font-size:12px}
+	.op-journal{list-style:none;margin:0;padding:0}.op-journal li{padding:12px 0;border-bottom:1px solid var(--line);min-width:0}.op-journal li:last-child{border-bottom:0}.op-journal-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}.op-journal-who{margin-top:3px;color:var(--muted);font-size:12px}.op-journal p{margin:6px 0 0;overflow-wrap:anywhere}
+	@media(max-width:760px){.op-body{grid-template-columns:minmax(0,1fr)}.op-details div{grid-template-columns:minmax(0,1fr);gap:2px}}
+</style>{% endmacro %}
+
+{% macro record_body(record, back) %}
+<div class="op-body">
+	<div>
+		<p class="op-hint">{{ record.hint }}</p>
+		<dl class="op-details">
+			{% for item in record.details %}<div><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>{% endfor %}
+			<div><dt>Появилась</dt><dd><time datetime="{{ record.created_at }}">{{ moment(record.created_at) }}</time></dd></div>
+		</dl>
+	</div>
+	{% if record.can_resolve %}
+	<form class="op-resolve" method="post" action="{{ url_for('resolve_operation_route', kind=record.kind, record_id=record.id) }}">
+		<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+		<input type="hidden" name="token" value="{{ record.token }}">
+		<input type="hidden" name="back" value="{{ back|urlencode }}">
+		<div class="form-group"><label for="op-comment-{{ record.kind }}-{{ record.id }}">Комментарий, по желанию</label><textarea id="op-comment-{{ record.kind }}-{{ record.id }}" name="comment" rows="2" maxlength="500" placeholder="Что проверено и что сделано"></textarea></div>
+		<button class="button button-primary button-small" type="submit">Решено</button>
+	</form>
+	{% elif record.resolved %}
+	<p class="op-note">Запись закрыта. Кто и когда её закрыл, видно в журнале.</p>
+	{% else %}
+	<p class="op-note">Эту запись нельзя закрыть вручную. Она уйдёт из очереди, когда операция завершится.</p>
+	{% endif %}
+</div>
+{% endmacro %}
+
+{% macro journal(entries, kinds, empty) %}
+{% if entries %}
+<ul class="op-journal">
+	{% for entry in entries %}
+	<li>
+		<div class="op-journal-head"><a class="op-link" href="{{ url_for('operation_page', kind=entry.kind, record_id=entry.id) }}">{{ kinds[entry.kind] }} {{ entry.short_id }}</a><time datetime="{{ entry.at }}" class="op-age">{{ moment(entry.at) }}</time></div>
+		<div class="op-journal-who">Закрыл: {{ entry.actor_label }}</div>
+		<p>{{ entry.comment or 'Без комментария' }}</p>
+	</li>
+	{% endfor %}
+</ul>
+{% else %}
+<div class="empty-state"><span class="empty-icon">✓</span><strong>Решений пока нет</strong><small>{{ empty }}</small></div>
+{% endif %}
+{% endmacro %}

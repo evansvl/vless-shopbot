@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#f4f7fb" />
+		<title>{{ title }} · VLESS Shop</title>
+		<link rel="stylesheet" href="{{ url_for('static', filename='css/legal.css') }}" />
+	</head>
+	<body class="legal-body">
+		<main class="legal-document">
+			<a class="legal-back" href="/cabinet">← Личный кабинет</a>
+			<header class="legal-header">
+				<span class="legal-eyebrow">VLESS SHOP · ДОКУМЕНТ</span>
+				<h1>{{ title }}</h1>
+				<p>Версия {{ document.version }}</p>
+			</header>
+			{% if draft %}
+				<aside class="legal-draft" role="alert">
+					<strong>Тестовая заглушка.</strong> Этот текст нужно заменить утверждённым документом в админке. Он не описывает реальные условия сервиса.
+				</aside>
+			{% endif %}
+			<article class="legal-content">{{ content_html }}</article>
+			<footer class="legal-footer"><a href="/cabinet">VLESS Shop</a><span>Документ сервиса</span></footer>
+		</main>
+	</body>
+</html>

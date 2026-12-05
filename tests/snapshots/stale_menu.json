@@ -1,0 +1,62 @@
+{
+  "scenario": "stale_menu",
+  "steps": [
+    {
+      "step": "callback: s:expired",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.",
+          "keyboard": [
+            [
+              {
+                "text": "🛍 Каталог",
+                "callback": "products <token 1>",
+                "data": {
+                  "intent": "purchase"
+                },
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "🗂 Подписки",
+                "callback": "subscriptions <token 2>",
+                "data": {}
+              },
+              {
+                "text": "👤 Профиль",
+                "callback": "profile <token 3>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🎁 Бонусы",
+                "callback": "bonuses <token 4>",
+                "data": {}
+              },
+              {
+                "text": "🏷 Промокод",
+                "callback": "promo <token 5>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 FAQ",
+                "callback": "help <token 6>",
+                "data": {}
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
