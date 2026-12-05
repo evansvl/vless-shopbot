@@ -8,7 +8,8 @@
   «Оплатить» and «🔄 Проверить оплату» (`render.CHECK_PAYMENT`), which asks the provider
   through `request_check` and shows the result.
 - Stars: the order says the invoice was sent and the bot sends it (`sendInvoice` in XTR, one
-  price, `invoice_payload` = payment id, empty provider token, the documents under it).
+  price, `invoice_payload` = payment id, empty provider token, the documents under it), once
+  per payment (`Payments.claim_stars_invoice`), so a second invoice cannot charge twice.
   `pre_checkout_query` is checked against the stored payment (`money.stars.checkout_refusal`),
   `stars.scan` is scheduled and then Telegram gets ok. `successful_payment` is recorded once
   by `Payments.settle` (a repeat returns the first result) and `refunded_payment` marks the
@@ -98,7 +99,7 @@ async def on_checkout(query: CallbackQuery, ctx: UpdateContext, action: Action) 
     legal = await ctx.backends.legal.current(ctx.scope)
     await show_order(ctx, payment, legal)
     if payment.method == "stars" and payment.status == "pending" and not _expired(ctx, payment):
-        await send_invoice(ctx, payment, legal)
+        await _invoice_once(ctx, payment, legal)
 
 
 async def on_check(query: CallbackQuery, ctx: UpdateContext, subject: Payment) -> None:
@@ -176,6 +177,19 @@ async def send_invoice(ctx: UpdateContext, payment: Payment, legal: LegalSet | N
         provider_token="",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
     )
+
+
+async def _invoice_once(ctx: UpdateContext, payment: Payment, legal: LegalSet | None) -> None:
+    """One invoice per payment: a repeated update, a double tap or the same order given again
+    by `Payments.open` sends none. The mark is taken back if Telegram did not take the invoice."""
+    if not await ctx.backends.payments.claim_stars_invoice(ctx.scope, payment.id):
+        log.info("operation=stars_invoice result=already_sent payment=%s", payment.id)
+        return
+    try:
+        await send_invoice(ctx, payment, legal)
+    except BaseException:
+        await ctx.backends.payments.release_stars_invoice(ctx.scope, payment.id)
+        raise
 
 
 async def on_pre_checkout(query: PreCheckoutQuery, ctx: UpdateContext) -> None:

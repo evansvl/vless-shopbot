@@ -50,7 +50,8 @@ from decimal import ROUND_FLOOR, Decimal
 from typing import Any, TypeVar
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.orm import object_session
 
@@ -73,6 +74,7 @@ from sunrise_infrastructure.commerce import Commerce as Engine
 from sunrise_infrastructure.commerce import validate_payment_methods
 from sunrise_infrastructure.db import Account, Audit, Order, PromoUse, Quote, Setting
 from sunrise_infrastructure.db import Payment as PaymentRecord
+from sunrise_infrastructure.db import uid as _uid
 from vless_shopbot_core.consent import NO_DOCUMENTS
 from vless_shopbot_core.errors import (
     Conflict,
@@ -121,6 +123,8 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 
 STARS = "telegram_stars"
+INVOICE_SENT = "stars_invoice_sent"
+"""`shop_checkout_events` status of a claimed stars invoice (`claim_stars_invoice`)."""
 MERCHANT_PROVIDERS = tuple(name for name in CHECKOUT_PROVIDERS if name != STARS)
 """Providers of a link payment, in the order `methods` lists them; a method id is a provider."""
 
@@ -512,6 +516,36 @@ class StandalonePayments:
             )
             return await self._run(self._payment, payment_id)
         return await self._run(self._mark_refunded, payment_id, tg_charge_id)
+
+    async def claim_stars_invoice(self, s: ShopScope, payment_id: str) -> bool:
+        """The first claim of the stars invoice wins: a `shop_checkout_events` row (spec 4.5)."""
+        self._own(s)
+        return await self._run(self._claim_invoice, payment_id)
+
+    async def release_stars_invoice(self, s: ShopScope, payment_id: str) -> None:
+        """The invoice did not go out: the claim is removed, so a repeat sends it (spec 4.5)."""
+        self._own(s)
+        await self._run(self._release_invoice, payment_id)
+
+    def _claim_invoice(self, payment_id: str) -> bool:
+        with self.ctx.transaction() as session:
+            self._order_in(session, payment_id)
+            claimed = session.scalar(
+                insert(CheckoutEvent)
+                .values(id=_uid(), checkout_id=payment_id, status=INVOICE_SENT)
+                .on_conflict_do_nothing(index_elements=["checkout_id", "status"])
+                .returning(CheckoutEvent.id)
+            )
+            return claimed is not None
+
+    def _release_invoice(self, payment_id: str) -> None:
+        with self.ctx.transaction() as session:
+            self._order_in(session, payment_id)
+            session.execute(
+                delete(CheckoutEvent).where(
+                    CheckoutEvent.checkout_id == payment_id, CheckoutEvent.status == INVOICE_SENT
+                )
+            )
 
     # --- MerchantGateway ---------------------------------------------------------------------
 

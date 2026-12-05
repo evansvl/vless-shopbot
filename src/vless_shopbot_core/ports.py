@@ -288,6 +288,12 @@ class Payments(Protocol):
     async def mark_refunded(self, s: S, payment_id: str, tg_charge_id: str) -> Payment:
         """Records `refunded_payment` of stars and the reversals; a repeat changes nothing; a charge id of another payment: `NotFound` (spec 4.5, 4.14)."""
 
+    async def claim_stars_invoice(self, s: S, payment_id: str) -> bool:
+        """Marks the stars invoice of the payment as being sent: True only for the first call, so a repeat or a double tap sends no second invoice; unknown payment: `NotFound` (spec 4.5)."""
+
+    async def release_stars_invoice(self, s: S, payment_id: str) -> None:
+        """Takes the mark of `claim_stars_invoice` back when Telegram did not take the invoice, so a repeat sends it (spec 4.5)."""
+
 
 @runtime_checkable
 class MerchantGateway(Protocol):

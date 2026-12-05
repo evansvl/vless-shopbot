@@ -191,6 +191,12 @@ class FakeShop:
     async def mark_refunded(self, s, payment_id, tg_charge_id):
         raise NotImplementedError
 
+    async def claim_stars_invoice(self, s, payment_id):
+        return True
+
+    async def release_stars_invoice(self, s, payment_id):
+        return None
+
     async def methods(self, s):
         return []
 

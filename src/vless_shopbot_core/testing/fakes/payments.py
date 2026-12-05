@@ -578,6 +578,18 @@ class PaymentPorts(SubscriptionPorts):
             self._refund(shop, row, "refund", tg_charge_id, self._payment_amount(row))
         return row.payment
 
+    async def claim_stars_invoice(self, s: ShopScope, payment_id: str) -> bool:
+        """True only for the first claim of the payment's stars invoice (spec 4.5)."""
+        row = self._payment(self._shop(s, "claim_stars_invoice"), payment_id)
+        if row.invoice_claimed:
+            return False
+        row.invoice_claimed = True
+        return True
+
+    async def release_stars_invoice(self, s: ShopScope, payment_id: str) -> None:
+        """The invoice did not go out: the next claim sends it (spec 4.5)."""
+        self._payment(self._shop(s, "release_stars_invoice"), payment_id).invoice_claimed = False
+
     # MerchantGateway
 
     async def methods(self, s: ShopScope) -> list[MerchantMethod]:

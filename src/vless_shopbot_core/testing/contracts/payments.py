@@ -35,6 +35,26 @@ NOTICE = MessageRef(chat_id=500_000_001, message_id=42)
 
 
 @contract("Payments")
+async def a_stars_invoice_is_claimed_once(h: Harness) -> None:
+    """One invoice per payment (spec 4.5); a release lets the next claim send it again."""
+    s, other = await h.new_shop(), await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    payment = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
+    results = await asyncio.gather(
+        *(b.payments.claim_stars_invoice(s, payment.id) for _ in range(3))
+    )
+    assert sorted(results) == [False, False, True], results
+    await b.payments.release_stars_invoice(s, payment.id)
+    assert await b.payments.claim_stars_invoice(s, payment.id) is True
+    assert await b.payments.claim_stars_invoice(s, payment.id) is False
+    with raises(NotFound):
+        await b.payments.claim_stars_invoice(s, "missing")
+    with raises(NotFound):
+        await h.backends(other).payments.claim_stars_invoice(other, payment.id)
+
+
+@contract("Payments")
 async def open_repeats_by_request_key(h: Harness) -> None:
     s = await h.new_shop()
     b = h.backends(s)

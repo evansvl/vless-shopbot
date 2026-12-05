@@ -48,6 +48,7 @@ class PaymentRow:
     balance_shortfall_kop: int = 0  # topup money already spent when it was reversed (4.13)
     refunded_kop: int = 0  # refunded to the balance by the owner, for a balance payment (4.13)
     paid_at: datetime | None = None  # when the payment succeeded
+    invoice_claimed: bool = False  # the stars invoice is being sent or was sent (spec 4.5)
 
 
 @dataclass(frozen=True)

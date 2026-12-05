@@ -185,6 +185,52 @@ async def stars_order_flow(backend) -> None:
         await world.close()
 
 
+async def stars_invoice_once_flow(backend) -> None:
+    """Review M3: a double tap, a redelivery and a new tap on the same order send one invoice."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await to_quote(world, "Звёзды Telegram")
+        create = await press(world, "Создать заказ")
+        payment = await latest_payment(world)
+        await world.app.feed(world.bot, create)  # Telegram repeats the update
+        await press(world, "Создать заказ", last_screen=False)  # a double tap
+        # A new quote screen gives the same pending order again (spec 4.5, 15 minutes).
+        await to_quote(world, "Звёзды Telegram")
+        await press(world, "Создать заказ")
+        assert (await latest_payment(world)).id == payment.id
+        assert [invoice.payload for invoice in invoices(world)] == [payment.id]
+    finally:
+        await world.close()
+
+
+async def test_stars_invoice_once(memory_screens):
+    await stars_invoice_once_flow(memory_screens)
+
+
+async def test_a_failed_invoice_send_is_sent_again(memory_screens, monkeypatch):
+    """The mark is released when Telegram does not take the invoice, so a repeat sends it."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await to_quote(world, "Звёзды Telegram")
+        failures = []
+        real = type(world.bot).send_invoice
+
+        async def send_invoice(self, *args, **kwargs):
+            if not failures:
+                failures.append(1)
+                raise TemporaryFailure("example network failure")
+            return await real(self, *args, **kwargs)
+
+        monkeypatch.setattr(type(world.bot), "send_invoice", send_invoice)
+        create = callback_update(world, *world.session.find("Создать заказ", last_screen=True))
+        with pytest.raises(TemporaryFailure):
+            await world.app.feed(world.bot, create)
+        await world.app.feed(world.bot, create)
+        assert len(invoices(world)) == 1
+    finally:
+        await world.close()
+
+
 async def stars_payment_flow(backend) -> None:
     """Spec 4.5: pre_checkout ok after `stars.scan` is queued, the payment is recorded once."""
     world = await open_world(backend, Fixture(subscriptions=False))
