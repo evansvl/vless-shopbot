@@ -612,3 +612,31 @@ def test_device_price_in_rubles_is_the_tariff_price(included, price):
     shown = line.split("+", 1)[1].split(" ₽", 1)[0].replace(" ", "").replace(",", ".")
     assert Decimal(shown) * 100 == price
     assert line.startswith(f"{included} ")
+
+
+@pytest.mark.parametrize(
+    ("included", "word"),
+    [
+        (1, "устройство"),
+        (2, "устройства"),
+        (4, "устройства"),
+        (5, "устройств"),
+        (11, "устройств"),
+        (12, "устройств"),
+        (14, "устройств"),
+        (21, "устройство"),
+        (22, "устройства"),
+        (25, "устройств"),
+    ],
+)
+def test_the_device_word_agrees_with_the_number(included, word):
+    with_extra = purchase.devices_line(texts, DeviceTerms(included=included, extra_price_kop=5_000))
+    assert with_extra == f"{included} {word} включено, +50 ₽/мес за каждое следующее."
+    only = purchase.devices_line(texts, DeviceTerms(included=included))
+    assert only == f"{included} {word} включено."
+
+
+def test_devices_below_the_minimum_say_to_add_them_at_renewal():
+    assert render("devices_below_minimum", {}) == (
+        "Сумма докупки меньше минимального платежа. Добавить устройства можно при продлении."
+    )

@@ -1522,7 +1522,7 @@ class Commerce:
                     if minimum is not None and charge < minimum:
                         raise DomainError(
                             "devices_below_minimum",
-                            "Докупка сейчас дешевле минимального платежа. Добавьте устройства при продлении.",
+                            "Сумма докупки меньше минимального платежа. Добавить устройства можно при продлении.",
                             409,
                         )
                     base, segment_adjustments = fixed_remaining_terms(
