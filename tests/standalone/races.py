@@ -111,6 +111,9 @@ class Overlap:
         names = set(self.waits).union(*self.waits.values())
         self.held = {name: threading.Event() for name in names}
         self.pids: dict[str, int] = {}
+        # The racer that sent the latest statement on each backend: pooled connections change
+        # hands, so a backend waiting on a lock counts only for the racer still using it.
+        self.owners: dict[int, str] = {}
         self._probe = create_engine(engine.url, poolclass=NullPool, isolation_level="AUTOCOMMIT")
         self._probe_lock = threading.Lock()
         self._connection: Any = None
@@ -178,7 +181,7 @@ class Overlap:
         if self.held[name].is_set():
             return True
         pid = self.pids.get(name)
-        if pid is None:
+        if pid is None or self.owners.get(pid) != name:
             return False
         with self._probe_lock:
             if self._connection is None:
@@ -192,4 +195,6 @@ class Overlap:
     def _record(self, conn: Any, *args: Any) -> None:
         name = _RACER.get()
         if name is not None:
-            self.pids[name] = conn.connection.dbapi_connection.info.backend_pid
+            pid = conn.connection.dbapi_connection.info.backend_pid
+            self.pids[name] = pid
+            self.owners[pid] = name
