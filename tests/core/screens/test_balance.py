@@ -351,6 +351,30 @@ async def kept_topup_then_another_order_flow(backend) -> None:
         await world.close()
 
 
+async def refunded_then_pay_order_flow(backend) -> None:
+    """The order of «Пополнить и оплатить» refunded to the balance: «Проверить оплату» on its
+    topup no longer says «Оплата получена» (review of e6e8448, spec 4.13)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        topup, check = await _topup_and_pay_order(world)
+        await world.harness.provider_paid(world.scope, topup.id)
+        await world.app.feed(world.bot, callback_update(world, *check))
+        assert any(done in text_of(world, check[1]) for done in PAID)
+        customer_id = world.seeded.customer_id
+        order = await ports(world).balance.then_paid(world.scope, customer_id, topup.id)
+        assert order is not None and order.amount_kop is not None
+        await world.harness.refund_to_balance(
+            world.scope, order.id, order.amount_kop, "rf_example_1"
+        )
+        await world.app.feed(world.bot, callback_update(world, *check))
+        text = text_of(world, check[1])
+        assert "Баланс пополнен на " in text and not any(d in text for d in PAID), text
+    finally:
+        await world.close()
+
+
 async def concurrent_topup_and_pays_flow(backend) -> None:
     """Two «Пополнить и оплатить»: the second cancels the first; both checked at once, each
     message shows its own outcome (spec 4.13, review B1)."""
@@ -482,6 +506,10 @@ async def test_topup_and_pay(memory_screens):
 
 async def test_kept_topup_then_another_order(memory_screens):
     await kept_topup_then_another_order_flow(memory_screens)
+
+
+async def test_refunded_then_pay_order(memory_screens):
+    await refunded_then_pay_order_flow(memory_screens)
 
 
 async def test_concurrent_topup_and_pays(memory_screens):

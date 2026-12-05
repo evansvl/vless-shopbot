@@ -24,6 +24,7 @@ from core.screens.test_balance import (
     leftovers_with_balance_off_flow,
     pay_from_balance_flow,
     quote_total,
+    refunded_then_pay_order_flow,
     topup_and_pay_by_stars_flow,
     topup_and_pay_flow,
     topup_below_minimum_flow,
@@ -184,3 +185,7 @@ async def test_kept_topup_then_another_order_on_standalone(standalone_screens):
 
 async def test_concurrent_topup_and_pays_on_standalone(standalone_screens):
     await concurrent_topup_and_pays_flow(standalone_screens)
+
+
+async def test_refunded_then_pay_order_on_standalone(standalone_screens):
+    await refunded_then_pay_order_flow(standalone_screens)

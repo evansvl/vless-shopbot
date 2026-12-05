@@ -186,8 +186,8 @@ async def _topup_paid(ctx: UpdateContext, topup: Payment) -> str:
     if topup.then_pay_quote_id is None:
         return text
     order = await ctx.backends.balance.then_paid(ctx.scope, customer_id, topup.id)
-    if order is None:
-        return text
+    if order is None or order.status != "succeeded":
+        return text  # not paid, or refunded since: as `show_order` shows the order itself
     return f"{text}\n\n{ctx.texts(await _paid_state(ctx, order, None))}"
 
 
