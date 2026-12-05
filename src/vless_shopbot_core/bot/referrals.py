@@ -173,7 +173,7 @@ async def show_section(ctx: UpdateContext, back: str = "", notice: str | None = 
         if SHOW_WELCOME and found.welcome_percent > 0:
             parts.append(texts("referral_welcome", percent=percent_text(found.welcome_percent)))
     if found.payout == "withdrawal" or leftovers:
-        parts += await _withdrawal_block(ctx, port, found, pending, rows)
+        parts += await _withdrawal_block(ctx, port, found, pending, rows, program_on=on)
         if _can_withdraw(ctx, found.referral_balance_kop, pending):
             withdraw = label("withdraw", texts("button_withdraw"))
             rows.append([ctx.button(withdraw, WITHDRAW, origin=back)])
@@ -247,14 +247,20 @@ async def _withdrawal_block(
     found: ReferralInfo,
     pending: WithdrawalRequest | None,
     rows: list[list[Button]],
+    *,
+    program_on: bool,
 ) -> list[str]:
     """The referral balance and what can be done with it now (spec 4.14)."""
     texts = ctx.texts
     settings = ctx.settings.referrals.withdrawal
     balance = found.referral_balance_kop
     parts = [section("referral_balance", texts("referral_balance"), rub(balance))]
-    on = found.payout == "withdrawal"
-    parts.append(texts("referral_payout_withdrawal" if on else "referral_payout_switched"))
+    if not program_on:
+        parts.append(texts("referral_program_off"))  # no new rewards at all
+    elif found.payout == "withdrawal":
+        parts.append(texts("referral_payout_withdrawal"))
+    else:
+        parts.append(texts("referral_payout_switched"))
     methods = list(settings.methods)
     if pending is None and balance > 0 and not methods:
         # Owner question Q2 of row 3.11: no method to withdraw by, the customer asks support.

@@ -403,6 +403,10 @@ def test_model_rules():
     with pytest.raises(ValueError):
         Button(text="Скопировать", url="https://pay.example", copy_text="example")
     assert Button(text="Скопировать", copy_text="https://t.me/example").copy_text
+    assert Button(text="Скопировать", copy_text="x" * 256).copy_text
+    for wrong in ("", "x" * 257):  # Bot API CopyTextButton takes 1-256 characters
+        with pytest.raises(ValueError):
+            Button(text="Скопировать", copy_text=wrong)
     with pytest.raises(ValueError):
         InvoiceState(status="preparing", url="https://pay.example")
     with pytest.raises(ValueError):

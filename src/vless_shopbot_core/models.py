@@ -130,6 +130,10 @@ class MessageRef(_Model):
     message_id: int
 
 
+COPY_TEXT_LIMIT = 256
+"""Longest text of a Bot API CopyTextButton."""
+
+
 @dataclass(frozen=True)
 class Button(_Model):
     """Инлайн-кнопка исходящего сообщения: ровно одно из `callback_data`, `url` и `copy_text` (план 3.4)."""
@@ -144,6 +148,8 @@ class Button(_Model):
         super().__post_init__()
         if sum(value is not None for value in (self.callback_data, self.url, self.copy_text)) != 1:
             raise ValueError("У кнопки должно быть ровно одно из callback_data, url и copy_text")
+        if self.copy_text is not None and not 1 <= len(self.copy_text) <= COPY_TEXT_LIMIT:
+            raise ValueError(f"copy_text должен быть от 1 до {COPY_TEXT_LIMIT} символов")
 
 
 @dataclass(frozen=True)

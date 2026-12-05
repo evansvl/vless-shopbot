@@ -8,6 +8,7 @@ what only the memory backend can arrange: a negative balance, a bot without a us
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -21,11 +22,12 @@ from vless_shopbot_core.models import TgUser
 from vless_shopbot_core.money.referrals import JournalEntry
 from vless_shopbot_core.payout_details import BANK_LIMIT
 from vless_shopbot_core.testing.contracts._support import withdraw
+from vless_shopbot_core.testing.fakes import MemoryPlatform
 from vless_shopbot_core.texts import render
 
 from .fixture import BOT_USERNAME, UID, Fixture, MemoryScreens
 from .runner import World, callback_update, message_update, open_world
-from .test_info_promo import ports, press, screen, send
+from .test_info_promo import memory_backend, ports, press, screen, send
 
 CARD = "4111 1111 1111 1111"  # a test card number (Luhn-valid, not a real card)
 GUIDE = render("referral_guide")
@@ -227,6 +229,9 @@ async def program_off_keeps_only_the_money_flow(backend) -> None:
         assert "💰 <b>Реферальный баланс: </b>300,00 ₽" in text
         assert GUIDE not in text and "Личная ссылка" not in text and "🏆" not in text
         assert "Скопировать ссылку" not in labels
+        assert render("referral_program_off") in text
+        assert render("referral_payout_switched") not in text
+        assert render("referral_payout_withdrawal") not in text
     finally:
         await world.close()
 
@@ -859,3 +864,68 @@ async def test_a_send_no_amount_can_pass_goes_to_the_section():
 
 async def test_an_old_cancel_button_leaves_the_next_request():
     await an_old_cancel_button_leaves_the_next_request_flow(MemoryScreens())
+
+
+async def no_way_to_the_section(world: World) -> None:
+    """Neither «Бонусы» nor «Профиль» offers the section; its stable button finds nothing."""
+    await send(world, "/start")
+    await press(world, "Профиль")
+    assert not any("Реферальная" in label for label in screen(world)[1])
+    await world.app.feed(world.bot, callback_update(world, stable_callback("referral"), 1))
+    assert NOT_FOUND in screen(world)[0]
+
+
+async def test_no_section_without_the_referrals_capability():
+    world = await open_world(memory_backend(capabilities=frozenset({"promos"})), Fixture())
+    try:
+        await credit(world, 30_000)  # money left does not open it either
+        await no_way_to_the_section(world)
+    finally:
+        await world.close()
+
+
+async def test_no_section_without_the_referrals_port(monkeypatch):
+    backend = MemoryScreens()
+    platform = backend.platform
+    monkeypatch.setattr(
+        platform,
+        "backends",
+        lambda s: replace(MemoryPlatform.backends(platform, s), referrals=None),
+    )
+    world = await open_world(backend, Fixture())
+    try:
+        await no_way_to_the_section(world)
+    finally:
+        await world.close()
+
+
+async def test_no_welcome_line_without_a_welcome_discount():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await setting(world, "referrals.welcome_percent", 0)
+        text, _ = await open_section(world)
+        assert GUIDE in text and "скидку" not in text
+    finally:
+        await world.close()
+
+
+async def test_hints_and_a_reject_reason_are_escaped():
+    """Details saved before the stricter check, or by another adapter, may carry < and &."""
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await ready_to_withdraw(world)
+        state = world.backend.platform.state(world.scope)
+        customer = world.seeded.customer_id
+        details, _, updated = state.payout[(customer, "card")]
+        state.payout[(customer, "card")] = (details, "<b>Пример & Ко</b> 1111", updated)
+        request = await withdraw(ports(world).referrals, world.scope, customer, "card", 20_000, "k")
+        text, labels = await open_section(world)
+        assert "&lt;b&gt;Пример &amp; Ко&lt;/b&gt; 1111" in text and "<b>Пример" not in text
+        await press(world, "Привязать счёт")
+        assert "Банковская карта · <b>Пример & Ко</b> 1111" in screen(world)[1]  # plain label
+        await world.harness.decide_withdrawal(world.scope, request.id, "reject", "Карта <b> & Ко")
+        sent = await world.harness.sent(world.scope)
+        [notice] = [m.text for m in sent if m.request_key.startswith("withdrawal_decided:")]
+        assert "Карта &lt;b&gt; &amp; Ко" in notice and "<b> &" not in notice
+    finally:
+        await world.close()
