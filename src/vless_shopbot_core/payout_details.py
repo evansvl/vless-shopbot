@@ -16,8 +16,10 @@ __all__ = ["BANK_LIMIT", "payout_hint"]
 
 BANK_LIMIT = 32
 """Longest bank name of SBP details. The name goes into the hint in clear (spec 3.3), so it
-takes only letters, spaces, hyphens and dots: no digits, which could carry a card number."""
-_BANK = re.compile(r"(?=.*[^\W\d_])(?:[^\W\d_]|[ .-])+")
+takes only Latin and Cyrillic letters, spaces, hyphens and dots. No digits of any script: `\w`
+letters include «²», «①» and «Ⅻ», which could carry a card number."""
+_LETTER = "A-Za-zА-Яа-яЁё"
+_BANK = re.compile(rf"(?=.*[{_LETTER}])[{_LETTER} .-]+")
 _PHONE = re.compile(r"(\+7[0-9 ()-]{10,16})\s+(\S.*)")
 
 
