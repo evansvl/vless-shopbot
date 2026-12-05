@@ -342,8 +342,7 @@ _KEPT = {
     "stars_refund": "Возврат звёзд не записан, повторим запись",
 }
 _RECORDED_THEN_FAILED = (
-    "Платёж уже записан как оплаченный, но это списание или шаг после записи не завершены, "
-    "повторим запись"
+    "Платёж уже записан, но это списание или шаг после записи не завершены, повторим запись"
 )
 """The payment is recorded, yet `settle` failed: a step after the record (the order of «top up
 and pay», spec 4.13) or a second charge of the same payment. The payment status cannot tell
