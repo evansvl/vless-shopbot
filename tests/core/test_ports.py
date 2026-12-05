@@ -176,6 +176,9 @@ class FakeShop:
             payment_id="p1", state="applied", kind="purchase", grant_end=T0 + timedelta(days=30)
         )
 
+    async def then_paid(self, s, customer_id, topup_id):
+        return None
+
     async def open(self, s, customer_id, request):
         raise NotImplementedError
 

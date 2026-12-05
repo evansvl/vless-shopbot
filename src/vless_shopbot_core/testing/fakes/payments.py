@@ -261,12 +261,24 @@ class PaymentPorts(SubscriptionPorts):
             quote_id=quote.id,
         )
         row.spend = charge.bonus
+        row.paid_by_topup = paying_topup_id
         self._write_balance(shop, [charge.entry])
         self._write_bonus(shop, [charge.bonus])
         for topup_id in charge.cancel_topups:
             self._cancel(shop, shop.payments[topup_id])
         row.settlement = self._settle_order(shop, row)
         return row.settlement
+
+    async def then_paid(self, s: ShopScope, customer_id: str, topup_id: str) -> Payment | None:
+        """The order the topup's `then_pay` paid, by the topup id it was paid under (4.13)."""
+        shop = self._shop(s, "then_paid")
+        topup = shop.payments.get(topup_id)
+        if topup is None or topup.customer_id != customer_id or topup.payment.kind != "topup":
+            raise NotFound("Пополнение не найдено.")
+        return next(
+            (row.payment for row in shop.payments.values() if row.paid_by_topup == topup_id),
+            None,
+        )
 
     # Provider events: refunds and disputes (spec 4.5, 4.13, 4.14)
 

@@ -6,6 +6,7 @@ tests/standalone/screens/test_balance_standalone.py runs them on Postgres.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import timedelta
 
@@ -16,7 +17,7 @@ from vless_shopbot_core.money.referrals import JournalEntry
 from vless_shopbot_core.texts import TEXTS
 
 from .fixture import Fixture
-from .runner import World, open_world
+from .runner import World, callback_update, open_world
 from .test_info_promo import ports, press, screen, send
 from .test_payments import (
     PAID,
@@ -309,6 +310,74 @@ async def topup_and_pay_flow(backend) -> None:
         await world.close()
 
 
+def text_of(world: World, message_id: int) -> str:
+    """The text the message shows now: its last send or edit."""
+    for call, shown in zip(reversed(world.session.calls), reversed(world.session.message_ids)):
+        if shown == message_id and getattr(call, "text", None) is not None:
+            return call.text
+    raise AssertionError(f"message {message_id} was not shown")
+
+
+async def _topup_and_pay_order(world: World):
+    """A pending «Пополнить на N ₽ и оплатить» by link; its topup and its «Проверить оплату»."""
+    await press(world, await merchant(world))
+    await press(world, "и оплатить")
+    return await latest_payment(world), world.session.find("Проверить оплату")
+
+
+async def kept_topup_then_another_order_flow(backend) -> None:
+    """The order of a kept topup is not paid: its order message must not say «Оплата получена»
+    after another order is paid from the same money (spec 4.13, review B1)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        topup, check = await _topup_and_pay_order(world)
+        await world.harness.cancel_payment(world.scope, topup.id)
+        await world.harness.provider_paid(world.scope, topup.id)
+        await world.app.feed(world.bot, callback_update(world, *check))
+        text = text_of(world, check[1])
+        assert "Баланс пополнен на " in text and not any(d in text for d in PAID), text
+        assert await subscriptions(world) == []
+        await to_order(world)
+        await press(world, PAY_BALANCE)
+        assert any(done in no_error(world) for done in PAID)
+        [sub] = await subscriptions(world)
+        await world.app.feed(world.bot, callback_update(world, *check))
+        text = text_of(world, check[1])
+        assert "Баланс пополнен на " in text and not any(d in text for d in PAID), text
+    finally:
+        await world.close()
+
+
+async def concurrent_topup_and_pays_flow(backend) -> None:
+    """Two «Пополнить и оплатить»: the second cancels the first; both checked at once, each
+    message shows its own outcome (spec 4.13, review B1)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        first, first_check = await _topup_and_pay_order(world)
+        await world.harness.advance(timedelta(seconds=1))  # the newest topup is the second
+        await to_order(world)  # a new message: «Проверить оплату» is a stable button
+        second, second_check = await _topup_and_pay_order(world)
+        assert first.id != second.id and first_check[1] != second_check[1]
+        for topup in (first, second):
+            await world.harness.provider_paid(world.scope, topup.id)
+        await asyncio.gather(
+            *(
+                world.app.feed(world.bot, callback_update(world, *check))
+                for check in (first_check, second_check)
+            )
+        )
+        kept, paid = text_of(world, first_check[1]), text_of(world, second_check[1])
+        assert "Баланс пополнен на " in kept and not any(d in kept for d in PAID), kept
+        assert "Баланс пополнен на " in paid and any(d in paid for d in PAID), paid
+        assert len(await subscriptions(world)) == 1
+    finally:
+        await world.close()
+
+
 async def topup_and_pay_by_stars_flow(backend) -> None:
     """«Пополнить на N ₽ и оплатить» in stars: the invoice, then the order (spec 4.13)."""
     world = await open_world(backend, Fixture(subscriptions=False))
@@ -408,6 +477,14 @@ async def test_pay_from_balance(memory_screens):
 
 async def test_topup_and_pay(memory_screens):
     await topup_and_pay_flow(memory_screens)
+
+
+async def test_kept_topup_then_another_order(memory_screens):
+    await kept_topup_then_another_order_flow(memory_screens)
+
+
+async def test_concurrent_topup_and_pays(memory_screens):
+    await concurrent_topup_and_pays_flow(memory_screens)
 
 
 async def test_topup_and_pay_by_stars(memory_screens):

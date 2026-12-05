@@ -47,6 +47,7 @@ class PaymentRow:
     accrual_kop: int = 0  # rubles a referral accrual counts from (spec 4.5: stars in rubles)
     balance_shortfall_kop: int = 0  # topup money already spent when it was reversed (4.13)
     refunded_kop: int = 0  # refunded to the balance by the owner, for a balance payment (4.13)
+    paid_by_topup: str | None = None  # the «top up and pay» topup whose `then_pay` paid it
     paid_at: datetime | None = None  # when the payment succeeded
     invoice_claimed_at: datetime | None = None  # the stars invoice is being sent (spec 4.5)
     invoice_sent: bool = False  # it went out: never claimed again

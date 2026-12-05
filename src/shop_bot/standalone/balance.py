@@ -812,6 +812,25 @@ class StandaloneBalance:
             self._place, customer_id, quote_id, request_key, sales, loaded.referrals.bonus_cap
         )
 
+    async def then_paid(self, s: ShopScope, customer_id: str, topup_id: str) -> Payment | None:
+        """The order the topup's «top up and pay» paid (`then_pay.order_id`, set by `charge_in`
+        under the topup's lock), None until then or if the money was kept (spec 4.13)."""
+        self._own(s)
+        payments = self.payments
+
+        def work() -> Payment | None:
+            with self.ctx.transaction() as session:
+                account = payments._account(session, customer_id)
+                topup = session.get(Order, topup_id)
+                if topup is None or topup.account_id != account.id or topup.kind != "topup":
+                    raise NotFound("Пополнение не найдено.")
+                order_id = (topup.then_pay or {}).get("order_id")
+                if topup.then_pay_state != DONE or order_id is None:
+                    return None
+                return payments._payment_in(session, session.get(Order, order_id))
+
+        return await payments._run(work)
+
     # --- «top up and pay» --------------------------------------------------------------------
 
     async def run_then_pay(self, s: ShopScope, topup_id: str) -> None:

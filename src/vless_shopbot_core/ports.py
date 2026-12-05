@@ -270,6 +270,9 @@ class Balance(Protocol):
     async def pay(self, s: S, customer_id: str, quote_id: str, request_key: str) -> Settlement:
         """Оплата заказа с баланса одной операцией; не хватает: `InsufficientFunds` (spec 4.13)."""
 
+    async def then_paid(self, s: S, customer_id: str, topup_id: str) -> Payment | None:
+        """The order a «top up and pay» topup paid (`then_pay:<id>`), None until then or if kept; not the customer's topup: `NotFound` (spec 4.13)."""
+
 
 @runtime_checkable
 class Payments(Protocol):

@@ -9,4 +9,5 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 # of a port, the minor one with a compatible addition. botgate pins the exact tag.
 # 2.1 (row 3.5): `JobRequest.fact` and `payer` that `Jobs` must keep, the job kind
 # `stars_refund`, `Payments.claim_stars_invoice`, `release_stars_invoice` and `stars_invoice_sent`.
-PORTS_VERSION = "2.1"
+# 2.2 (row 3.10): `Balance.then_paid`, the order a «top up and pay» topup paid.
+PORTS_VERSION = "2.2"

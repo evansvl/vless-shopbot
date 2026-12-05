@@ -443,6 +443,36 @@ async def a_new_topup_and_pay_cancels_the_previous_one(h: Harness) -> None:
 
 
 @contract("Balance")
+async def then_paid_names_only_the_order_its_topup_paid(h: Harness) -> None:
+    """Spec 4.13 `then_pay:<id>`: the bot asks the port which order a topup paid, never guesses
+    from the history; a kept topup names none, even after another order paid from its money."""
+    s, b = await _shop(h, balance=True)
+    c = await customer(h, s)
+    first_quote = await new_quote(b, s, c.id)
+    first = await _topup(b, s, c, first_quote.total_kop, then_pay=first_quote.id, settle=False)
+    assert await b.balance.then_paid(s, c.id, first.id) is None, "pending"
+    second_quote = await new_quote(b, s, c.id)
+    second = await _topup(b, s, c, second_quote.total_kop, then_pay=second_quote.id, settle=False)
+    await b.payments.settle(s, second.id, fact(second, b.clock.now()))
+    await b.payments.settle(s, first.id, fact(first, b.clock.now()))  # late: money kept
+    paid = await b.balance.then_paid(s, c.id, second.id)
+    assert paid is not None and paid.method == "balance" and paid.status == "succeeded"
+    assert paid.kind == "purchase" and paid.amount_kop == second_quote.total_kop
+    assert await b.balance.then_paid(s, c.id, first.id) is None, "kept"
+    other = await b.balance.pay(s, c.id, (await new_quote(b, s, c.id)).id, key(s))
+    assert other.payment_id != paid.id
+    assert await b.balance.then_paid(s, c.id, first.id) is None, "another order is not its"
+    assert (await b.balance.then_paid(s, c.id, second.id)) == paid
+    plain = await _topup(b, s, c, 10_000)
+    assert await b.balance.then_paid(s, c.id, plain.id) is None
+    stranger = await customer(h, s, 909)
+    with raises(NotFound):
+        await b.balance.then_paid(s, stranger.id, second.id)
+    with raises(NotFound):
+        await b.balance.then_paid(s, c.id, other.payment_id or "")
+
+
+@contract("Balance")
 async def a_balance_payment_cancels_pending_topup_and_pay(h: Harness) -> None:
     s, b = await _shop(h, balance=True)
     c = await customer(h, s)

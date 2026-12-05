@@ -17,8 +17,10 @@ from core.screens.test_balance import (
     balance_on,
     balance_section_flow,
     balance_spent_meanwhile_flow,
+    concurrent_topup_and_pays_flow,
     fund,
     history_pages_flow,
+    kept_topup_then_another_order_flow,
     leftovers_with_balance_off_flow,
     pay_from_balance_flow,
     quote_total,
@@ -123,3 +125,11 @@ async def test_concurrent_pays_and_a_topup_never_overdraw(standalone_screens):
     """Spec 4.13: a conditional debit under the account lock; never negative, never twice."""
     for _ in range(3):
         await _concurrent_round(standalone_screens)
+
+
+async def test_kept_topup_then_another_order_on_standalone(standalone_screens):
+    await kept_topup_then_another_order_flow(standalone_screens)
+
+
+async def test_concurrent_topup_and_pays_on_standalone(standalone_screens):
+    await concurrent_topup_and_pays_flow(standalone_screens)

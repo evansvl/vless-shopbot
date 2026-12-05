@@ -316,6 +316,22 @@ class BalanceWithoutTerms(MemoryPlatform):
         return settled
 
 
+class GuessesThenPaid(MemoryPlatform):
+    """Takes the newest balance payment after a paid topup, as a ledger guess would."""
+
+    async def then_paid(self, s, customer_id, topup_id):
+        await super().then_paid(s, customer_id, topup_id)
+        shop = self._shop(s)
+        if shop.payments[topup_id].payment.status != "succeeded":
+            return None
+        paid = [
+            row.payment
+            for row in shop.payments.values()
+            if row.customer_id == customer_id and row.payment.method == "balance"
+        ]
+        return paid[-1] if paid else None
+
+
 class Overdraws(MemoryPlatform):
     @staticmethod
     def _balance(shop, customer_id):
@@ -464,6 +480,7 @@ BROKEN = [
     (Overdraws, B + "pay_without_funds_reports_the_shortfall", "raises(InsufficientFunds)"),
     (ChargesTwice, B + "pay_charges_once_and_applies_the_order", "again.payment_id"),
     (Overdraws, B + "concurrent_pays_never_overdraw", "len(refused) == 1"),
+    (GuessesThenPaid, B + "then_paid_names_only_the_order_its_topup_paid", '"kept"'),
     (BalanceWithoutTerms, B + "a_balance_payment_records_the_terms_edition", "edition =="),
     (OldestFirst, B + "history_pages_newest_first", '["charge", "topup"]'),
     (ChargesBeforeFailing, B + "pay_survives_a_temporary_failure", "== TOPUP_KOP"),
