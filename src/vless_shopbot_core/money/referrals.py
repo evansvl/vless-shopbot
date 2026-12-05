@@ -544,6 +544,9 @@ def decide_withdrawal(
         if action != "cancel" and status == _DECIDED[action]:
             if action == "paid" or same_reason:
                 return WithdrawalDecision(status, repeat=True)
+        if status == "cancelled":
+            # The customer's cancel has no notice of its own: the bot says it in place.
+            raise Stale("Заявка уже отменена.", "withdrawal_cancelled")
         raise Stale("Заявка уже рассмотрена.", "withdrawal_decided")
     if action == "reject" and not (reason or "").strip():
         raise InvalidInput("Укажите причину отказа.", "reason_required")

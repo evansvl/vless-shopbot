@@ -398,6 +398,21 @@ async def a_repeated_decision_tells_nothing_new(h: Harness) -> None:
 
 
 @contract("Referrals")
+async def an_old_cancel_leaves_the_next_request(h: Harness) -> None:
+    """Cancelling a request cancelled before leaves the next one in work (row 3.11)."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    first = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
+    await referrals.cancel_withdrawal(s, c.id, first.id, key(s))
+    second = await withdraw(referrals, s, c.id, "card", 10_000, key(s))
+    with raises(Stale) as stale:
+        await referrals.cancel_withdrawal(s, c.id, first.id, key(s))
+    assert stale.value.code == "withdrawal_cancelled", "a cancel is told from a decision"
+    shown = await referrals.withdrawal(s, c.id)
+    assert shown is not None and shown.id == second.id and shown.status == "pending"
+    assert await _referral(b, s, c) == 40_000
+
+
+@contract("Referrals")
 async def a_cancelled_withdrawal_tells_the_owner(h: Harness) -> None:
     """The owner hears of the customer's cancel, so a cancelled request is not paid by hand."""
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)

@@ -532,6 +532,33 @@ async def a_send_no_amount_can_pass_goes_to_the_section_flow(backend) -> None:
         await world.close()
 
 
+async def an_old_cancel_button_leaves_the_next_request_flow(backend) -> None:
+    """A's cancel button from an older screen, after A was cancelled and B made (row 3.11)."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        await pending_request(world)  # A, 200 ₽
+        first_screen = world.session.find("Отменить заявку")
+        # A second screen of A from a notice's stable button: another cancel key.
+        await world.app.feed(world.bot, callback_update(world, stable_callback("referral"), 1))
+        await press(world, "Отменить заявку")  # A cancelled from the second screen
+        customer = world.seeded.customer_id
+        b = await withdraw(ports(world).referrals, world.scope, customer, "card", 10_000, "tg:x:b")
+        await world.app.feed(world.bot, callback_update(world, *first_screen))
+        text = screen(world)[0]
+        assert render("withdraw_cancelled", {"amount": "200,00 ₽"}) in text
+        assert render("withdraw_already_decided") not in text
+        shown = await ports(world).referrals.withdrawal(world.scope, customer)
+        assert shown.id == b.id and shown.status == "pending"
+        assert await balance(world) == 40_000
+        await world.app.feed(world.bot, callback_update(world, stable_callback("referral"), 1))
+        await press(world, "Отменить заявку")  # B's own button cancels B
+        assert render("withdraw_cancelled", {"amount": "100,00 ₽"}) in screen(world)[0]
+        assert await balance(world) == 50_000
+    finally:
+        await world.close()
+
+
 # Memory only
 
 
@@ -828,3 +855,7 @@ async def test_an_old_send_after_a_cancel_creates_nothing():
 
 async def test_a_send_no_amount_can_pass_goes_to_the_section():
     await a_send_no_amount_can_pass_goes_to_the_section_flow(MemoryScreens())
+
+
+async def test_an_old_cancel_button_leaves_the_next_request():
+    await an_old_cancel_button_leaves_the_next_request_flow(MemoryScreens())

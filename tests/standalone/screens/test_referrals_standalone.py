@@ -5,6 +5,7 @@ from __future__ import annotations
 from core.screens.test_referrals import (
     a_method_switched_off_meanwhile_saves_nothing_flow,
     a_send_no_amount_can_pass_goes_to_the_section_flow,
+    an_old_cancel_button_leaves_the_next_request_flow,
     an_old_send_after_a_cancel_creates_nothing_flow,
     bind_details_flow,
     cancel_a_request_flow,
@@ -99,3 +100,7 @@ async def test_an_old_send_after_a_cancel_creates_nothing_on_standalone(standalo
 
 async def test_a_send_no_amount_can_pass_goes_to_the_section_on_standalone(standalone_screens):
     await a_send_no_amount_can_pass_goes_to_the_section_flow(standalone_screens)
+
+
+async def test_an_old_cancel_button_leaves_the_next_request_on_standalone(standalone_screens):
+    await an_old_cancel_button_leaves_the_next_request_flow(standalone_screens)

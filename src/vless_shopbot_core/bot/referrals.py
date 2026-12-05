@@ -102,7 +102,7 @@ WITHDRAW_CONFIRM = "withdraw_confirm"
 WITHDRAW_SEND = "withdraw_send"
 """«Отправить заявку»: data `m`, `a`, `seen` (ISO time of the account shown), `key`, `origin`."""
 WITHDRAW_CANCEL = "withdraw_cancel"
-"""«Отменить заявку»: data `id`, `key` and `origin`."""
+"""«Отменить заявку»: data `id`, `a` (its amount), `key` and `origin`."""
 CONFIRM_FIRST = True
 """Owner question Q3 of row 3.11: a confirm screen with the amount and the account before the
 request; without it the amount sends the request at once."""
@@ -180,7 +180,10 @@ async def show_section(ctx: UpdateContext, back: str = "", notice: str | None = 
         if pending is not None:
             cancel = label("withdraw_cancel", texts("button_withdraw_cancel"))
             key = ctx.request_key("withdraw_cancel")
-            rows.append([ctx.button(cancel, WITHDRAW_CANCEL, id=pending.id, key=key, origin=back)])
+            amount = pending.amount_kop
+            rows.append(
+                [ctx.button(cancel, WITHDRAW_CANCEL, id=pending.id, a=amount, key=key, origin=back)]
+            )
         if ctx.settings.referrals.withdrawal.methods:
             payout = label("payout", texts("button_payout_details"))
             rows.append([ctx.button(payout, PAYOUT_METHODS, origin=back)])
@@ -659,10 +662,12 @@ async def on_withdraw_cancel(query: CallbackQuery, ctx: UpdateContext, action: A
     texts = ctx.texts
     try:
         request = await port.cancel_withdrawal(ctx.scope, customer_id, withdrawal_id, key)
-    except Stale:
-        latest = await port.withdrawal(ctx.scope, customer_id)
-        if latest is not None and latest.id == withdrawal_id and latest.status == "cancelled":
-            notice = texts("withdraw_cancelled", amount=rub(latest.amount_kop))
+    except Stale as stale:
+        # The button's own request: cancelled before (another screen), or decided by the owner,
+        # whose decision came as a notice.
+        amount = action.data.get("a")
+        if stale.code == "withdrawal_cancelled" and isinstance(amount, int):
+            notice = texts("withdraw_cancelled", amount=rub(amount))
         else:
             notice = texts("withdraw_already_decided")
         await show_section(ctx, back, notice)

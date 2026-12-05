@@ -695,6 +695,21 @@ def test_the_customer_cancelling_a_closed_request_is_stale():
         _decide("cancelled", "cancel")
 
 
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        ("cancelled", "withdrawal_cancelled"),
+        ("paid", "withdrawal_decided"),
+        ("rejected", "withdrawal_decided"),
+    ],
+)
+def test_a_stale_cancel_says_how_the_request_closed(status, code):
+    """The bot tells a cancel from a decision, which has its own notice (row 3.11)."""
+    with pytest.raises(Stale) as stale:
+        _decide(status, "cancel")
+    assert stale.value.code == code
+
+
 @given(
     status=st.sampled_from(["pending", "paid", "rejected", "cancelled"]),
     action=st.sampled_from(["paid", "reject", "cancel"]),

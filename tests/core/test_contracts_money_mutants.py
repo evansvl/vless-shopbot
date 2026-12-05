@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pytest
 
 from vless_shopbot_core.consent import NO_DOCUMENTS
-from vless_shopbot_core.errors import Conflict, DomainError, InvalidInput, TemporaryFailure
+from vless_shopbot_core.errors import Conflict, DomainError, InvalidInput, Stale, TemporaryFailure
 from vless_shopbot_core.models import LedgerPage
 from vless_shopbot_core.money import balance as money_balance
 from vless_shopbot_core.money.balance import Requote
@@ -515,6 +515,22 @@ class RepeatTellsAgain(MemoryPlatform):
         return decided
 
 
+class CancelsWhateverIsPending(MemoryPlatform):
+    async def cancel_withdrawal(self, s, customer_id, withdrawal_id, request_key):
+        pending = await self.withdrawal(s, customer_id)
+        if pending is not None and pending.status == "pending":
+            withdrawal_id = pending.id
+        return await super().cancel_withdrawal(s, customer_id, withdrawal_id, request_key)
+
+
+class StaleWithoutStatus(MemoryPlatform):
+    async def cancel_withdrawal(self, s, customer_id, withdrawal_id, request_key):
+        try:
+            return await super().cancel_withdrawal(s, customer_id, withdrawal_id, request_key)
+        except Stale:
+            raise Stale("Заявка уже рассмотрена.", "withdrawal_decided") from None
+
+
 class SilentCancel(MemoryPlatform):
     def _tell_owner(self, shop, kind, request):
         if kind != "withdrawal_cancelled":
@@ -680,6 +696,8 @@ BROKEN = [
     (NoticeOnlyOnFirstDecision, R + "a_lost_decision_notice_is_sent_on_retry", "retried decision"),
     (RepeatTellsAgain, R + "a_repeated_decision_tells_nothing_new", "told the customer again"),
     (SilentCancel, R + "a_cancelled_withdrawal_tells_the_owner", "== 1"),
+    (CancelsWhateverIsPending, R + "an_old_cancel_leaves_the_next_request", "raises(Stale)"),
+    (StaleWithoutStatus, R + "an_old_cancel_leaves_the_next_request", "told from a decision"),
     (
         IgnoresDetailsSeen,
         R + "withdrawal_refuses_details_changed_since_confirm",
