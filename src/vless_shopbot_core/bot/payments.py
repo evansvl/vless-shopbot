@@ -14,8 +14,8 @@
   `stars.scan` is scheduled and then Telegram gets ok. `successful_payment` is recorded once
   by `Payments.settle` (a repeat returns the first result) and `refunded_payment` marks the
   payment refunded. Telegram does not repeat either once we answer, so a fact the port
-  refuses (`DomainError`) is kept as a job with the fact (`stars_scan` or `stars_refund`, run by
-  `vless_shopbot_core.jobs.run_job`) and the owner gets an alert with the payload and the
+  refuses or fails on (any error but `ESCAPING`) is kept as a job with the fact
+  (`stars_scan` or `stars_refund`, run by `vless_shopbot_core.jobs.run_job`) and the owner gets an alert with the payload and the
   charge, one per charge. Only if neither is stored does the update fail with
   `TemporaryFailure`, so Telegram repeats it. Other temporary errors are not caught either.
 - `/paysupport`: how to get money back, with the support ticket; `/terms` and `/privacy` show
@@ -40,7 +40,7 @@ from aiogram.types import (
 
 from ..conversations import Action, OnAction, OnStable
 from ..errors import DomainError, InvalidInput, TemporaryFailure
-from ..middleware import UpdateContext
+from ..middleware import ESCAPING, ContextMisuse, UpdateContext
 from ..models import (
     JobKind,
     JobRequest,
@@ -242,9 +242,12 @@ async def on_successful_payment(message: Message, ctx: UpdateContext) -> None:
     s = ctx.scope
     try:
         settlement = await ctx.backends.payments.settle(s, paid.invoice_payload, fact)
-    except DomainError as error:
-        # Telegram already took the stars and will not repeat the update: the fact is kept
-        # for `stars_scan` to record once fixed, and the owner is told (spec 4.5).
+    except (*ESCAPING, ContextMisuse):
+        raise  # Telegram repeats the update
+    except Exception as error:
+        # Telegram already took the stars and will not repeat the update after 200: a refusal,
+        # a database error or a bug, the fact is kept for `stars_scan` to record once fixed,
+        # and the owner is told (spec 4.5).
         await _keep(ctx, "stars_scan", paid.invoice_payload, fact, error, message.from_user.id)
         await ctx.send(ctx.texts("stars_payment_delayed"), contact_rows(ctx))
         return
@@ -266,7 +269,9 @@ async def on_refunded_payment(message: Message, ctx: UpdateContext) -> None:
         await ctx.backends.payments.mark_refunded(
             ctx.scope, refunded.invoice_payload, refunded.telegram_payment_charge_id
         )
-    except DomainError as error:
+    except (*ESCAPING, ContextMisuse):
+        raise
+    except Exception as error:
         fact = PaymentFact(
             source="stars",
             paid_at=ctx.now(),
@@ -290,7 +295,7 @@ async def _keep(
     kind: JobKind,
     payload: str,
     fact: PaymentFact,
-    error: DomainError,
+    error: Exception,
     payer: int | None,
 ) -> None:
     """Keeps a stars fact the port refused: a job with the fact and an owner alert.
@@ -298,11 +303,13 @@ async def _keep(
     Either one is enough: the job retries the fact, the alert carries it to the owner. If
     neither is stored the update fails with `TemporaryFailure` and Telegram repeats it.
     """
+    reason = error.code if isinstance(error, DomainError) else type(error).__name__
     log.error(
-        "operation=%s result=refused code=%s payment=%s",
+        "operation=%s result=refused reason=%s payment=%s",
         kind,
-        error.code,
+        reason,
         payload,
+        exc_info=not isinstance(error, DomainError),
     )
     job = JobRequest(kind=kind, payment_id=payload, run_at=ctx.now(), fact=fact, payer=payer)
     kept = True
@@ -318,7 +325,7 @@ async def _keep(
         payload,
         fact.tg_charge_id or "",
         f"{fact.amount_stars} ⭐",
-        reason=error.code,
+        reason=reason,
         payer=payer,
     )
     if not (kept or alerted):

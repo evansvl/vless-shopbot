@@ -11,7 +11,7 @@ the bot's background loop (`StandaloneShop.run_due_jobs`), hosted from its queue
 - `stars_scan` without a fact (scheduled before ok to `pre_checkout_query`): the reconciliation
   by `getStarTransactions` is not in the core yet; such a job finishes without changes.
 
-A refusal (`DomainError`) of a kept fact becomes `TemporaryFailure`: the job stays and is retried
+A refusal (`DomainError`) or any other error of a kept fact becomes `TemporaryFailure`: the job stays and is retried
 with a delay; the implementation gives up after its limit and puts it in the operations queue.
 """
 
@@ -41,7 +41,12 @@ async def run_job(backends: Backends, s: ShopScope, job: JobRequest) -> None:
             await backends.payments.mark_refunded(s, job.payment_id, job.fact.tg_charge_id or "")
         else:
             await backends.payments.settle(s, job.payment_id, job.fact)
-    except DomainError as error:
-        log.warning("operation=core_job kind=%s result=refused code=%s", job.kind, error.code)
-        raise TemporaryFailure(f"{job.kind} refused: {error.code}") from error
+    except TemporaryFailure:
+        raise
+    except Exception as error:
+        # A refusal or a bug: the fact is the only record of the charge, so it is retried,
+        # and the implementation queues it for the owner when it gives up.
+        reason = error.code if isinstance(error, DomainError) else type(error).__name__
+        log.warning("operation=core_job kind=%s result=refused reason=%s", job.kind, reason)
+        raise TemporaryFailure(f"{job.kind} refused: {reason}") from error
     log.info("operation=core_job kind=%s result=recorded payment=%s", job.kind, job.payment_id)

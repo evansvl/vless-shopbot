@@ -418,8 +418,8 @@ async def test_a_stars_payment_that_cannot_be_recorded_alerts_the_owner(memory_s
         await world.close()
 
 
-def refuse_settle(monkeypatch, world: World, times: int) -> list[str]:
-    """The next `times` calls of `Payments.settle` raise a `DomainError`; returns the codes."""
+def refuse_settle(monkeypatch, world: World, times: int, error=None) -> list[str]:
+    """The next `times` calls of `Payments.settle` raise `error` (a `DomainError` by default)."""
     payments = ports(world).payments
     real = type(payments).settle
     refused: list[str] = []
@@ -427,7 +427,7 @@ def refuse_settle(monkeypatch, world: World, times: int) -> list[str]:
     async def settle(self, s, payment_id, fact):
         if len(refused) < times:
             refused.append(fact.tg_charge_id)
-            raise DomainError("example_refusal", "Пример отказа.")
+            raise error or DomainError("example_refusal", "Пример отказа.")
         return await real(self, s, payment_id, fact)
 
     monkeypatch.setattr(type(payments), "settle", settle)
@@ -462,6 +462,60 @@ async def test_a_refused_stars_payment_is_kept_and_recorded_later(memory_screens
         assert len(await subscriptions(world)) == 1
         await run_job(b, world.scope, kept[0])
         assert len(await subscriptions(world)) == 1, "a repeated run records nothing twice"
+    finally:
+        await world.close()
+
+
+async def test_a_stars_payment_hit_by_any_permanent_error_is_kept(memory_screens, monkeypatch):
+    """Review R1: a bug or a database error is no reason to lose a charge Telegram made."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        refuse_settle(monkeypatch, world, times=2, error=RuntimeError("example bug"))
+        await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        assert TEXTS["stars_payment_delayed"].default in no_error(world)
+        kept = [job for job in await world.harness.jobs(world.scope) if job.fact is not None]
+        assert [job.fact.tg_charge_id for job in kept] == ["stxExample1"]
+        alerts = owner_alerts(await world.harness.sent(world.scope))
+        assert len(alerts) == 1 and "stxExample1" in alerts[0].request_key
+        with pytest.raises(TemporaryFailure):  # the job retries a bug as well
+            await run_job(ports(world), world.scope, kept[0])
+        await run_job(ports(world), world.scope, kept[0])
+        assert len(await subscriptions(world)) == 1
+    finally:
+        await world.close()
+
+
+async def test_a_stars_refund_hit_by_any_permanent_error_is_kept(memory_screens, monkeypatch):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        b = ports(world)
+
+        async def broken(self, s, payment_id, tg_charge_id):
+            raise RuntimeError("example bug")
+
+        monkeypatch.setattr(type(b.payments), "mark_refunded", broken)
+        await world.app.feed(
+            world.bot, refunded_update(world, payment.id, payment.amount_stars, "stxExample1")
+        )
+        kept = [job for job in await world.harness.jobs(world.scope) if job.kind == "stars_refund"]
+        assert [job.fact.tg_charge_id for job in kept] == ["stxExample1"]
+        assert len(owner_alerts(await world.harness.sent(world.scope))) == 1
+    finally:
+        await world.close()
+
+
+async def test_a_temporary_failure_of_settle_is_not_kept_but_repeated(memory_screens):
+    """`TemporaryFailure` escapes: the webhook answers 500 and Telegram repeats the update."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        await world.harness.fail_next(world.scope, "settle")
+        with pytest.raises(TemporaryFailure):
+            await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        assert [j for j in await world.harness.jobs(world.scope) if j.fact is not None] == []
     finally:
         await world.close()
 
