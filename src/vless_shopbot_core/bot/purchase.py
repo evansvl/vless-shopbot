@@ -482,6 +482,11 @@ async def _pay_method_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
     if route is not None:
         await _topup_methods(ctx, draft, trail)
         return None
+    if ctx.settings.balance.enabled:
+        # Spec 4.13: with the balance on orders are paid only from it, and it pays rubles. A
+        # tariff priced only in stars has no rule yet (owner question, review B3), so no
+        # method is offered rather than «Звёзды Telegram» that `Payments.open` refuses.
+        by_stars = False
     if status.merchant_ok and by_link:
         for method in await ctx.backends.merchant.methods(scope):
             data = draft.data(method="merchant", merchant=method.id, trail=trail)

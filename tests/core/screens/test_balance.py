@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -16,9 +17,9 @@ from vless_shopbot_core.bot.balance import parse_rubles
 from vless_shopbot_core.money.referrals import JournalEntry
 from vless_shopbot_core.texts import TEXTS
 
-from .fixture import Fixture
+from .fixture import TARIFFS, Fixture
 from .runner import World, callback_update, open_world
-from .test_info_promo import ports, press, screen, send
+from .test_info_promo import memory_backend, ports, press, screen, send
 from .test_payments import (
     PAID,
     answers,
@@ -529,6 +530,29 @@ async def test_bonuses_and_balance_pay_together(memory_screens):
         assert account.balance_kop == 20_000 - total
         assert account.bonus_balance_kop < bonus_before
         assert total + (bonus_before - account.bonus_balance_kop) == 9_900
+    finally:
+        await world.close()
+
+
+def _stars_only_shop():
+    standard, universal = TARIFFS
+    options = tuple(replace(o, price_kop=None) for o in standard.options)
+    return memory_backend(tariffs=(replace(standard, options=options), universal))
+
+
+async def test_a_stars_only_tariff_offers_no_failing_button_with_the_balance_on():
+    """Review B3: spec 4.13 «только с баланса» has no rule for a tariff priced only in stars
+    (owner question); meanwhile the bot offers no method that would always be refused."""
+    world = await open_world(_stars_only_shop(), Fixture(subscriptions=False))
+    try:
+        await to_order(world)
+        assert "⭐ Звёзды Telegram" in screen(world)[1], "balance off: stars as before"
+        await balance_on(world)
+        await fund(world, 1_000_000)
+        await to_order(world)
+        text, labels = screen(world)
+        assert TEXTS["payment_methods_none"].default in no_error(world), text
+        assert not any("Звёзды" in b or "С баланса" in b for b in labels), labels
     finally:
         await world.close()
 
