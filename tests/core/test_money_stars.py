@@ -159,3 +159,13 @@ def test_an_accepted_policy_never_counts_as_the_terms(invoiced, newer_by, h):
 def test_an_invoice_for_no_stars_is_refused(amount):
     with pytest.raises(ValueError):
         invoice_amount(payment(amount))
+
+
+@given(versions, st.integers(min_value=0, max_value=50), hashes, templates, templates)
+def test_another_template_in_the_same_or_an_older_edition_is_refused(
+    invoiced, older_by, h, template, other
+):
+    """Spec 8.6: the same hash under another template version is other conditions."""
+    p = payment(terms=edition(invoiced, h, template))
+    accepted = edition(max(1, invoiced - older_by), h, other)
+    assert refusal(p, accepted=accepted) == (None if template == other else "terms")
