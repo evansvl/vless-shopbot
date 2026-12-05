@@ -387,3 +387,34 @@ async def test_a_job_without_a_fact_keeps_its_old_key(ctx):
     assert jobs.job_key(job) == "core-job:" + jobs.digest(
         job.kind, job.payment_id, jobs.utc(job.run_at).isoformat()
     )
+
+
+@pytest.mark.parametrize(
+    "fact",
+    [
+        {"source": "stars", "paid_at": "2026-12-01T09:00:00+00:00", "from_another_version": 1},
+        {"source": "stars", "paid_at": "not a date"},
+        "not a mapping",
+    ],
+)
+async def test_an_unreadable_job_fails_alone_and_the_others_run(ctx, fact):
+    """Review R2: a payload of another version is a queue record; the tick goes on."""
+    port = jobs.make(ctx)
+    await port.schedule(SCOPE, kept(ctx, charge="stxExampleBad"))
+    await port.schedule(SCOPE, request(ctx))
+    with ctx.db.transaction() as session:
+        row = session.scalar(select(Job).where(Job.payload["fact"].isnot(None)))
+        row.payload = {**row.payload, "fact": fact}
+    ran = []
+
+    async def handler(job):
+        ran.append(job)
+
+    assert await port.run_due(handler) == 1
+    assert [job.kind for job in ran] == ["payment_check"]
+    states = {row.kind: row.state for row in job_rows(ctx)}
+    assert states == {"stars_scan": "failed", "payment_check": "done"}
+    [record] = jobs.operations(ctx).list(OperationFilter(kinds=("job",))).records
+    assert ("Платёж", "example-payment") in record.details
+    assert ("Последняя ошибка", "unreadable_payload") in record.details
+    assert await port.run_due(handler) == 0

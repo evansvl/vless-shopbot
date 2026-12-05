@@ -12,7 +12,9 @@ background loop (`compose.StandaloneShop.run_due_jobs`, every 30 seconds next to
 alerts): it claims due rows with a lease, so a worker that dies mid-job leaves the row to be
 claimed again, and hands each one to the handler (`vless_shopbot_core.jobs.run_job`). A
 `TemporaryFailure` reschedules the job; only after `GIVE_UP_AFTER` past its `run_at`, or on any
-other error, the job fails, and the failure becomes a record of the operations queue.
+other error, the job fails, and the failure becomes a record of the operations queue. A row
+whose payload this version cannot read (a `fact` written by another version) fails the same way
+when it is claimed, alone: the other jobs of the tick still run.
 
 Operations queue. The legacy queue lists `OperationalMonitor` records (`operations_queue.py`,
 row О). Records the standalone ports write themselves have no table there: a dispute after a won
@@ -196,6 +198,7 @@ JOB_LABELS = {
 
 def record_failed_job(session: Session, row: Job, at: datetime) -> OperationRecord:
     """A failed job of `JOB_KINDS` as a `job` record of the operations queue."""
+    payload = row.payload if isinstance(row.payload, dict) else {}
     return put_operation(
         session,
         OperationRecord(
@@ -205,8 +208,8 @@ def record_failed_job(session: Session, row: Job, at: datetime) -> OperationReco
             created_at=at,
             details=(
                 ("Задача", JOB_LABELS.get(row.kind, row.kind)),
-                ("Платёж", str(row.payload.get("payment_id", ""))),
-                *_fact_details(row.payload),
+                ("Платёж", str(payload.get("payment_id", ""))),
+                *_fact_details(payload),
                 ("Попыток", str(row.attempts)),
                 ("Последняя ошибка", row.last_error or ""),
             ),
@@ -219,7 +222,7 @@ def record_failed_job(session: Session, row: Job, at: datetime) -> OperationReco
 def _fact_details(payload: dict[str, Any]) -> tuple[tuple[str, str], ...]:
     """The Telegram charge of a kept stars fact, so the record alone is enough to act on."""
     fact = payload.get("fact")
-    if not fact:
+    if not isinstance(fact, dict):
         return ()
     return (
         ("Списание Telegram", str(fact.get("tg_charge_id") or "")),
@@ -331,9 +334,22 @@ class StandaloneJobs:
             ).all()
             claims = []
             for row in rows:
-                row.state, row.attempts = RUNNING, row.attempts + 1
-                row.available_at = moment + LEASE
-                claims.append(_Claim(row.id, row.attempts, job_request(row)))
+                row.attempts += 1
+                try:
+                    request = job_request(row)
+                except Exception as error:
+                    # A payload this version cannot read (written by another version): the row
+                    # fails alone into the queue, which alerts the owner; the others still run.
+                    log.error(
+                        "operation=standalone_job kind=%s result=unreadable error_type=%s",
+                        row.kind,
+                        type(error).__name__,
+                    )
+                    row.state, row.last_error = FAILED, "unreadable_payload"
+                    record_failed_job(session, row, moment)
+                    continue
+                row.state, row.available_at = RUNNING, moment + LEASE
+                claims.append(_Claim(row.id, row.attempts, request))
             return claims
 
     def _finish(
