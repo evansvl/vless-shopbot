@@ -485,7 +485,7 @@ async def _pay_method_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
     if route is not None:
         await _topup_methods(ctx, draft, trail, route.shortfall_kop)
         return None
-    if ctx.settings.balance.enabled:
+    if ctx.settings.balance.enabled and by_stars:
         # Spec 4.13: with the balance on orders are paid only from it, and it pays rubles. A
         # tariff priced only in stars has no rule yet (owner question, review B3): the
         # customer is told so and sent to support, never offered «Звёзды Telegram» that
@@ -545,8 +545,11 @@ async def _quote_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
         raise NotFound()
     if ctx.settings.balance.enabled and draft.method != "balance":
         # A method button from before the balance was turned on: with it on, orders are paid
-        # only from the balance (spec 4.13), so the step of methods decides again.
-        await forward(ctx, replace(draft, method=None, merchant=None, topup=None), PAY_METHOD)
+        # only from the balance (spec 4.13), so the step of methods decides again. The trail
+        # loses that step: the step adds it again, as when it is reached by «Продолжить».
+        trail = draft.trail[:-1] if draft.trail and draft.trail[-1] == PAY_METHOD else draft.trail
+        again = replace(draft, method=None, merchant=None, topup=None, trail=trail)
+        await forward(ctx, again, PAY_METHOD)
         return None
     try:
         quote = await _quote(ctx, draft)

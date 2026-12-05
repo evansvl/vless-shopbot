@@ -616,6 +616,43 @@ async def test_a_stale_link_button_with_the_balance_on_pays_from_the_balance(mem
         text, labels = screen(world)
         assert "Способ оплаты: С баланса" in no_error(world), text
         assert PAY_BALANCE in labels and not any("Создать заказ" in b for b in labels), labels
+        change = TEXTS["button_change_method"].default
+        assert not any(change in b for b in labels), "as the balance flow: no method to change"
+    finally:
+        await world.close()
+
+
+async def test_a_stale_link_button_short_of_money_goes_back_in_one_tap(memory_screens):
+    """Re-audit of 2847665: the top-up step reached by a stale method button has one step of
+    methods in its trail, so «Назад» leaves it with one tap."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await to_order(world)
+        before = screen(world)[0]
+        data, message_id = world.session.find(await merchant(world))
+        await press(world, "Назад")
+        periods = screen(world)[0]
+        await balance_on(world)
+        await world.app.feed(world.bot, callback_update(world, data, message_id))
+        topup_step = no_error(world)
+        assert "и оплатить" not in topup_step and topup_step != before
+        await press(world, "Назад")
+        assert screen(world)[0] == periods
+    finally:
+        await world.close()
+
+
+async def test_an_option_without_any_price_is_not_called_stars_only():
+    """Re-audit of 2847665: `payment_stars_only` only for a tariff with a price in stars."""
+    standard, universal = TARIFFS
+    options = tuple(replace(o, price_kop=None, price_stars=None) for o in standard.options)
+    shop = memory_backend(tariffs=(replace(standard, options=options), universal))
+    world = await open_world(shop, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        text = no_error(world)
+        assert TEXTS["payment_stars_only"].default not in text, text
     finally:
         await world.close()
 
