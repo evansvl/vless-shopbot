@@ -384,6 +384,7 @@ async def a_repeated_decision_tells_nothing_new(h: Harness) -> None:
     first = await withdraw(referrals, s, c.id, "card", 20_000, key(s))
     await h.decide_withdrawal(s, first.id, "paid")
     await h.decide_withdrawal(s, first.id, "paid")
+    await h.advance(timedelta(seconds=1))  # `withdrawal` shows the latest request by time
     second = await withdraw(referrals, s, c.id, "card", 10_000, key(s))
     await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
     await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
