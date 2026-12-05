@@ -64,6 +64,7 @@ class UnconfirmedStarsPayment(RuntimeError):
 _NO_PAYER = "Нет плательщика у проверки оплаты звёздами"
 _NO_FACT = "Нет данных о возврате звёзд"
 _UNPAID = "Telegram получил ok, но оплата звёздами не записана"
+_RECORDED = frozenset({"succeeded", "refunded", "charged_back"})
 
 
 async def _scan(backends: Backends, s: ShopScope, job: JobRequest) -> None:
@@ -73,7 +74,8 @@ async def _scan(backends: Backends, s: ShopScope, job: JobRequest) -> None:
     if job.payer is None:
         await _give_up(backends, s, job, _NO_PAYER)
     payment = await backends.payments.for_payer(s, job.payment_id, job.payer)
-    if payment is not None and payment.status != "pending":
+    # Only a recorded charge ends the scan: spec 4.5 lets a charge land on a cancelled payment.
+    if payment is not None and payment.status in _RECORDED:
         log.info("operation=core_job kind=stars_scan result=%s", payment.status)
         return
     ends = payment.expires_at if payment is not None else None

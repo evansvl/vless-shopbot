@@ -72,3 +72,17 @@ async def test_a_stars_job_without_what_it_needs_is_an_alerted_failure(stars, ki
     with pytest.raises(UnconfirmedStarsPayment):
         await run_job(b, s, replace(job, run_at=job.run_at + timedelta(minutes=1)))
     assert len(alerts(await h.sent(s))) == 1, "one alert per job kind and payment"
+
+
+async def test_a_cancelled_order_ok_at_pre_checkout_alerts_once_its_invoice_ends(stars):
+    """Spec 4.5: a charge can still land on a cancelled payment, so cancelled is not settled."""
+    h, s, b, c, payment = stars
+    await h.cancel_payment(s, payment.id)
+    with pytest.raises(TemporaryFailure):
+        await run_job(b, s, scan(b, payment, c.tg_user_id))
+    assert alerts(await h.sent(s)) == []
+    await h.advance(payment.expires_at - b.clock.now())
+    with pytest.raises(UnconfirmedStarsPayment):
+        await run_job(b, s, scan(b, payment, c.tg_user_id))
+    [alert] = alerts(await h.sent(s))
+    assert payment.id in alert.request_key
