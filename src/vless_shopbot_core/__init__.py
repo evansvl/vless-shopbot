@@ -10,4 +10,5 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 # 2.1 (row 3.5): `JobRequest.fact` and `payer` that `Jobs` must keep, the job kind
 # `stars_refund`, `Payments.claim_stars_invoice`, `release_stars_invoice` and `stars_invoice_sent`.
 # 2.2 (row 3.10): `Balance.then_paid`, the order a «top up and pay» topup paid.
-PORTS_VERSION = "2.2"
+# 2.3 (row 3.11): `Button.copy_text`, a button that copies its text (Bot API CopyTextButton).
+PORTS_VERSION = "2.3"

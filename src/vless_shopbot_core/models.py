@@ -132,17 +132,18 @@ class MessageRef(_Model):
 
 @dataclass(frozen=True)
 class Button(_Model):
-    """Инлайн-кнопка исходящего сообщения: ровно одно из `callback_data` и `url` (план 3.4)."""
+    """Инлайн-кнопка исходящего сообщения: ровно одно из `callback_data`, `url` и `copy_text` (план 3.4)."""
 
     text: str
     callback_data: str | None = None
     url: str | None = None
     style: Literal["primary", "success", "danger"] | None = None
+    copy_text: str | None = None  # Bot API CopyTextButton: the text the button copies (row 3.11)
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        if (self.callback_data is None) == (self.url is None):
-            raise ValueError("У кнопки должно быть ровно одно из callback_data и url")
+        if sum(value is not None for value in (self.callback_data, self.url, self.copy_text)) != 1:
+            raise ValueError("У кнопки должно быть ровно одно из callback_data, url и copy_text")
 
 
 @dataclass(frozen=True)

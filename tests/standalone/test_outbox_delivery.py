@@ -33,7 +33,10 @@ FOREIGN = ShopScope(
 OWNER_CHAT = 7_000_000_001
 MESSAGE = Outgoing(
     text="Подписка <b>«Example VPN»</b> готова.",
-    buttons=((Button(text="Продлить", callback_data="a:renew:example", style="primary"),),),
+    buttons=(
+        (Button(text="Продлить", callback_data="a:renew:example", style="primary"),),
+        (Button(text="Скопировать", copy_text="https://t.me/example_bot?start=ref_example"),),
+    ),
 )
 EVENT = OwnerEvent(
     kind="withdrawal_requested", subject_id="example-withdrawal", details=(("Сумма", "500 ₽"),)
@@ -157,12 +160,14 @@ async def test_delivery_sends_html_with_buttons_once(shop):
     assert await port.deliver_due() == 0
     (chat, text, kwargs), (owner_chat, owner_text, _) = ctx.bot.sent
     assert (chat, text, kwargs["parse_mode"]) == (900_001, MESSAGE.text, "HTML")
-    [[button]] = kwargs["reply_markup"].inline_keyboard
+    [[button], [copy]] = kwargs["reply_markup"].inline_keyboard
     assert (button.text, button.callback_data, button.style) == (
         "Продлить",
         "a:renew:example",
         "primary",
     )
+    assert copy.copy_text is not None
+    assert copy.copy_text.text == "https://t.me/example_bot?start=ref_example"
     assert kwargs["link_preview_options"].is_disabled
     assert owner_chat == OWNER_CHAT
     assert "Новая заявка на вывод" in owner_text and "Сумма: 500 ₽" in owner_text

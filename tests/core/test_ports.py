@@ -397,6 +397,9 @@ def test_model_rules():
     with pytest.raises(ValueError):
         Button(text="Оплатить", callback_data="a:pay:1", url="https://pay.example")
     with pytest.raises(ValueError):
+        Button(text="Скопировать", url="https://pay.example", copy_text="example")
+    assert Button(text="Скопировать", copy_text="https://t.me/example").copy_text
+    with pytest.raises(ValueError):
         InvoiceState(status="preparing", url="https://pay.example")
     with pytest.raises(ValueError):
         PaymentCheck(status="paid")
@@ -514,3 +517,15 @@ def test_promo_carries_what_it_grants():
 def test_loaded_settings_default_to_no_warnings():
     loaded = LoadedSettings(settings={"brand": {"name": "Example VPN"}})
     assert loaded.warnings == ()
+
+
+def test_keyboard_builds_a_copy_button():
+    from vless_shopbot_core.middleware import UpdateContext
+
+    markup = UpdateContext.keyboard(
+        [[Button(text="Скопировать", copy_text="https://t.me/example")]]
+    )
+    assert markup is not None
+    [[button]] = markup.inline_keyboard
+    assert button.copy_text is not None and button.copy_text.text == "https://t.me/example"
+    assert button.callback_data is None and button.url is None

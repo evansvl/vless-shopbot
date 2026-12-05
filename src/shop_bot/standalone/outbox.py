@@ -114,6 +114,7 @@ def _buttons(message: Outgoing) -> list[list[dict[str, Any]]]:
                 "callback_data": button.callback_data,
                 "url": button.url,
                 "style": button.style,
+                **({"copy_text": button.copy_text} if button.copy_text is not None else {}),
             }
             for button in row
         ]
@@ -415,7 +416,12 @@ class StandaloneOutbox:
             TelegramServerError,
             TelegramUnauthorizedError,
         )
-        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
+        from aiogram.types import (
+            CopyTextButton,
+            InlineKeyboardButton,
+            InlineKeyboardMarkup,
+            LinkPreviewOptions,
+        )
 
         markup = (
             InlineKeyboardMarkup(
@@ -426,6 +432,9 @@ class StandaloneOutbox:
                             callback_data=button.callback_data,
                             url=button.url,
                             style=button.style,
+                            copy_text=None
+                            if button.copy_text is None
+                            else CopyTextButton(text=button.copy_text),
                         )
                         for button in row
                     ]

@@ -47,6 +47,7 @@ from aiogram.exceptions import (
 )
 from aiogram.types import (
     CallbackQuery,
+    CopyTextButton,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     LinkPreviewOptions,
@@ -206,6 +207,9 @@ class UpdateContext:
                     callback_data=button.callback_data,
                     url=button.url,
                     style=button.style,
+                    copy_text=None
+                    if button.copy_text is None
+                    else CopyTextButton(text=button.copy_text),
                 )
                 for button in row
             ]
