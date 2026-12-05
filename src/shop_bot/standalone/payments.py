@@ -774,9 +774,11 @@ class StandalonePayments:
                     session, account, sales, new=quote.snapshot.get("action") == "purchase"
                 )
                 # The edition the order is placed under, as `open` and a balance payment keep it
-                # (spec 3.3, 8.6); one quote gives one order, so no other order shares it.
-                documents = self.ctx.port("legal").current_in(session)
-                save_terms(quote, documents.terms if documents is not None else None)
+                # (spec 3.3, 8.6). One quote gives one order: `create_order` returns the placed
+                # one for a new key too, and its edition must stay.
+                if session.scalar(select(Order.id).where(Order.quote_id == quote.id)) is None:
+                    documents = self.ctx.port("legal").current_in(session)
+                    save_terms(quote, documents.terms if documents is not None else None)
             account_id = account.id
         order = self.engine().create_order(account_id, quote_id, request_key, source="bot")
         return self._settlement(order["id"])
