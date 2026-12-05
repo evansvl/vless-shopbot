@@ -689,6 +689,35 @@ async def test_a_failure_after_a_recorded_stars_topup_says_it_is_recorded(
         assert (await latest_payment(world)).status == "succeeded"
         [event] = events
         what = dict(event.details)["Что случилось"]
-        assert "записан" in what and "не записан" not in what
+        assert "уже записан" in what and "не записана" not in what, what
+    finally:
+        await world.close()
+
+
+async def test_a_failure_before_the_record_still_says_not_recorded(memory_screens, monkeypatch):
+    """Review of 2ef917c: a charge the port did not record keeps «не записана»."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await to_order(world)
+        await press(world, "Звёзды Telegram")
+        await press(world, "Создать заказ")
+        payment = await latest_payment(world)
+        b = ports(world)
+        events = []
+        real_to_owner = type(b.outbox).to_owner
+
+        async def settle_fails(self, s, payment_id, fact):
+            raise RuntimeError("example: nothing was written")
+
+        async def to_owner(self, s, event, request_key):
+            events.append(event)
+            return await real_to_owner(self, s, event, request_key)
+
+        monkeypatch.setattr(type(b.payments), "settle", settle_fails)
+        monkeypatch.setattr(type(b.outbox), "to_owner", to_owner)
+        await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        assert (await latest_payment(world)).status == "pending"
+        [event] = events
+        assert "не записана" in dict(event.details)["Что случилось"]
     finally:
         await world.close()
