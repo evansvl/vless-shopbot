@@ -47,17 +47,22 @@ COMMERCE_KEY = "store.commerce"
 
 
 ENGINE_MODULES = (
+    "shop_bot.port.commerce",
+    "shop_bot.port.payments",
     "sunrise_infrastructure.accounts",
     "sunrise_infrastructure.admin_operations",
+    "sunrise_infrastructure.billing",
     "sunrise_infrastructure.commerce",
     "sunrise_infrastructure.loyalty",
     "sunrise_infrastructure.notifications",
     "sunrise_infrastructure.panel_entitlements",
     "sunrise_infrastructure.promos",
+    "sunrise_infrastructure.provisioning",
+    "sunrise_infrastructure.refund_reviews",
     "sunrise_infrastructure.retention",
     "sunrise_infrastructure.subscription_archive",
 )
-"""Engine modules on the store's paths whose `now()` follows the shop's clock (`engine_clock`)."""
+"""Engine modules on the store's and payments' paths whose `now()` follows the shop's clock."""
 
 _ENGINE_CLOCK: ContextVar[Callable[[], datetime] | None] = ContextVar(
     "store_engine_clock", default=None
@@ -85,8 +90,11 @@ def _follow_the_shop_clock() -> None:
 def on_the_shop_clock(clock: Callable[[], datetime], fn: Callable[..., Any]) -> Callable[[], Any]:
     """`fn` for a worker thread with the engine's `now()` on `clock` (`_follow_the_shop_clock`).
 
-    Every path into the engine runs this way: the ports stamp quotes on the shop's clock, so
-    the engine checks them on it too (in production both are the system clock).
+    The store and the payment ports call the engine this way: the ports stamp quotes on the
+    shop's clock, so the engine checks them on it too (in production both are the system clock).
+    It covers the module-level `now()` of `ENGINE_MODULES` only. Column defaults of
+    `sunrise_infrastructure.db` (for example `Job.available_at`, `created_at`) and SQL `now()`
+    stay on the system clock; code that compares times sets them from `ctx.clock` itself.
     """
     _follow_the_shop_clock()
 

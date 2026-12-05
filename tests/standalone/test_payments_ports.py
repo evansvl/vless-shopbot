@@ -6,6 +6,7 @@ provider HTTP side is `hooks.payments.FakeProviders`. Nothing here reaches a rea
 
 from __future__ import annotations
 
+import importlib
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -16,6 +17,7 @@ from shop_bot.integrations.payments import telegram_stars
 from shop_bot.integrations.payments.config import build
 from shop_bot.port.models import Checkout
 from shop_bot.standalone.payments import StandalonePayments, provider_keys
+from shop_bot.standalone.store.common import on_the_shop_clock
 from sunrise_infrastructure.db import Order, Segment
 from sunrise_infrastructure.db import Payment as PaymentRecord
 from vless_shopbot_core.errors import Conflict, Forbidden, InvalidInput, NotFound
@@ -264,3 +266,21 @@ async def test_payments_follow_the_shop_clock(standalone_postgres, method):
         assert settled.state == "applied" and settled.subscription_id is not None
     finally:
         h.close()
+
+
+ENGINE_PATHS = (
+    "sunrise_infrastructure.billing",
+    "sunrise_infrastructure.commerce",
+    "sunrise_infrastructure.provisioning",
+    "sunrise_infrastructure.refund_reviews",
+    "shop_bot.port.commerce",
+    "shop_bot.port.payments",
+)
+
+
+@pytest.mark.parametrize("name", ENGINE_PATHS)
+def test_engine_modules_on_payment_paths_follow_the_shop_clock(name):
+    """Refunds (`Billing.refund`), fulfilment and provider events stamp the shop's time."""
+    shop_time = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+    module = importlib.import_module(name)
+    assert on_the_shop_clock(lambda: shop_time, lambda: module.now())() == shop_time
