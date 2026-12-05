@@ -332,6 +332,15 @@ class GuessesThenPaid(MemoryPlatform):
         return paid[-1] if paid else None
 
 
+class RedeemWithoutTerms(MemoryPlatform):
+    async def redeem(self, s, customer_id, quote_id, request_key):
+        settled = await super().redeem(s, customer_id, quote_id, request_key)
+        row = self._shop(s, "redeem").payments.get(settled.payment_id or "")
+        if row is not None:
+            row.payment = replace(row.payment, terms=NO_DOCUMENTS)
+        return settled
+
+
 class Overdraws(MemoryPlatform):
     @staticmethod
     def _balance(shop, customer_id):
@@ -445,6 +454,7 @@ BROKEN = [
     (RejectKeepsHold, R + "the_referral_balance_follows_every_operation", "== expected"),
     (NoLateSpend, P + "bonuses_are_reserved_released_and_spent_late", "spends the reserve again"),
     (NoBonusReserve, P + "redeem_pays_an_order_covered_by_bonuses", "bonus - quote.bonus_kop"),
+    (RedeemWithoutTerms, P + "redeem_pays_an_order_covered_by_bonuses", "edition =="),
     (InvoiceWithBalanceOn, P + "with_the_balance_on_no_order_gets_an_invoice", "raises(Conflict)"),
     (NoThenPay, B + "topup_and_pay_pays_the_order_on_success", "subscriptions.list"),
     (TopupsNeverCancelled, B + "a_new_topup_and_pay_cancels_the_previous_one", "first.id)"),

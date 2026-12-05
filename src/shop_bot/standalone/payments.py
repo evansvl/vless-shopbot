@@ -773,6 +773,10 @@ class StandalonePayments:
                 self.ctx.port("subscriptions").check_can_buy_in(
                     session, account, sales, new=quote.snapshot.get("action") == "purchase"
                 )
+                # The edition the order is placed under, as `open` and a balance payment keep it
+                # (spec 3.3, 8.6); one quote gives one order, so no other order shares it.
+                documents = self.ctx.port("legal").current_in(session)
+                save_terms(quote, documents.terms if documents is not None else None)
             account_id = account.id
         order = self.engine().create_order(account_id, quote_id, request_key, source="bot")
         return self._settlement(order["id"])

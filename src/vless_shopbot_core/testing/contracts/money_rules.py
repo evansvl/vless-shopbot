@@ -375,6 +375,12 @@ async def redeem_pays_an_order_covered_by_bonuses(h: Harness) -> None:
     settled = await b.payments.redeem(s, referrer.id, quote.id, request_key)
     assert settled.payment_id is not None and settled.subscription_id is not None
     assert (await b.payments.redeem(s, referrer.id, quote.id, request_key)) == settled
+    # Spec 3.3, 8.6: an order paid by bonuses records the terms edition as any paid order.
+    legal = await b.legal.current(s)
+    payment = await b.payments.for_payer(s, settled.payment_id, referrer.tg_user_id)
+    assert payment is not None and legal is not None
+    edition = (payment.terms.kind, payment.terms.id, payment.terms.version)
+    assert edition == (legal.terms.kind, legal.terms.id, legal.terms.version), payment.terms
     account = await b.balance.account(s, referrer.id)
     assert account.bonus_balance_kop == bonus - quote.bonus_kop and account.balance_kop == 0
     assert len(await b.subscriptions.list(s, referrer.id)) == 1
