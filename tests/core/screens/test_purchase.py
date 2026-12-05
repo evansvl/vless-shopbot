@@ -716,3 +716,82 @@ def test_an_old_override_with_devices_in_the_tariff_line_is_shown_as_written():
         DeviceTerms(included=4, extra_price_kop=5_000),
     )
     assert line == "4 включено, +50 ₽/мес за каждое следующее."
+
+
+# One Telegram invoice of stars (review of 035fed4)
+
+
+def _standard_in_stars(price_stars: int):
+    """«Стандартный» with an owner-set stars price of `price_stars` for every period."""
+    standard, universal = TARIFFS
+    options = tuple(replace(o, price_stars=price_stars) for o in standard.options)
+    return (replace(standard, options=options), universal)
+
+
+async def _to_methods(world: World) -> None:
+    await send(world, "/start")
+    for name in ("Каталог", "Стандартный", "1 месяц", "Продолжить"):
+        await press(world, name)
+
+
+@pytest.mark.parametrize("price_stars, offered", [(100_000, True), (100_001, False)])
+async def test_stars_are_offered_for_an_order_of_one_invoice_at_most(price_stars, offered):
+    """Telegram takes at most 100 000 stars in one invoice; `Payments.open` refuses more, so
+    the method step does not offer stars then and says why."""
+    world = await open_world(
+        memory_backend(tariffs=_standard_in_stars(price_stars)), Fixture(subscriptions=False)
+    )
+    try:
+        await _to_methods(world)
+        text, labels = screen(world)
+        no_error(world)
+        assert ("⭐ Звёзды Telegram" in labels) is offered, labels
+        assert await merchant(world) in labels, labels
+        limit = render("payment_stars_limit", {"limit": "100 000 ⭐", "stars": "100 001 ⭐"})
+        assert (limit in text) is not offered, text
+        assert TEXTS["payment_methods_none"].default not in text, text
+    finally:
+        await world.close()
+
+
+async def test_a_stale_stars_button_above_one_invoice_goes_back_to_the_methods():
+    """The order grew above one invoice of stars after the method step: «Звёзды Telegram»
+    leads back to the method step, without stars and with the reason, not to a quote whose
+    «Создать заказ» is always refused."""
+    world = await open_world(
+        memory_backend(tariffs=_standard_in_stars(100_000)), Fixture(subscriptions=False)
+    )
+    try:
+        await _to_methods(world)
+        data, message_id = world.session.find("Звёзды Telegram")
+        world.backend.platform.state(world.scope).tariffs = _standard_in_stars(100_001)
+        await world.app.feed(world.bot, callback_update(world, data, message_id))
+        text, labels = screen(world)
+        no_error(world)
+        assert "⭐ Звёзды Telegram" not in labels and await merchant(world) in labels, labels
+        assert not any("Создать заказ" in label for label in labels), labels
+        limit = render("payment_stars_limit", {"limit": "100 000 ⭐", "stars": "100 001 ⭐"})
+        assert limit in text, text
+    finally:
+        await world.close()
+
+
+async def test_stars_only_above_one_invoice_say_why_and_not_temporarily():
+    """With stars the only way to pay and the order above one invoice, the step says so
+    instead of «Способы оплаты временно недоступны»."""
+    standard, universal = _standard_in_stars(100_001)
+    options = tuple(replace(o, price_kop=None) for o in standard.options)
+    world = await open_world(
+        memory_backend(tariffs=(replace(standard, options=options), universal)),
+        Fixture(subscriptions=False),
+    )
+    try:
+        await _to_methods(world)
+        text, labels = screen(world)
+        no_error(world)
+        assert not any("Звёзды" in label for label in labels), labels
+        assert render("payment_stars_limit", {"limit": "100 000 ⭐", "stars": "100 001 ⭐"}) in text
+        assert TEXTS["payment_methods_none"].default not in text, text
+        assert TEXTS["payment_methods_other_none"].default in text, text
+    finally:
+        await world.close()

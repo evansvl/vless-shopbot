@@ -52,7 +52,8 @@ from aiogram import Router
 from aiogram.types import CallbackQuery
 
 from ..conversations import Action, OnAction, OnStable
-from ..errors import Conflict, NotFound
+from ..errors import Conflict, DomainError, NotFound
+from ..look import stars
 from ..middleware import UpdateContext
 from ..models import (
     Button,
@@ -498,15 +499,44 @@ async def _pay_method_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
             data = draft.data(method="merchant", merchant=method.id, trail=trail)
             rows.append([ctx.button(method.title, QUOTE, **data)])
     payments = ctx.settings.payments
+    above: int | None = None
     if payments.stars_enabled and payments.stars_rate is not None and status.stars_ok and by_stars:
-        data = draft.data(method="stars", merchant=None, trail=trail)
-        rows.append([ctx.button(label("stars", texts("pay_stars")), QUOTE, **data)])
-    body = texts("payment_method_body")
-    if not rows:
-        body += f"\n\n{texts('payment_methods_none')}"
+        above = await _stars_above_invoice(ctx, draft)
+        if above is None:
+            data = draft.data(method="stars", merchant=None, trail=trail)
+            rows.append([ctx.button(label("stars", texts("pay_stars")), QUOTE, **data)])
+    body = _methods_body(ctx, rows, above)
     rows.append(_nav(ctx, draft))
     await ctx.show(card("payment_method_heading", texts("payment_method_title"), body), rows)
     return None
+
+
+async def _stars_above_invoice(ctx: UpdateContext, draft: Draft) -> int | None:
+    """Stars of the order when one Telegram invoice cannot take them, else None.
+
+    `Payments.open` refuses such an order (`stars_invoice_limit`), so stars are not offered.
+    A quote the port refuses here is refused again on the quote step, as before.
+    """
+    try:
+        quote = await _quote(ctx, replace(draft, method="stars", merchant=None, topup=None))
+    except DomainError:
+        return None
+    total = quote.total_stars
+    return total if total is not None and total > MAX_INVOICE_STARS else None
+
+
+def _methods_body(ctx: UpdateContext, rows: list[list[Button]], above: int | None) -> str:
+    """«Выберите способ оплаты», why stars are missing when the order is above one invoice
+    of stars (`above`), and the note when no method is left."""
+    texts = ctx.texts
+    body = texts("payment_method_body")
+    if above is not None:
+        limit = texts("payment_stars_limit", limit=stars(MAX_INVOICE_STARS), stars=stars(above))
+        body += f"\n\n{limit}"
+    if not rows:
+        none = "payment_methods_other_none" if above is not None else "payment_methods_none"
+        body += f"\n\n{texts(none)}"
+    return body
 
 
 async def _quote_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
@@ -524,6 +554,11 @@ async def _quote_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
         if error.code != "devices_below_minimum":
             raise
         await _below_minimum(ctx, draft)
+        return None
+    if draft.method == "stars" and (quote.total_stars or 0) > MAX_INVOICE_STARS:
+        # A stars button from before the order grew above one invoice: `Payments.open` would
+        # refuse it, so the step of methods decides again and says why.
+        await forward(ctx, replace(draft, method=None, merchant=None, topup=None), PAY_METHOD)
         return None
     await show_quote(ctx, draft, quote)
     return None
@@ -559,19 +594,17 @@ async def _topup_methods(
             rows.append([ctx.button(method.title, QUOTE, **data)])
     payments = ctx.settings.payments
     rate = payments.stars_rate
-    if (
-        payments.stars_enabled
-        and rate is not None
-        and status.stars_ok
+    above: int | None = None
+    if payments.stars_enabled and rate is not None and status.stars_ok:
         # One Telegram invoice asks at most this many stars (review B5).
-        and stars_for_kop(shortfall_kop, rate) <= MAX_INVOICE_STARS
-    ):
-        data = draft.data(topup="stars", merchant=None, **common)
-        rows.append([ctx.button(label("stars", texts("pay_stars")), QUOTE, **data)])
+        needed = stars_for_kop(shortfall_kop, rate)
+        if needed <= MAX_INVOICE_STARS:
+            data = draft.data(topup="stars", merchant=None, **common)
+            rows.append([ctx.button(label("stars", texts("pay_stars")), QUOTE, **data)])
+        else:
+            above = needed
     balance = label("quote_balance", texts("balance_amount", amount=rub(account.balance_kop)))
-    body = f"{balance}\n\n{texts('payment_method_body')}"
-    if not rows:
-        body += f"\n\n{texts('payment_methods_none')}"
+    body = f"{balance}\n\n{_methods_body(ctx, rows, above)}"
     rows.append(_nav(ctx, draft))
     await ctx.show(card("payment_method_heading", texts("payment_method_title"), body), rows)
 
