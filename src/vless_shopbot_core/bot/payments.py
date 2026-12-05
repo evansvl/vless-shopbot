@@ -9,6 +9,10 @@
   through `request_check` and shows the result.
 - Stars: the order says the invoice was sent and the bot sends it (`sendInvoice` in XTR, one
   price, `invoice_payload` = payment id, empty provider token, the documents under it).
+  `pre_checkout_query` is checked against the stored payment (`money.stars.checkout_refusal`),
+  `stars.scan` is scheduled and then Telegram gets ok. `successful_payment` is recorded once
+  by `Payments.settle` (a repeat returns the first result) and `refunded_payment` marks the
+  payment refunded. Errors are not caught: a temporary one makes Telegram repeat the update.
 """
 
 from __future__ import annotations
@@ -16,25 +20,29 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     LabeledPrice,
+    Message,
+    PreCheckoutQuery,
 )
 
 from ..conversations import Action, OnAction, OnStable
-from ..errors import InvalidInput
+from ..errors import DomainError, InvalidInput
 from ..middleware import UpdateContext
 from ..models import (
+    JobRequest,
     LegalSet,
     MessageRef,
     Payment,
+    PaymentFact,
     PaymentRequest,
     Settlement,
 )
-from ..money.stars import CURRENCY, invoice_amount
+from ..money.stars import CURRENCY, SCAN_DELAY, checkout_refusal, invoice_amount
 from ..render import CHECK_PAYMENT, order_message
 from . import ScreenDeps
 from .purchase import CHECKOUT
@@ -47,10 +55,17 @@ log = logging.getLogger(__name__)
 _METHODS = ("merchant", "stars")
 
 
+class UnrecordedStarsPayment(RuntimeError):
+    """A `successful_payment` the port refused: the middleware alerts the owner (spec 8.2)."""
+
+
 def register(router: Router, deps: ScreenDeps) -> None:
     payments = Router(name="payments")
     payments.callback_query.register(on_checkout, OnAction(CHECKOUT))
     payments.callback_query.register(on_check, OnStable(CHECK_PAYMENT, owner="payment"))
+    payments.pre_checkout_query.register(on_pre_checkout)
+    payments.message.register(on_successful_payment, F.successful_payment)
+    payments.message.register(on_refunded_payment, F.refunded_payment)
     router.include_router(payments)
 
 
@@ -152,6 +167,71 @@ async def send_invoice(ctx: UpdateContext, payment: Payment, legal: LegalSet | N
         provider_token="",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
     )
+
+
+async def on_pre_checkout(query: PreCheckoutQuery, ctx: UpdateContext) -> None:
+    """Telegram asks before it charges: only the stored, pending payment of this payer passes."""
+    s = ctx.scope
+    payment = await ctx.backends.payments.for_payer(s, query.invoice_payload, query.from_user.id)
+    refusal = checkout_refusal(
+        payment,
+        currency=query.currency,
+        total_amount=query.total_amount,
+        now=ctx.now(),
+        accepted=ctx.customer.accepted_terms if ctx.customer else None,
+        sales=await ctx.backends.storefront.status(s),
+    )
+    if refusal is not None or payment is None:
+        log.info("operation=stars_pre_checkout result=refused reason=%s", refusal)
+        await ctx.bot.answer_pre_checkout_query(
+            pre_checkout_query_id=query.id,
+            ok=False,
+            error_message=ctx.texts("stars_checkout_refused"),
+        )
+        return
+    # The reconciliation is in place before Telegram may charge (spec 4.5).
+    job = JobRequest(kind="stars_scan", payment_id=payment.id, run_at=ctx.now() + SCAN_DELAY)
+    await ctx.backends.jobs.schedule(s, job)
+    await ctx.bot.answer_pre_checkout_query(pre_checkout_query_id=query.id, ok=True)
+
+
+async def on_successful_payment(message: Message, ctx: UpdateContext) -> None:
+    """Telegram charged the payer: recorded once, always, even after our cancel (spec 4.5)."""
+    paid = message.successful_payment
+    if paid.currency != CURRENCY:
+        log.error("operation=stars_payment result=ignored reason=currency")
+        return
+    fact = PaymentFact(
+        source="stars",
+        paid_at=ctx.now(),
+        amount_stars=paid.total_amount,
+        tg_charge_id=paid.telegram_payment_charge_id,
+    )
+    s = ctx.scope
+    try:
+        settlement = await ctx.backends.payments.settle(s, paid.invoice_payload, fact)
+    except DomainError as error:
+        # Telegram already took the stars: a refusal is not the payer's mistake but ours, so it
+        # goes to the owner as an alert (spec 4.5), and `stars.scan` records it once fixed.
+        raise UnrecordedStarsPayment(error.code) from error
+    log.info(
+        "operation=stars_payment result=%s payment=%s",
+        "repeated" if settlement.repeated else settlement.state,
+        paid.invoice_payload,
+    )
+    payment = await ctx.backends.payments.for_payer(s, paid.invoice_payload, message.from_user.id)
+    if payment is not None:
+        legal = await ctx.backends.legal.current(s)
+        await show_order(ctx, payment, legal, settlement=settlement)
+
+
+async def on_refunded_payment(message: Message, ctx: UpdateContext) -> None:
+    """Telegram returned the stars: the payment becomes refunded once (spec 4.5)."""
+    refunded = message.refunded_payment
+    await ctx.backends.payments.mark_refunded(
+        ctx.scope, refunded.invoice_payload, refunded.telegram_payment_charge_id
+    )
+    log.info("operation=stars_refund result=recorded payment=%s", refunded.invoice_payload)
 
 
 def _expired(ctx: UpdateContext, payment: Payment) -> bool:

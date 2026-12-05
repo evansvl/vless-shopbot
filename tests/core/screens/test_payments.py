@@ -8,15 +8,16 @@ built: nothing of it comes from the button but the quote id, the method and the 
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 
 from aiogram.fsm.storage.base import StorageKey
-from aiogram.methods import SendInvoice
+from aiogram.methods import AnswerPreCheckoutQuery, SendInvoice
 
 from vless_shopbot_core.conversations import STATE_KEY
 from vless_shopbot_core.texts import TEXTS
 
-from .fixture import UID, Fixture
-from .runner import World, callback_update, open_world
+from .fixture import FIRST_NAME, UID, Fixture
+from .runner import DATE, World, callback_update, open_world
 from .test_info_promo import ports, press, screen, send
 from .test_purchase import merchant, no_error
 
@@ -50,6 +51,67 @@ async def latest_payment(world: World):
     payment = await ports(world).payments.for_payer(world.scope, payment_id, UID)
     assert payment is not None
     return payment
+
+
+# Telegram payment updates (spec 4.5)
+
+
+def _from(user: int) -> dict:
+    return {"id": user, "is_bot": False, "first_name": FIRST_NAME}
+
+
+def pre_checkout_update(
+    world: World, payload: str, amount: int, *, user: int = UID, currency: str = "XTR"
+) -> dict:
+    update_id = next(world.update_ids)
+    query = {
+        "id": f"pcq-{update_id}",
+        "from": _from(user),
+        "currency": currency,
+        "total_amount": amount,
+        "invoice_payload": payload,
+    }
+    return {"update_id": update_id, "pre_checkout_query": query}
+
+
+def _payment_message(world: World, field: str, payload: str, amount: int, charge: str) -> dict:
+    payment = {
+        "currency": "XTR",
+        "total_amount": amount,
+        "invoice_payload": payload,
+        "telegram_payment_charge_id": charge,
+    }
+    if field == "successful_payment":
+        payment["provider_payment_charge_id"] = ""
+    return {
+        "update_id": next(world.update_ids),
+        "message": {
+            "message_id": world.session.last_message_id() + 1,
+            "date": DATE,
+            "chat": {"id": UID, "type": "private"},
+            "from": _from(UID),
+            field: payment,
+        },
+    }
+
+
+def paid_update(world: World, payload: str, amount: int, charge: str = "stxExample1") -> dict:
+    return _payment_message(world, "successful_payment", payload, amount, charge)
+
+
+def refunded_update(world: World, payload: str, amount: int, charge: str = "stxExample1") -> dict:
+    return _payment_message(world, "refunded_payment", payload, amount, charge)
+
+
+def answers(world: World) -> list[AnswerPreCheckoutQuery]:
+    return [call for call in world.session.calls if isinstance(call, AnswerPreCheckoutQuery)]
+
+
+async def stars_order(world: World):
+    """A pending stars order made through the screens; its payment."""
+    await to_quote(world, "Звёзды Telegram")
+    await press(world, "Создать заказ")
+    return await latest_payment(world)
 
 
 # Flows for every backend
@@ -119,6 +181,66 @@ async def stars_order_flow(backend) -> None:
         await world.close()
 
 
+async def stars_payment_flow(backend) -> None:
+    """Spec 4.5: pre_checkout ok after `stars.scan` is queued, the payment is recorded once."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        await world.app.feed(
+            world.bot, pre_checkout_update(world, payment.id, payment.amount_stars)
+        )
+        [answer] = answers(world)
+        assert answer.ok and answer.error_message is None
+        scans = [job for job in await world.harness.jobs(world.scope) if job.kind == "stars_scan"]
+        assert [job.payment_id for job in scans] == [payment.id]
+        assert scans[0].run_at == ports(world).clock.now() + timedelta(minutes=10)
+        paid = paid_update(world, payment.id, payment.amount_stars)
+        await world.app.feed(world.bot, paid)
+        text = no_error(world)
+        assert any(done in text for done in PAID), text
+        [sub] = await subscriptions(world)
+        # Telegram repeats the update (our 500, a retry): nothing is credited twice.
+        await world.app.feed(world.bot, paid)
+        assert any(done in no_error(world) for done in PAID)
+        assert await subscriptions(world) == [sub]
+        assert (await latest_payment(world)).status == "succeeded"
+        # A paid invoice is not charged again.
+        await world.app.feed(
+            world.bot, pre_checkout_update(world, payment.id, payment.amount_stars)
+        )
+        assert answers(world)[-1].ok is False
+        # The owner returned the stars: the payment is refunded, the term stays (spec 4.5).
+        await world.app.feed(world.bot, refunded_update(world, payment.id, payment.amount_stars))
+        assert (await latest_payment(world)).status == "refunded"
+        assert await subscriptions(world) == [sub]
+    finally:
+        await world.close()
+
+
+async def stars_refusals_flow(backend) -> None:
+    """Spec 4.5: another amount, currency, payer or payload is refused with the text."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        stars = payment.amount_stars
+        for update in (
+            pre_checkout_update(world, payment.id, stars + 1),
+            pre_checkout_update(world, payment.id, stars - 1),
+            pre_checkout_update(world, payment.id, stars, currency="RUB"),
+            pre_checkout_update(world, payment.id, stars, user=UID + 1),
+            pre_checkout_update(world, "pay-unknown", stars),
+        ):
+            await world.app.feed(world.bot, update)
+        refused = TEXTS["stars_checkout_refused"].default
+        assert [(a.ok, a.error_message) for a in answers(world)] == [(False, refused)] * 5
+        assert not [
+            job for job in await world.harness.jobs(world.scope) if job.kind == "stars_scan"
+        ]
+        assert (await latest_payment(world)).status == "pending"
+    finally:
+        await world.close()
+
+
 # Memory
 
 
@@ -182,5 +304,64 @@ async def test_a_checkout_button_for_another_quote_opens_nothing(memory_screens)
         assert TEXTS["not_found_title"].default in screen(world)[0]
         assert await world.backend.latest_payment_id(world.scope) is None
         assert invoices(world) == []
+    finally:
+        await world.close()
+
+
+async def test_stars_payment(memory_screens):
+    await stars_payment_flow(memory_screens)
+
+
+async def test_stars_refusals(memory_screens):
+    await stars_refusals_flow(memory_screens)
+
+
+async def test_an_expired_stars_invoice_is_refused(memory_screens):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        await world.harness.advance(payment.expires_at - ports(world).clock.now())
+        await world.app.feed(
+            world.bot, pre_checkout_update(world, payment.id, payment.amount_stars)
+        )
+        assert answers(world)[-1].ok is False
+    finally:
+        await world.close()
+
+
+async def test_a_stars_invoice_is_refused_once_the_bot_stops_selling(memory_screens):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        await world.harness.close_sales(world.scope)
+        await world.app.feed(
+            world.bot, pre_checkout_update(world, payment.id, payment.amount_stars)
+        )
+        assert answers(world)[-1].ok is False
+    finally:
+        await world.close()
+
+
+async def test_a_payment_after_our_cancel_is_still_recorded(memory_screens):
+    """Spec 4.5: Telegram already took the stars, so `successful_payment` always counts."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        payment = await stars_order(world)
+        await world.harness.cancel_payment(world.scope, payment.id)
+        await world.app.feed(world.bot, paid_update(world, payment.id, payment.amount_stars))
+        assert any(done in no_error(world) for done in PAID)
+        assert len(await subscriptions(world)) == 1
+    finally:
+        await world.close()
+
+
+async def test_a_stars_payment_that_cannot_be_recorded_alerts_the_owner(memory_screens):
+    """Spec 4.5: Telegram took the stars; a permanent refusal must reach the owner."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await send(world, "/start")
+        await world.app.feed(world.bot, paid_update(world, "pay-unknown", 50))
+        sent = await world.harness.sent(world.scope)
+        assert [(item.to, item.text) for item in sent] == [("owner", "operations_attention")]
     finally:
         await world.close()
