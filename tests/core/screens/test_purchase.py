@@ -23,7 +23,7 @@ from vless_shopbot_core.errors import Conflict, NotFound
 from vless_shopbot_core.models import DeviceTerms, PaymentRequest, QuoteRequest, Settlement
 from vless_shopbot_core.money.referrals import JournalEntry
 from vless_shopbot_core.testing.contracts._support import fact, key
-from vless_shopbot_core.texts import TEXTS, render
+from vless_shopbot_core.texts import TEXTS, render, validate_override
 
 from .fixture import LIMITED_SID, TARIFFS, Fixture, MemoryScreens
 from .runner import World, callback_update, open_world
@@ -640,3 +640,33 @@ def test_devices_below_the_minimum_say_to_add_them_at_renewal():
     assert render("devices_below_minimum", {}) == (
         "Сумма докупки меньше минимального платежа. Добавить устройства можно при продлении."
     )
+
+
+def test_devices_text_has_the_word_and_devices_is_the_bare_number():
+    terms = DeviceTerms(included=4, extra_price_kop=5_000)
+    overrides = {
+        "tariff_devices_extra": "Устройств: {devices}. {devices_text} в тарифе, далее +{amount}.",
+        "tariff_devices_included": "Устройств: {devices}. {devices_text} в тарифе.",
+    }
+
+    def overridden(key, **params):
+        return render(key, params, overrides)
+
+    assert purchase.devices_line(overridden, terms) == (
+        "Устройств: 4. 4 устройства в тарифе, далее +50 ₽."
+    )
+    assert purchase.devices_line(overridden, DeviceTerms(included=1)) == (
+        "Устройств: 1. 1 устройство в тарифе."
+    )
+
+
+def test_an_old_override_with_devices_in_the_tariff_line_is_shown_as_written():
+    # Before `devices_text`, `devices` was the only placeholder here; such an override keeps
+    # validating and shows the bare number instead of falling back or doubling the word.
+    old = {"tariff_devices_extra": "{devices} включено, +{amount}/мес за каждое следующее."}
+    assert validate_override("tariff_devices_extra", old["tariff_devices_extra"])
+    line = purchase.devices_line(
+        lambda key, **params: render(key, params, old),
+        DeviceTerms(included=4, extra_price_kop=5_000),
+    )
+    assert line == "4 включено, +50 ₽/мес за каждое следующее."

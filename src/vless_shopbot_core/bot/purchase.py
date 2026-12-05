@@ -623,14 +623,17 @@ def devices_line(
     """
     if terms.unlimited:
         return texts("tariff_devices_unlimited")
-    devices = f"{terms.included} {plural(terms.included, _DEVICE_FORMS)}"
+    devices = {
+        "devices": terms.included,
+        "devices_text": f"{terms.included} {plural(terms.included, _DEVICE_FORMS)}",
+    }
     if not _sells_devices(terms) or terms.extra_price_kop is None:
-        return texts("tariff_devices_included", devices=devices)
+        return texts("tariff_devices_included", **devices)
     if stars_rate is not None:
         amount = f"{stars_for_kop(terms.extra_price_kop, stars_rate)} ⭐"
     else:
         amount = rub(terms.extra_price_kop).replace(",00 ₽", " ₽")
-    return texts("tariff_devices_extra", devices=devices, amount=amount)
+    return texts("tariff_devices_extra", amount=amount, **devices)
 
 
 def _stars_only_rate(ctx: UpdateContext, tariff: TariffGroup) -> Decimal | None:

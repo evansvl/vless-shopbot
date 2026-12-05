@@ -88,7 +88,8 @@ PLACEHOLDERS: Mapping[str, Placeholder] = MappingProxyType(
             Placeholder("name", "название подписки или тарифа"),
             Placeholder("product", "название тарифа"),
             Placeholder("status", "состояние"),
-            Placeholder("devices", "лимит устройств"),
+            Placeholder("devices", "число устройств"),
+            Placeholder("devices_text", "число устройств со словом „устройство“"),
             Placeholder("device", "название устройства"),
             Placeholder("traffic", "трафик"),
             Placeholder("limit", "лимит"),
@@ -300,20 +301,24 @@ _CATALOG = (
         "скидка {percent}%",
         "percent",
     ),
-    # Devices of a tariff on its screen (spec 3.3, row 3.4).
+    # Devices of a tariff on its screen (spec 3.3, row 3.4). `devices_text` is the number with
+    # the declined word («4 устройства»), `devices` the bare number: an override written when
+    # `devices` was the only placeholder still renders, and the word is never doubled.
     _html(
         "tariff_devices_extra",
         "catalog",
         "Устройства тарифа с докупкой",
-        "{devices} включено, +{amount}/мес за каждое следующее.",
-        "devices",
+        "{devices_text} включено, +{amount}/мес за каждое следующее.",
+        "devices_text",
         "amount",
+        "devices",
     ),
     _html(
         "tariff_devices_included",
         "catalog",
         "Устройства тарифа без докупки",
-        "{devices} включено.",
+        "{devices_text} включено.",
+        "devices_text",
         "devices",
     ),
     _html("tariff_devices_unlimited", "catalog", "Тариф без лимита", "Без лимита устройств."),
