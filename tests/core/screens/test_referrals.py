@@ -105,6 +105,27 @@ def confirm_text(amount: str, method: str = "Банковская карта", h
     return render("withdraw_confirm", {"amount": amount, "method": method, "details": hint})
 
 
+async def cancelled_told(world: World) -> int:
+    sent = await world.harness.sent(world.scope)
+    return sum(1 for m in sent if m.to == "owner" and m.text == "withdrawal_cancelled")
+
+
+async def decisions_told(world: World) -> list[str]:
+    """Texts of decision notices the customer got."""
+    sent = await world.harness.sent(world.scope)
+    customer = world.seeded.customer_id
+    return [m.text for m in sent if m.to == customer and m.request_key.startswith("withdrawal_")]
+
+
+async def pending_request(world: World, amount_kop: int = 20_000):
+    """A request of `amount_kop` made outside the bot, the section open on it."""
+    referrals = ports(world).referrals
+    customer = world.seeded.customer_id
+    request = await withdraw(referrals, world.scope, customer, "card", amount_kop, "tg:x:w")
+    await open_section(world)
+    return request
+
+
 # Flows for every backend
 
 
@@ -427,6 +448,45 @@ async def one_request_at_a_time_flow(backend) -> None:
         await world.close()
 
 
+async def cancel_a_request_flow(backend) -> None:
+    """«Отменить заявку» returns the hold once, tells the owner, and the customer is not told."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        await pending_request(world)
+        assert await balance(world) == 30_000
+        labels = screen(world)[1]
+        assert "✖️ Отменить заявку" in labels and "💸 Вывести" not in labels
+        tap = await press(world, "Отменить заявку")
+        text, labels = screen(world)
+        cancelled = render("withdraw_cancelled", {"amount": "200,00 ₽"})
+        assert text.startswith(f"<b>🤲 Реферальная система</b>\n\n{cancelled}")
+        assert "✖️ Отменить заявку" not in labels and "💸 Вывести" in labels
+        await world.app.feed(world.bot, tap)
+        await press(world, "Отменить заявку", last_screen=False)
+        assert cancelled in screen(world)[0]
+        assert await balance(world) == 50_000
+        assert await cancelled_told(world) == 1
+        assert await decisions_told(world) == []
+    finally:
+        await world.close()
+
+
+async def cancel_after_the_owner_decided_flow(backend) -> None:
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        request = await pending_request(world)
+        await world.harness.decide_withdrawal(world.scope, request.id, "paid")
+        await press(world, "Отменить заявку")
+        assert render("withdraw_already_decided") in screen(world)[0]
+        assert await balance(world) == 30_000
+        assert await cancelled_told(world) == 0
+        assert len(await decisions_told(world)) == 1
+    finally:
+        await world.close()
+
+
 # Memory only
 
 
@@ -655,3 +715,11 @@ async def test_no_withdraw_button_below_the_minimum_or_with_a_request():
         assert "💸 Вывести" not in (await open_section(world))[1]
     finally:
         await world.close()
+
+
+async def test_cancel_a_request():
+    await cancel_a_request_flow(MemoryScreens())
+
+
+async def test_cancel_after_the_owner_decided():
+    await cancel_after_the_owner_decided_flow(MemoryScreens())

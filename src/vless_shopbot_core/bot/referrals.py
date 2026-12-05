@@ -20,6 +20,8 @@
   question Q3, `CONFIRM_FIRST`) with the account shown, then «Отправить заявку» (`withdraw_send`).
   The send carries a request key minted with the confirm screen and the `updated_at` of the
   account shown: the port refuses the request when the details were saved again since.
+- «Отменить заявку» (`withdraw_cancel`) on a request in work, with a key minted when drawn:
+  a repeated tap gives the same result; a request the owner closed meanwhile says so.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 
-from ..errors import Conflict, DomainError, InsufficientFunds, InvalidInput, NotFound
+from ..errors import Conflict, DomainError, InsufficientFunds, InvalidInput, NotFound, Stale
 from ..look import EXTRA_ICONS
 from ..models import Button, PayoutDetailsHint, PayoutMethod, ReferralInfo, WithdrawalRequest
 from ..ports import Referrals
@@ -61,6 +63,7 @@ __all__ = [
     "SECTION",
     "SHOW_WELCOME",
     "WITHDRAW",
+    "WITHDRAW_CANCEL",
     "WITHDRAW_CONFIRM",
     "WITHDRAW_METHOD",
     "WITHDRAW_SEND",
@@ -90,6 +93,8 @@ WITHDRAW_CONFIRM = "withdraw_confirm"
 """The confirm screen of an amount (also «Вывести всё»): data `m`, `a` and `origin`."""
 WITHDRAW_SEND = "withdraw_send"
 """«Отправить заявку»: data `m`, `a`, `seen` (ISO time of the account shown), `key`, `origin`."""
+WITHDRAW_CANCEL = "withdraw_cancel"
+"""«Отменить заявку»: data `id`, `key` and `origin`."""
 CONFIRM_FIRST = True
 """Owner question Q3 of row 3.11: a confirm screen with the amount and the account before the
 request; without it the amount sends the request at once."""
@@ -115,6 +120,7 @@ def register(router: Router, deps: ScreenDeps) -> None:
     screens.callback_query.register(on_withdraw_method, OnAction(WITHDRAW_METHOD))
     screens.callback_query.register(on_withdraw_confirm, OnAction(WITHDRAW_CONFIRM))
     screens.callback_query.register(on_withdraw_send, OnAction(WITHDRAW_SEND))
+    screens.callback_query.register(on_withdraw_cancel, OnAction(WITHDRAW_CANCEL))
     screens.message.register(on_amount, Expecting(AMOUNT), F.text, ~F.text.startswith("/"))
     router.include_router(screens)
 
@@ -163,6 +169,10 @@ async def show_section(ctx: UpdateContext, back: str = "", notice: str | None = 
         if _can_withdraw(ctx, found.referral_balance_kop, pending):
             withdraw = label("withdraw", texts("button_withdraw"))
             rows.append([ctx.button(withdraw, WITHDRAW, origin=back)])
+        if pending is not None:
+            cancel = label("withdraw_cancel", texts("button_withdraw_cancel"))
+            key = ctx.request_key("withdraw_cancel")
+            rows.append([ctx.button(cancel, WITHDRAW_CANCEL, id=pending.id, key=key, origin=back)])
         if ctx.settings.referrals.withdrawal.methods:
             payout = label("payout", texts("button_payout_details"))
             rows.append([ctx.button(payout, PAYOUT_METHODS, origin=back)])
@@ -612,3 +622,28 @@ async def _ask_fresh_amount(ctx: UpdateContext, method: str, amount: int, back: 
     """The balance or the minimum changed after the amount: the request with fresh numbers."""
     balance = await _balance(ctx)
     await _ask_amount(ctx, method, back, balance, _amount_refusal(ctx, method, amount, balance))
+
+
+# «Отменить заявку»
+
+
+async def on_withdraw_cancel(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
+    """Cancels the request in work; the hold goes back to the referral balance (spec 4.14)."""
+    back = str(action.data.get("origin", ""))
+    withdrawal_id, key = action.data.get("id"), action.data.get("key")
+    if not (isinstance(withdrawal_id, str) and isinstance(key, str)):
+        raise NotFound()
+    port = _port(ctx)
+    customer_id = _customer_id(ctx)
+    texts = ctx.texts
+    try:
+        request = await port.cancel_withdrawal(ctx.scope, customer_id, withdrawal_id, key)
+    except Stale:
+        latest = await port.withdrawal(ctx.scope, customer_id)
+        if latest is not None and latest.id == withdrawal_id and latest.status == "cancelled":
+            notice = texts("withdraw_cancelled", amount=rub(latest.amount_kop))
+        else:
+            notice = texts("withdraw_already_decided")
+        await show_section(ctx, back, notice)
+        return
+    await show_section(ctx, back, texts("withdraw_cancelled", amount=rub(request.amount_kop)))

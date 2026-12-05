@@ -5,6 +5,8 @@ from __future__ import annotations
 from core.screens.test_referrals import (
     a_method_switched_off_meanwhile_saves_nothing_flow,
     bind_details_flow,
+    cancel_a_request_flow,
+    cancel_after_the_owner_decided_flow,
     details_changed_before_the_send_flow,
     entries_come_back_where_they_came_from_flow,
     leftovers_with_withdrawal_off_flow,
@@ -79,3 +81,11 @@ async def test_details_changed_before_the_send_on_standalone(standalone_screens)
 
 async def test_one_request_at_a_time_on_standalone(standalone_screens):
     await one_request_at_a_time_flow(standalone_screens)
+
+
+async def test_cancel_a_request_on_standalone(standalone_screens):
+    await cancel_a_request_flow(standalone_screens)
+
+
+async def test_cancel_after_the_owner_decided_on_standalone(standalone_screens):
+    await cancel_after_the_owner_decided_flow(standalone_screens)
