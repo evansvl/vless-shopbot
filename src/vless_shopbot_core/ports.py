@@ -244,12 +244,12 @@ class Referrals(Protocol):
     async def request_withdrawal(
         self, s: S, customer_id: str, method: PayoutMethod, amount_kop: int, request_key: str
     ) -> WithdrawalRequest:
-        """Holds the amount and creates a pending request; one already in work: `Conflict`, no saved details of the method or below its minimum: `InvalidInput`, short of funds: `InsufficientFunds` (spec 4.14)."""
+        """Holds the amount and creates a pending request; one already in work: `Conflict`, no saved details of the method or below its minimum: `InvalidInput`, short of funds: `InsufficientFunds`; tells the owner once with `OwnerEvent` withdrawal_requested, in the same transaction (spec 4.14)."""
 
     async def cancel_withdrawal(
         self, s: S, customer_id: str, withdrawal_id: str, request_key: str
     ) -> WithdrawalRequest:
-        """pending → cancelled с возвратом резерва; `Stale`, если заявка уже решена (spec 4.14)."""
+        """pending → cancelled with the hold released and `OwnerEvent` withdrawal_cancelled to the owner; a closed request: `Stale` (spec 4.14)."""
 
 
 @runtime_checkable

@@ -51,7 +51,6 @@ from sunrise_infrastructure.db import (
 )
 from vless_shopbot_core.errors import Conflict, InvalidInput, NotFound
 from vless_shopbot_core.models import (
-    Outgoing,
     OwnerEvent,
     PaymentStatus,
     PayoutDetailsHint,
@@ -86,6 +85,7 @@ from vless_shopbot_core.money.referrals import (
 )
 from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.payout_details import payout_hint
+from vless_shopbot_core.render import withdrawal_notice
 from vless_shopbot_core.texts import render
 
 from .balance import (
@@ -488,20 +488,9 @@ class StandaloneReferrals:
         """Holds the amount and opens a request; one in work at a time (spec 4.14)."""
         self._own(s)
         settings = (await self.ctx.settings()).settings.referrals.withdrawal
-        view, account_id = await self.payments._run(
+        view, _ = await self.payments._run(
             self._request, customer_id, method, amount_kop, request_key, settings
         )
-        if view.status == "pending":
-            event = OwnerEvent(
-                kind="withdrawal_requested",
-                subject_id=view.id,
-                details=(
-                    ("Пользователь", str(account_id)),
-                    ("Сумма", rubles_text(view.amount_kop)),
-                    ("Способ", render(f"payout_method_{view.method}")),
-                ),
-            )
-            await self.ctx.port("outbox").to_owner(s, event, f"withdrawal_requested:{view.id}")
         return view
 
     async def cancel_withdrawal(
@@ -527,18 +516,10 @@ class StandaloneReferrals:
         self._own(s)
         if action not in ("paid", "reject"):
             raise ValueError(f"the owner decides paid or reject, not {action!r}")
-        view = await self.payments._run(self._decide, withdrawal_id, action, reason, actor)
-        customer_id = await self.payments._run(self._owner_of, withdrawal_id)
-        amount = rubles_text(view.amount_kop)
-        if view.status == "paid":
-            method = render(f"payout_method_{view.method}")
-            text = render("withdraw_paid", {"amount": amount, "method": method})
-        else:
-            text = render("withdraw_rejected", {"amount": amount, "reason": view.reason or ""})
-        await self.ctx.port("outbox").to_customer(
-            s, customer_id, Outgoing(text=text), f"withdrawal_decided:{withdrawal_id}"
+        settings = (await self.ctx.settings()).settings
+        return await self.payments._run(
+            self._decide, withdrawal_id, action, reason, actor, None, None, settings
         )
-        return view
 
     async def annul(
         self, s: ShopScope, payment_id: str, customer_id: str, level: int, comment: str, actor: str
@@ -649,6 +630,7 @@ class StandaloneReferrals:
             session.add(row)
             session.flush()
             write_journal_in(session, [hold], now)
+            self._tell_owner_in("withdrawal_requested", row)
             return _view(row), account.id
 
     def _decide(
@@ -659,8 +641,14 @@ class StandaloneReferrals:
         actor: str | None,
         customer_id: str | None = None,
         request_key: str | None = None,
+        settings: ShopSettings | None = None,
     ) -> WithdrawalView:
-        """One transition out of pending under the customer's and the request's locks."""
+        """One transition out of pending under the customer's and the request's locks.
+
+        The notice goes to the outbox in the same transaction (row 3.11): the owner's decision
+        to the customer (`settings` given), the customer's cancel to the owner. The owner
+        repeating a decision gets it back and queues the notice again; the key keeps it single.
+        """
         now = self.ctx.clock.now()
         with self.ctx.transaction() as session:
             row = session.get(WithdrawalRequest, withdrawal_id)
@@ -688,7 +676,11 @@ class StandaloneReferrals:
                 withdrawal_id=row.id,
                 amount_kop=row.amount_kop,
                 reason=reason,
+                decided_reason=row.reason,
             )
+            if decision.repeat:
+                self._tell_customer_in(row, settings)
+                return _view(row)
             row.status, row.decided_at, row.decided_key = decision.status, now, request_key
             row.decided_by = actor
             if action == "reject":
@@ -704,11 +696,32 @@ class StandaloneReferrals:
                         details={"actor": actor, "amount_kop": row.amount_kop},
                     )
                 )
+            if action == "cancel":
+                self._tell_owner_in("withdrawal_cancelled", row)
+            else:
+                self._tell_customer_in(row, settings)
             return _view(row)
 
-    def _owner_of(self, withdrawal_id: str) -> str:
-        with self.ctx.transaction() as session:
-            return str(session.get(WithdrawalRequest, withdrawal_id).account_id)
+    def _tell_owner_in(self, kind: str, row: WithdrawalRequest) -> None:
+        """The owner event of a request, queued in the caller's transaction (spec 4.14)."""
+        event = OwnerEvent(
+            kind=kind,
+            subject_id=row.id,
+            details=(
+                ("Пользователь", str(row.account_id)),
+                ("Сумма", rubles_text(row.amount_kop)),
+                ("Способ", render(f"payout_method_{row.method}")),
+            ),
+        )
+        self.ctx.port("outbox").queue_owner_in(event, f"{kind}:{row.id}")
+
+    def _tell_customer_in(self, row: WithdrawalRequest, settings: ShopSettings | None) -> None:
+        """The owner's decision to the customer, queued in the caller's transaction (4.14)."""
+        if settings is None:
+            raise ValueError("the owner's decision needs the shop settings for its notice")
+        notice = withdrawal_notice(settings, _view(row))
+        outbox = self.ctx.port("outbox")
+        outbox.queue_customer_in(str(row.account_id), notice, f"withdrawal_decided:{row.id}")
 
     def _annul(
         self, payment_id: str, customer_id: str, level: int, comment: str, actor: str

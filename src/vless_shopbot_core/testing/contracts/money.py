@@ -336,8 +336,9 @@ async def withdrawal_needs_saved_details_and_the_minimum(h: Harness) -> None:
 async def only_enabled_methods_take_details(h: Harness) -> None:
     s, b, referrals, c = await _referral_ready(h, 0)
     await h.store_raw_setting(s, "referrals.withdrawal.methods", "card")
-    with raises(InvalidInput):
+    with raises(InvalidInput) as refused:
         await referrals.save_payout_details(s, c.id, "sbp", "+7 999 000-00-00 Example Bank")
+    assert refused.value.code == "withdrawal_method_disabled"
     assert [hint.method for hint in await referrals.payout_details(s, c.id)] == ["card"]
 
 

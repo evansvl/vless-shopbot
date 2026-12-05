@@ -94,7 +94,7 @@ async def test_the_owner_and_the_customer_are_told_about_a_request(shop):
     sent = await h.sent(s)
     assert [m.text for m in sent if m.to == "owner"] == ["withdrawal_requested"]
     told = [m.text for m in sent if m.to == c.id]
-    assert len(told) == 1 and "Реквизиты не подходят" in told[0] and "200 ₽" in told[0]
+    assert len(told) == 1 and "Реквизиты не подходят" in told[0] and "200,00 ₽" in told[0]
     with raw.db.transaction() as session:
         row = session.get(WithdrawalRequest, request.id)
         assert (row.status, row.decided_by, row.reason) == (

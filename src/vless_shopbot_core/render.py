@@ -13,7 +13,15 @@ from datetime import datetime
 
 from .callbacks import stable_callback
 from .look import card, label, moment_in, rub, section
-from .models import Button, LegalSet, Outgoing, Payment, PaymentStatus, Subscription
+from .models import (
+    Button,
+    LegalSet,
+    Outgoing,
+    Payment,
+    PaymentStatus,
+    Subscription,
+    WithdrawalRequest,
+)
 from .settings import ShopSettings
 from .texts import Html, Texts, html_escape
 
@@ -23,12 +31,15 @@ __all__ = [
     "payment_link",
     "purchase_success",
     "shop_texts",
+    "withdrawal_notice",
 ]
 
 TextsFn = Callable[..., str]
 
 CHECK_PAYMENT = "check_payment"
 """Stable action of «🔄 Проверить оплату», id is the payment (spec 4.5, 8.3)."""
+REFERRAL = "referral"
+"""Stable action of the referral section, the button of a withdrawal notice (row 3.11)."""
 
 _SUBSCRIPTIONS = "subscriptions"
 _SUPPORT = "support"
@@ -136,3 +147,32 @@ def _status_key(status: PaymentStatus, expired: bool) -> str:
     if status == "pending":
         return "order_status_expired" if expired else "order_status_pending"
     return _STATUS.get(status, "order_status_failed")
+
+
+def withdrawal_notice(
+    settings: ShopSettings, request: WithdrawalRequest, *, closing: bool = False
+) -> Outgoing:
+    """The customer's notice of the owner's decision on a withdrawal request (spec 4.14).
+
+    paid and rejected (with the reason) carry «Реферальная система»; `closing` is a pending
+    request cancelled because the bot is erased («Удаление бота и закрытие команды»). The
+    customer's own cancel and a pending request have no notice: `ValueError`.
+    """
+    texts = shop_texts(settings)
+    amount = rub(request.amount_kop)
+    if closing:
+        if request.status != "cancelled":
+            raise ValueError("only a cancelled request is closed with the bot")
+        return Outgoing(text=texts("withdraw_closed", amount=amount))
+    if request.status == "paid":
+        method = texts(f"payout_method_{request.method}")
+        text = texts("withdraw_paid", amount=amount, method=method)
+    elif request.status == "rejected":
+        reason = (request.reason or "").strip().rstrip(".").strip()
+        text = texts("withdraw_rejected", amount=amount, reason=reason)
+    else:
+        raise ValueError(f"no notice for a {request.status} request")
+    section = Button(
+        label("referral", texts("button_referral")), callback_data=stable_callback(REFERRAL)
+    )
+    return Outgoing(text=text, buttons=((section,),))

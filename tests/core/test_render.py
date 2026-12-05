@@ -6,13 +6,20 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from vless_shopbot_core.conversations import parse_stable
-from vless_shopbot_core.models import LegalDocument, LegalSet, Payment, Subscription
+from vless_shopbot_core.models import (
+    LegalDocument,
+    LegalSet,
+    Payment,
+    Subscription,
+    WithdrawalRequest,
+)
 from vless_shopbot_core.render import (
     CHECK_PAYMENT,
     order_message,
     payment_link,
     purchase_success,
     shop_texts,
+    withdrawal_notice,
 )
 from vless_shopbot_core.settings import ShopSettings
 from vless_shopbot_core.texts import TEXTS
@@ -172,3 +179,59 @@ def test_document_labels_are_escaped_inside_the_links():
     )
     message = order_message(shop_texts(settings), ZONE, LINK, LEGAL, now=NOW)
     assert '">Условия &amp; &lt;правила&gt;</a>' in message.text
+
+
+# Withdrawal notices (row 3.11, spec 4.14)
+
+
+def withdrawal(status: str, reason: str | None = None) -> WithdrawalRequest:
+    return WithdrawalRequest(
+        id="example-withdrawal",
+        method="card",
+        amount_kop=20_000,
+        status=status,  # type: ignore[arg-type]
+        details_hint="•••• 1111",
+        created_at=NOW,
+        reason=reason,
+        decided_at=NOW,
+    )
+
+
+def test_a_paid_withdrawal_notice_names_the_amount_and_opens_the_section():
+    notice = withdrawal_notice(SETTINGS, withdrawal("paid"))
+    assert notice.text == "Заявка на вывод 200,00 ₽ выплачена."
+    [[button]] = notice.buttons
+    assert button.text == "👥 Реферальная система"
+    action = parse_stable(button.callback_data or "")
+    assert action is not None and action.name == "referral" and not action.data
+
+
+def test_a_rejected_withdrawal_notice_gives_the_reason_once_escaped():
+    notice = withdrawal_notice(SETTINGS, withdrawal("rejected", "Карта <чужая>. "))
+    assert notice.text == (
+        "Заявку на вывод 200,00 ₽ отклонили. Причина: Карта &lt;чужая&gt;. "
+        "Деньги вернулись на реферальный баланс."
+    )
+
+
+def test_a_request_cancelled_by_closing_the_bot_has_its_own_notice():
+    notice = withdrawal_notice(SETTINGS, withdrawal("cancelled"), closing=True)
+    assert notice.text == "Бот закрывается. Заявка на вывод 200,00 ₽ отменена."
+    assert notice.buttons == ()
+
+
+@pytest.mark.parametrize("status", ["pending", "cancelled"])
+def test_no_notice_for_a_pending_request_or_the_customers_own_cancel(status):
+    with pytest.raises(ValueError):
+        withdrawal_notice(SETTINGS, withdrawal(status))
+
+
+def test_the_notice_follows_the_shops_overrides():
+    settings = SETTINGS.model_copy(
+        update={
+            "texts": SETTINGS.texts.model_copy(
+                update={"overrides": {"withdraw_paid": "Выплатили {amount}."}}
+            )
+        }
+    )
+    assert withdrawal_notice(settings, withdrawal("paid")).text == "Выплатили 200,00 ₽."

@@ -91,6 +91,7 @@ PAUSE_HINT = (
 
 OWNER_TITLES = {
     "withdrawal_requested": "Новая заявка на вывод",
+    "withdrawal_cancelled": "Заявка на вывод отменена пользователем",
     "support_ticket": "Новое обращение в поддержку",
     "support_message": "Новое сообщение в обращении",
     "operations_attention": "Операции требуют внимания",

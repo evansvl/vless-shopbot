@@ -20,6 +20,7 @@ from ...errors import (
     InvalidInput,
     NotFound,
     Stale,
+    TemporaryFailure,
 )
 from ...models import Customer, Payment, Promo, Quote, QuoteRequest, ShopScope, TopupRequest
 from ...money.stars import MAX_INVOICE_STARS
@@ -313,6 +314,94 @@ async def a_rejected_withdrawal_releases_the_hold(h: Harness) -> None:
     shown = await referrals.withdrawal(s, c.id)
     assert shown is not None and shown.status == "rejected" and shown.reason
     assert await _referral(b, s, c) == 50_000
+
+
+async def _owner_events(h: Harness, s: ShopScope, kind: str) -> list[str]:
+    return [m.request_key for m in await h.sent(s) if m.to == "owner" and m.text == kind]
+
+
+async def _told(h: Harness, s: ShopScope, c: Customer) -> list[str]:
+    return [m.text for m in await h.sent(s) if m.to == c.id]
+
+
+@contract("Referrals")
+async def a_new_withdrawal_tells_the_owner_once(h: Harness) -> None:
+    """The owner hears of each new request once: not of a repeat, not of a refusal (spec 4.14)."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    with raises(InvalidInput):
+        await referrals.request_withdrawal(s, c.id, "card", 1, key(s))
+    assert await _owner_events(h, s, "withdrawal_requested") == [], "a refused request"
+    request_key = key(s)
+    await referrals.request_withdrawal(s, c.id, "card", 20_000, request_key)
+    await referrals.request_withdrawal(s, c.id, "card", 20_000, request_key)
+    with raises(Conflict):
+        await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    assert len(await _owner_events(h, s, "withdrawal_requested")) == 1
+
+
+@contract("Referrals")
+async def a_withdrawal_decision_tells_the_customer_once(h: Harness) -> None:
+    """«Выплачено» and «Отказ» reach the customer with the amount; their own cancel does not."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    first = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    await h.decide_withdrawal(s, first.id, "paid")
+    told = await _told(h, s, c)
+    assert len(told) == 1 and "200,00 ₽" in told[0]
+    second = await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
+    told = await _told(h, s, c)
+    assert len(told) == 2 and "Карта другого человека" in told[1] and "100,00 ₽" in told[1]
+    third = await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    await referrals.cancel_withdrawal(s, c.id, third.id, key(s))
+    with raises(Stale):
+        await h.decide_withdrawal(s, third.id, "paid")
+    assert len(await _told(h, s, c)) == 2, "the customer's own cancel or a stale decision"
+
+
+@contract("Referrals")
+async def a_lost_decision_notice_is_sent_on_retry(h: Harness) -> None:
+    """A decision whose notice failed is retried by the owner: one transition, one notice."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    await h.fail_next(s, "to_customer")
+    try:
+        await h.decide_withdrawal(s, request.id, "paid")
+    except TemporaryFailure:
+        pass
+    await h.decide_withdrawal(s, request.id, "paid")
+    shown = await referrals.withdrawal(s, c.id)
+    assert shown is not None and shown.status == "paid"
+    assert await _referral(b, s, c) == 30_000
+    assert len(await _told(h, s, c)) == 1, "the retried decision tells the customer"
+
+
+@contract("Referrals")
+async def a_repeated_decision_tells_nothing_new(h: Harness) -> None:
+    """The same decision again changes nothing; another reason for a rejection is stale."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    first = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    await h.decide_withdrawal(s, first.id, "paid")
+    await h.decide_withdrawal(s, first.id, "paid")
+    second = await referrals.request_withdrawal(s, c.id, "card", 10_000, key(s))
+    await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
+    await h.decide_withdrawal(s, second.id, "reject", "Карта другого человека")
+    with raises(Stale):
+        await h.decide_withdrawal(s, second.id, "reject", "Другая причина")
+    assert await _referral(b, s, c) == 30_000
+    assert len(await _told(h, s, c)) == 2, "a repeated decision told the customer again"
+    shown = await referrals.withdrawal(s, c.id)
+    assert shown is not None and shown.reason == "Карта другого человека"
+
+
+@contract("Referrals")
+async def a_cancelled_withdrawal_tells_the_owner(h: Harness) -> None:
+    """The owner hears of the customer's cancel, so a cancelled request is not paid by hand."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    request = await referrals.request_withdrawal(s, c.id, "card", 20_000, key(s))
+    cancel_key = key(s)
+    await referrals.cancel_withdrawal(s, c.id, request.id, cancel_key)
+    await referrals.cancel_withdrawal(s, c.id, request.id, cancel_key)
+    assert len(await _owner_events(h, s, "withdrawal_cancelled")) == 1
 
 
 @contract("Referrals")

@@ -495,6 +495,8 @@ class WithdrawalDecision:
 
     status: WithdrawalStatus
     entry: JournalEntry | None = None
+    # The owner repeated the decision already made: nothing changes, the notice may go again.
+    repeat: bool = False
 
 
 _DECIDED: dict[WithdrawalAction, WithdrawalStatus] = {
@@ -512,12 +514,18 @@ def decide_withdrawal(
     withdrawal_id: str,
     amount_kop: int,
     reason: str | None = None,
+    decided_reason: str | None = None,
 ) -> WithdrawalDecision:
     """pending → paid, rejected or cancelled (spec 4.14).
 
-    Only pending moves, as `UPDATE … WHERE status = 'pending'` does: a second «Выплачено» or a
-    race with cancel gets `Stale`. paid is a status only, the hold already took the money;
-    rejected and cancelled write a `release` of the held amount. A rejection needs a reason.
+    Only pending moves, as `UPDATE … WHERE status = 'pending'` does: a race of «Выплачено» with
+    cancel gets `Stale`. paid is a status only, the hold already took the money; rejected and
+    cancelled write a `release` of the held amount. A rejection needs a reason.
+
+    The owner repeating the decision already made (paid again, or reject again with the same
+    reason, `decided_reason` being the stored one) gets it back with `repeat` and no entry, so a
+    retry after a lost notice can send it (row 3.11). Any other action on a closed request, a
+    rejection with another reason and the customer's cancel among them, is `Stale`.
     """
     amount = _kop(amount_kop, "amount_kop")
     if amount <= 0:
@@ -525,6 +533,10 @@ def decide_withdrawal(
     if action not in _DECIDED:
         raise ValueError(f"unknown withdrawal action {action!r}")
     if status != "pending":
+        same_reason = (reason or "").strip() == (decided_reason or "").strip()
+        if action != "cancel" and status == _DECIDED[action]:
+            if action == "paid" or same_reason:
+                return WithdrawalDecision(status, repeat=True)
         raise Stale("Заявка уже рассмотрена.", "withdrawal_decided")
     if action == "reject" and not (reason or "").strip():
         raise InvalidInput("Укажите причину отказа.", "reason_required")

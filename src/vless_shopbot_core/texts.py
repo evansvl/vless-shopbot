@@ -1125,6 +1125,13 @@ _CATALOG = (
         "amount",
         "reason",
     ),
+    _html(
+        "withdraw_closed",
+        "withdrawal",
+        "Заявка отменена при закрытии бота",
+        "Бот закрывается. Заявка на вывод {amount} отменена.",
+        "amount",
+    ),
     # --- balance (spec 4.13)
     _html("balance_title", "balance", "Заголовок баланса", "Баланс"),
     _html("balance_amount", "balance", "Сумма на балансе", "На балансе: {amount}", "amount"),

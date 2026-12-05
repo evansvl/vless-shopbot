@@ -159,7 +159,8 @@ class Outgoing(_Model):
 class OwnerEvent(_Model):
     """Событие для владельца бота: заявка на вывод, обращение, очередь операций (spec 2.6, 4.14, 8.7)."""
 
-    kind: str  # withdrawal_requested, support_ticket, support_message, operations_attention
+    kind: str  # withdrawal_requested, withdrawal_cancelled, support_ticket, support_message,
+    # operations_attention
     subject_id: str
     details: tuple[tuple[str, str], ...] = ()  # подпись и значение, как в OperationRecord
 

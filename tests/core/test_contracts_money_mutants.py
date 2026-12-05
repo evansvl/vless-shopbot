@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pytest
 
 from vless_shopbot_core.consent import NO_DOCUMENTS
-from vless_shopbot_core.errors import Conflict, TemporaryFailure
+from vless_shopbot_core.errors import Conflict, DomainError, InvalidInput, TemporaryFailure
 from vless_shopbot_core.models import LedgerPage
 from vless_shopbot_core.money import balance as money_balance
 from vless_shopbot_core.money.balance import Requote
@@ -22,7 +22,7 @@ from vless_shopbot_core.money.stars import MAX_INVOICE_STARS
 from vless_shopbot_core.testing.contracts import CONTRACTS, failure_line, money, money_rules
 from vless_shopbot_core.testing.fakes import MemoryHarness, MemoryPlatform
 from vless_shopbot_core.testing.fakes import payments as fake_payments
-from vless_shopbot_core.testing.fakes.state import PaymentRow
+from vless_shopbot_core.testing.fakes.state import PaymentRow, Sent
 
 CONTRACT = {item.id: item for item in CONTRACTS}
 
@@ -436,6 +436,75 @@ class NoFlags(MemoryPlatform):
         return ()
 
 
+class DisabledMethodWithoutCode(MemoryPlatform):
+    async def save_payout_details(self, s, customer_id, method, details):
+        try:
+            return await super().save_payout_details(s, customer_id, method, details)
+        except InvalidInput as error:
+            raise InvalidInput(error.message) from error
+
+
+class SilentRequest(MemoryPlatform):
+    def _tell_owner(self, shop, kind, request):
+        if kind != "withdrawal_requested":
+            super()._tell_owner(shop, kind, request)
+
+
+class OwnerToldOnRefusal(MemoryPlatform):
+    async def request_withdrawal(self, s, customer_id, method, amount_kop, request_key):
+        try:
+            return await super().request_withdrawal(s, customer_id, method, amount_kop, request_key)
+        except DomainError:
+            shop = self._shop(s)
+            shop.sent.append(Sent("owner", "refused:" + request_key, "withdrawal_requested"))
+            raise
+
+
+class OwnerToldOnEveryCall(MemoryPlatform):
+    async def request_withdrawal(self, s, customer_id, method, amount_kop, request_key):
+        made = await super().request_withdrawal(s, customer_id, method, amount_kop, request_key)
+        shop = self._shop(s)
+        shop.sent.append(Sent("owner", f"again:{len(shop.sent)}", "withdrawal_requested"))
+        return made
+
+
+class SilentDecision(MemoryPlatform):
+    def _tell_customer(self, s, customer_id, request):
+        self._shop(s, "to_customer")
+
+
+class DecisionToldOnCancel(MemoryPlatform):
+    async def cancel_withdrawal(self, s, customer_id, withdrawal_id, request_key):
+        cancelled = await super().cancel_withdrawal(s, customer_id, withdrawal_id, request_key)
+        self._shop(s).sent.append(Sent(customer_id, "cancel:" + request_key, "Заявка отменена."))
+        return cancelled
+
+
+class NoticeOnlyOnFirstDecision(MemoryPlatform):
+    def owner_decides_withdrawal(self, s, withdrawal_id, action, reason):
+        before = self._shop(s).withdrawals.get(withdrawal_id)
+        if before is not None and before[1].status != "pending":
+            return self._decide(self._shop(s), withdrawal_id, action, reason)
+        return super().owner_decides_withdrawal(s, withdrawal_id, action, reason)
+
+
+class RepeatTellsAgain(MemoryPlatform):
+    def owner_decides_withdrawal(self, s, withdrawal_id, action, reason):
+        shop = self._shop(s)
+        repeat = shop.withdrawals[withdrawal_id][1].status != "pending"
+        decided = super().owner_decides_withdrawal(s, withdrawal_id, action, reason)
+        if repeat:
+            customer_id = shop.withdrawals[withdrawal_id][0]
+            shop.sent.append(Sent(customer_id, f"again:{len(shop.sent)}", "Решение по заявке."))
+        return decided
+
+
+class SilentCancel(MemoryPlatform):
+    def _tell_owner(self, shop, kind, request):
+        if kind != "withdrawal_cancelled":
+            super()._tell_owner(shop, kind, request)
+
+
 def _invoice_cap(limit):
     """`check_invoice_stars` with another cap."""
 
@@ -542,6 +611,19 @@ BROKEN = [
     (NoPendingCheck, R + "concurrent_withdrawals_hold_once", "len(made) == 1"),
     (NoMinimum, R + "withdrawal_needs_saved_details_and_the_minimum", "raises(InvalidInput)"),
     (AnyMethod, R + "only_enabled_methods_take_details", "raises(InvalidInput)"),
+    (
+        DisabledMethodWithoutCode,
+        R + "only_enabled_methods_take_details",
+        "withdrawal_method_disabled",
+    ),
+    (SilentRequest, R + "a_new_withdrawal_tells_the_owner_once", "== 1"),
+    (OwnerToldOnRefusal, R + "a_new_withdrawal_tells_the_owner_once", "a refused request"),
+    (OwnerToldOnEveryCall, R + "a_new_withdrawal_tells_the_owner_once", "== 1"),
+    (SilentDecision, R + "a_withdrawal_decision_tells_the_customer_once", "len(told) == 1"),
+    (DecisionToldOnCancel, R + "a_withdrawal_decision_tells_the_customer_once", "own cancel"),
+    (NoticeOnlyOnFirstDecision, R + "a_lost_decision_notice_is_sent_on_retry", "retried decision"),
+    (RepeatTellsAgain, R + "a_repeated_decision_tells_nothing_new", "told the customer again"),
+    (SilentCancel, R + "a_cancelled_withdrawal_tells_the_owner", "== 1"),
     (PayoutIgnoresSwitch, R + "leftovers_stay_withdrawable_with_withdrawal_off", "payout =="),
     (StarsOrderUncapped, P + "a_stars_order_fits_one_telegram_invoice", "raises(Conflict)"),
     (StarsOrderCapTooLow, P + "a_stars_order_fits_one_telegram_invoice", "was refused"),

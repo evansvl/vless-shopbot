@@ -31,8 +31,9 @@ from ...money.referrals import (
     withdrawal_hold,
 )
 from ...payout_details import payout_hint
+from ...render import withdrawal_notice
 from .ledgers import Ledgers
-from .state import ShopState
+from .state import Sent, ShopState
 
 
 class ReferralPorts(Ledgers):
@@ -79,7 +80,7 @@ class ReferralPorts(Ledgers):
         shop = self._shop(s, "save_payout_details")
         self._customer(shop, customer_id)
         if method not in shop.settings.referrals.withdrawal.methods:
-            raise InvalidInput("Этот способ вывода недоступен.")
+            raise InvalidInput("Этот способ вывода недоступен.", "withdrawal_method_disabled")
         hint = payout_hint(method, details)
         updated: datetime = self._now
         shop.payout[(customer_id, method)] = (details, hint, updated)
@@ -133,6 +134,7 @@ class ReferralPorts(Ledgers):
             )
             self._write_journal(shop, [hold])
             shop.withdrawals[request.id] = (customer_id, request)
+            self._tell_owner(shop, "withdrawal_requested", request)
             return request
 
         return self._once(shop, "request_withdrawal", request_key, make)
@@ -148,7 +150,9 @@ class ReferralPorts(Ledgers):
             row = shop.withdrawals.get(withdrawal_id)
             if row is None or row[0] != customer_id:
                 raise NotFound("Заявка не найдена.")
-            return self._decide(shop, withdrawal_id, "cancel", None)
+            cancelled = self._decide(shop, withdrawal_id, "cancel", None)
+            self._tell_owner(shop, "withdrawal_cancelled", cancelled)
+            return cancelled
 
         return self._once(shop, "cancel_withdrawal", request_key, make)
 
@@ -191,7 +195,10 @@ class ReferralPorts(Ledgers):
             withdrawal_id=withdrawal_id,
             amount_kop=request.amount_kop,
             reason=reason,
+            decided_reason=request.reason,
         )
+        if decision.repeat:
+            return request
         decided = replace(
             request,
             status=decision.status,
@@ -209,7 +216,27 @@ class ReferralPorts(Ledgers):
         shop = self._shop(s)
         if withdrawal_id not in shop.withdrawals:
             raise NotFound("Заявка не найдена.")
-        return self._decide(shop, withdrawal_id, action, reason)
+        decided = self._decide(shop, withdrawal_id, action, reason)
+        self._tell_customer(s, shop.withdrawals[withdrawal_id][0], decided)
+        return decided
+
+    def _tell_owner(self, shop: ShopState, kind: str, request: WithdrawalRequest) -> None:
+        """The owner event of a request, queued with the change itself (spec 4.14)."""
+        key = f"{kind}:{request.id}"
+        self._once(shop, "to_owner", key, lambda: shop.sent.append(Sent("owner", key, kind)))
+
+    def _tell_customer(self, s: ShopScope, customer_id: str, request: WithdrawalRequest) -> None:
+        """The decision's notice, once per request; it may fail after the decision (`fail_next`
+        of `to_customer`), and the owner's retry of the same decision sends it."""
+        shop = self._shop(s, "to_customer")
+        key = f"withdrawal_decided:{request.id}"
+        message = withdrawal_notice(shop.settings, request)
+        self._once(
+            shop,
+            "to_customer",
+            key,
+            lambda: shop.sent.append(Sent(customer_id, key, message.text)),
+        )
 
     def owner_annuls(
         self, s: ShopScope, payment_id: str, customer_id: str, level: int, comment: str

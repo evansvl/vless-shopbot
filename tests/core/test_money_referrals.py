@@ -69,9 +69,15 @@ def _hold(**overrides):
     return withdrawal_hold(**args)
 
 
-def _decide(status, action, reason=None):
+def _decide(status, action, reason=None, decided_reason=None):
     return decide_withdrawal(
-        status, action, customer_id="u1", withdrawal_id="w1", amount_kop=20_000, reason=reason
+        status,
+        action,
+        customer_id="u1",
+        withdrawal_id="w1",
+        amount_kop=20_000,
+        reason=reason,
+        decided_reason=decided_reason,
     )
 
 
@@ -619,11 +625,64 @@ def test_reject_needs_a_reason():
         _decide("pending", "reject", reason="  ")
 
 
+_REPEATS = {("paid", "paid"), ("rejected", "reject")}
+
+
 @pytest.mark.parametrize("status", ["paid", "rejected", "cancelled"])
 @pytest.mark.parametrize("action", ["paid", "reject", "cancel"])
 def test_only_pending_moves(status, action):
+    if (status, action) in _REPEATS:
+        return
     with pytest.raises(Stale):
-        _decide(status, action, reason="r")
+        _decide(status, action, reason="r", decided_reason="r")
+
+
+def test_the_owner_repeating_a_decision_gets_it_back_without_an_entry():
+    """A retried «Выплачено» or «Отказ» returns the decision: its notice may be sent again."""
+    paid = _decide("paid", "paid")
+    assert (paid.status, paid.entry, paid.repeat) == ("paid", None, True)
+    rejected = _decide(
+        "rejected",
+        "reject",
+        reason=" Реквизиты не совпадают ",
+        decided_reason=("Реквизиты не совпадают"),
+    )
+    assert (rejected.status, rejected.entry, rejected.repeat) == ("rejected", None, True)
+    assert not _decide("pending", "paid").repeat
+
+
+def test_a_rejection_repeated_with_another_reason_is_stale():
+    with pytest.raises(Stale):
+        _decide(
+            "rejected", "reject", reason="Другая причина", decided_reason="Реквизиты не совпадают"
+        )
+    with pytest.raises(Stale):
+        _decide("rejected", "reject", reason="  ", decided_reason="Реквизиты не совпадают")
+
+
+def test_the_customer_cancelling_a_closed_request_is_stale():
+    with pytest.raises(Stale):
+        _decide("cancelled", "cancel")
+
+
+@given(
+    status=st.sampled_from(["pending", "paid", "rejected", "cancelled"]),
+    action=st.sampled_from(["paid", "reject", "cancel"]),
+    reason=st.sampled_from(["Причина", " Причина ", "Другая", ""]),
+)
+def test_a_decision_moves_once_and_repeats_write_nothing(status, action, reason):
+    decided_reason = "Причина" if status == "rejected" else None
+    try:
+        decision = _decide(status, action, reason=reason, decided_reason=decided_reason)
+    except (Stale, InvalidInput):
+        return
+    if status == "pending":
+        assert not decision.repeat
+        assert (decision.entry is None) == (action == "paid")
+        return
+    assert decision.repeat and decision.entry is None and decision.status == status
+    assert action != "cancel"
+    assert action != "reject" or reason.strip() == decided_reason
 
 
 # Flags for the owner (spec 4.14)
@@ -1040,9 +1099,13 @@ class ReferralMachine(RuleBasedStateMachine):
                 withdrawal_id=withdrawal_id,
                 amount_kop=amount,
                 reason="нарушение",
+                decided_reason="нарушение" if self.status[withdrawal_id] == "rejected" else None,
             )
         except Stale:
             assert self.status[withdrawal_id] != "pending"
+            return
+        if decision.repeat:
+            assert decision.entry is None and decision.status == self.status[withdrawal_id]
             return
         if decision.entry is not None:
             assert self._write([decision.entry]) == (decision.entry,)
