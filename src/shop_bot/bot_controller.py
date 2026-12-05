@@ -215,7 +215,9 @@ class BotController:
                     if not removed:
                         raise RuntimeError("telegram_webhook_removal_failed")
                 except Exception as error:
-                    log.error("operation=webhook_delete bot=%s error_type=%s", name, type(error).__name__)
+                    log.error(
+                        "operation=webhook_delete bot=%s error_type=%s", name, type(error).__name__
+                    )
                     return {
                         "status": "error",
                         "message": "Не удалось отключить webhook в Telegram. Бот оставлен запущенным.",

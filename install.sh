@@ -127,10 +127,10 @@ if [[ "$web_port" == 1488 ]]; then
     mv -- "$env_temp" .env
     web_port=3002
 fi
-[[ "$web_port" =~ ^[0-9]{1,5}$ ]] && (( 10#$web_port >= 1 && 10#$web_port <= 65535 )) || {
+if ! [[ "$web_port" =~ ^[0-9]{1,5}$ ]] || (( 10#$web_port < 1 || 10#$web_port > 65535 )); then
     echo 'WEB_PORT должен быть числом от 1 до 65535.' >&2
     exit 1
-}
+fi
 
 if [[ -f .proxy-setup-pending ]]; then
     shop_domain=$(sed -n 's|^APPLICATION_URL=https://||p' .env)

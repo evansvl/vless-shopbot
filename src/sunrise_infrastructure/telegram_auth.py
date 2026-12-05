@@ -124,10 +124,7 @@ class TelegramAuth:
     @property
     def deep_link_enabled(self):
         username = self.settings.telegram_bot_username or ""
-        return bool(
-            self.miniapp_enabled
-            and re.fullmatch(r"[A-Za-z0-9_]{5,32}", username)
-        )
+        return bool(self.miniapp_enabled and re.fullmatch(r"[A-Za-z0-9_]{5,32}", username))
 
     def _recipients(self):
         values = set(filter(None, (x.strip() for x in self.settings.test_telegram_recipients.split(","))))
@@ -308,9 +305,8 @@ class TelegramAuth:
         _, _, flow = self._deep_link_flow(token)
         if not flow:
             return {"status": "expired"}
-        if (
-            not isinstance(browser, str)
-            or not hmac.compare_digest(flow.get("browser_hash", ""), digest(browser))
+        if not isinstance(browser, str) or not hmac.compare_digest(
+            flow.get("browser_hash", ""), digest(browser)
         ):
             raise invalid_telegram()
         return {"status": flow.get("status", "expired"), "code": flow.get("code")}

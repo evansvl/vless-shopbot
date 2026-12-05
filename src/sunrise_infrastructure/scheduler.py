@@ -277,11 +277,14 @@ class Scheduler:
                 return 0
             key = renewal_reminders.dedupe_key(sub.id, expiry, stage)
             if session.scalar(
-                select(Notification.id).where(Notification.account_id == account.id, Notification.event_key == key)
+                select(Notification.id).where(
+                    Notification.account_id == account.id, Notification.event_key == key
+                )
             ):
                 return 0
             if quote and (
-                quote.get("subscription_id") not in {None, sub.id} or quote.get("action") not in {None, "renew"}
+                quote.get("subscription_id") not in {None, sub.id}
+                or quote.get("action") not in {None, "renew"}
             ):
                 quote = None
             # The text names only the near-expiry discount the frozen quote actually applied.
@@ -316,7 +319,9 @@ class Scheduler:
                 title,
                 body,
                 target="/#subscriptions",
-                actions=[SubscriptionEngagement.action(sid, "renew", "Продлить", quote["id"] if quote else None)],
+                actions=[
+                    SubscriptionEngagement.action(sid, "renew", "Продлить", quote["id"] if quote else None)
+                ],
             )
             return 1
 

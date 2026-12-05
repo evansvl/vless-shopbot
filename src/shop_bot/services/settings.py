@@ -236,7 +236,9 @@ def save_settings(form):
         if "panel_login" in values and not values["panel_login"]:
             raise ValueError
     except (ValueError, TypeError, ArithmeticError):
-        raise ServiceError("Проверьте URL, идентификаторы, числовые настройки и тексты сообщений.") from None
+        raise ServiceError(
+            "Проверьте URL, идентификаторы, числовые настройки и тексты сообщений."
+        ) from None
     if form.get("panel_password"):
         if len(form["panel_password"]) < 12:
             raise ServiceError("Пароль должен содержать не менее 12 символов.")

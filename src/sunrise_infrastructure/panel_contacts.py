@@ -345,9 +345,9 @@ class PanelContactSync:
                             from .provisioning import Provisioning
 
                             try:
-                                _, sub, job = Provisioning(self.db, self.panel, self.commerce)._production_rows(
-                                    session, jid, sid, owner
-                                )
+                                _, sub, job = Provisioning(
+                                    self.db, self.panel, self.commerce
+                                )._production_rows(session, jid, sid, owner)
                             except (PanelReview, DomainError):
                                 return self._postpone(session, jid)
                             if (

@@ -383,7 +383,10 @@ def test_readme_turns_deletion_off_with_a_value_the_old_code_accepts():
     value = re.search(r"'(\{.*?\})'", off[0]).group(1)
     import json
 
-    assert json.loads(value) == {"enabled": False, "days_after_expiry": 7}  # early branch builds: Literal[7]
+    assert json.loads(value) == {
+        "enabled": False,
+        "days_after_expiry": 7,
+    }  # early branch builds: Literal[7]
     assert RetentionPolicy.model_validate(json.loads(value)).deletes is False
 
 

@@ -393,7 +393,9 @@ class DeferredArchiveOwnerNotices:
                     return 0
                 self.policy.require_current(session)
                 if instant(state.deleted_at) < now() - STALE_OWNER_NOTICE:
-                    row.value = state.model_copy(update={"owner_intent_id": STALE_OWNER_NOTICE_ID}).model_dump()
+                    row.value = state.model_copy(
+                        update={"owner_intent_id": STALE_OWNER_NOTICE_ID}
+                    ).model_dump()
                     session.flush()
                     return STALE_OWNER_NOTICE_ID
                 state = owner_deletion_intent_in(session, self.notifications, owner, state)

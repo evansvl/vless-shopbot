@@ -194,9 +194,7 @@ class Runtime:
                 minimum = "0.01"
             version = max(
                 1,
-                previous.get("version", 1)
-                if type(previous.get("version", 1)) is int
-                else 1,
+                previous.get("version", 1) if type(previous.get("version", 1)) is int else 1,
             )
             value = {
                 "version": version,

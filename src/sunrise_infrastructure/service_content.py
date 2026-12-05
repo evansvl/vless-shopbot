@@ -17,6 +17,7 @@ def help_center(settings, custom_content, discounts=None, periods=None):
     def message(key, fallback):
         value = messages.get(key)
         return value.strip() if isinstance(value, str) and value.strip() else fallback
+
     discounts = discounts or {}
     period_discounts = "; ".join(
         f"{p['months']} мес. — {p['discount_percent']}%"

@@ -504,7 +504,10 @@ class BotApplication:
             ]
         body = messages.get("legal") or copy.LEGAL_BODY
         if legal.get("draft"):
-            body = "⚠️ Сейчас опубликованы тестовые заглушки. Их нужно заменить утверждёнными документами перед публичным запуском.\n\n" + body
+            body = (
+                "⚠️ Сейчас опубликованы тестовые заглушки. Их нужно заменить утверждёнными документами перед публичным запуском.\n\n"
+                + body
+            )
         await self.presenter.show(
             uid,
             card(
@@ -537,7 +540,11 @@ class BotApplication:
             return await message.answer(public or "Запрос входа истёк. Вернитесь на сайт и создайте новый.")
         keyboard = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="Подтвердить вход", callback_data="cabinet_login:approve:" + token)]
+                [
+                    InlineKeyboardButton(
+                        text="Подтвердить вход", callback_data="cabinet_login:approve:" + token
+                    )
+                ]
             ]
         )
         return await message.answer(
@@ -562,13 +569,17 @@ class BotApplication:
             except Exception as error:
                 public = getattr(error, "message", None) if type(error).__name__ == "DomainError" else None
                 try:
-                    await callback.answer(public or "Не удалось подтвердить вход. Попробуйте ещё раз.", show_alert=True)
+                    await callback.answer(
+                        public or "Не удалось подтвердить вход. Попробуйте ещё раз.", show_alert=True
+                    )
                 except TelegramAPIError:
                     pass
                 return
             if not approved:
                 try:
-                    await callback.answer("Запрос уже подтверждён или истёк. Создайте новый.", show_alert=True)
+                    await callback.answer(
+                        "Запрос уже подтверждён или истёк. Создайте новый.", show_alert=True
+                    )
                 except TelegramAPIError:
                     pass
                 return
@@ -718,9 +729,7 @@ class BotApplication:
             or str(callback.message.chat.id) != uid
         ):
             return
-        web_login = re.fullmatch(
-            r"cabinet_login:approve:([A-Za-z0-9_-]{32,64})", callback.data or ""
-        )
+        web_login = re.fullmatch(r"cabinet_login:approve:([A-Za-z0-9_-]{32,64})", callback.data or "")
         if web_login:
             return await self.approve_web_login_callback(callback, web_login[1])
         item = self.callback_action(callback.data, uid)
@@ -2019,10 +2028,9 @@ class BotApplication:
                         ],
                     }
                 )
-            elif (
-                (order.get("payment_method") or {}).get("id") == "telegram_stars"
-                and order["status"] == "awaiting_payment"
-            ):
+            elif (order.get("payment_method") or {}).get("id") == "telegram_stars" and order[
+                "status"
+            ] == "awaiting_payment":
                 stars = order.get("provider_amount")
                 amount_line = f"К оплате: {stars} ⭐. " if stars else ""
                 nodes.append(

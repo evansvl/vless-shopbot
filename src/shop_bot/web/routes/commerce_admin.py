@@ -2,7 +2,6 @@
 
 import json
 from datetime import UTC, datetime
-from urllib.parse import urlsplit
 
 from flask import flash, redirect, render_template, request, url_for
 
@@ -56,9 +55,7 @@ def register(app, controller):
         )
         existing = {item["document_type"]: item for item in editor["documents"]}
         defaults = {item["document_type"]: item for item in placeholder_docs}
-        documents = {
-            kind: existing.get(kind, defaults[kind]) for kind in ("offer", "privacy")
-        }
+        documents = {kind: existing.get(kind, defaults[kind]) for kind in ("offer", "privacy")}
         contents = editor["contents"]
         if not editor["configured"]:
             contents = placeholder_contents
@@ -200,12 +197,19 @@ def register(app, controller):
                     values["reward_days"] = int(request.form.get("reward_days", "0"))
                     values["product_id"] = product_id
                 runtime.admin.save_bot_promo(
-                    actor, values, request.form.get("reason", ""),
+                    actor,
+                    values,
+                    request.form.get("reason", ""),
                 )
                 flash("Промокод сохранён.", "success")
                 return redirect(url_for("promocodes_page"))
             except (DomainError, ValueError) as error:
-                flash(error.message if isinstance(error, DomainError) else "Проверьте срок и количество активаций.", "danger")
+                flash(
+                    error.message
+                    if isinstance(error, DomainError)
+                    else "Проверьте срок и количество активаций.",
+                    "danger",
+                )
         try:
             promos = runtime.admin.bot_promos(actor)
         except DomainError as error:
@@ -224,11 +228,8 @@ def register(app, controller):
     def delete_promocode_route(code):
         try:
             runtime = _configured_runtime()
-            runtime.admin.delete_bot_promo(
-                _actor(runtime), code, request.form.get("reason", "")
-            )
+            runtime.admin.delete_bot_promo(_actor(runtime), code, request.form.get("reason", ""))
             flash("Промокод отключён. История его применений сохранена.", "success")
         except (DomainError, ServiceError) as error:
             flash(error.message if isinstance(error, DomainError) else str(error), "danger")
         return redirect(url_for("promocodes_page"))
-

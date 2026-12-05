@@ -305,9 +305,7 @@ class Provisioning:
                     "environment": "live",
                     "binding": binding,
                     "connection_url": None,
-                    "naming": named["naming"]
-                    if named
-                    else {"version": 1, "prefix": prefix, "sequence": 1},
+                    "naming": named["naming"] if named else {"version": 1, "prefix": prefix, "sequence": 1},
                     "creation_contacts": profile_contacts(account),
                     **({"creation_extras": named["extras"]} if named else {}),
                 },

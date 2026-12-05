@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 from markupsafe import Markup
 from sqlalchemy import func, select
-from sunrise_core.errors import DomainError
 from sunrise_core.content import validate_content
+from sunrise_core.errors import DomainError
 
 from .db import Account, Audit, LegalConsent, Setting
 
@@ -56,28 +56,86 @@ def placeholder_legal_configuration(base_url):
     ]
     contents = {
         "offer": [
-            {"type": "heading", "level": 1, "children": [{"type": "text", "text": "ТЕСТОВАЯ ЗАГЛУШКА — заменить до публикации"}]},
-            {"type": "paragraph", "children": [{"type": "bold", "children": [{"type": "text", "text": "Это демонстрационный макет, а не пользовательское соглашение."}]}, {"type": "text", "text": " Он не устанавливает договорных условий. Замените весь текст и номер версии на утверждённый документ перед публичным использованием сервиса."}]},
-            {"type": "heading", "level": 2, "children": [{"type": "text", "text": "Сведения для заполнения"}]},
-            {"type": "list", "ordered": False, "items": [
-                [{"type": "text", "text": "Наименование и реквизиты исполнителя"}],
-                [{"type": "text", "text": "Описание услуги и порядок предоставления доступа"}],
-                [{"type": "text", "text": "Стоимость, способы оплаты и правила возврата"}],
-                [{"type": "text", "text": "Срок действия и порядок изменения условий"}],
-                [{"type": "text", "text": "Контакты для обращений и претензий"}],
-            ]},
+            {
+                "type": "heading",
+                "level": 1,
+                "children": [{"type": "text", "text": "ТЕСТОВАЯ ЗАГЛУШКА — заменить до публикации"}],
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "bold",
+                        "children": [
+                            {
+                                "type": "text",
+                                "text": "Это демонстрационный макет, а не пользовательское соглашение.",
+                            }
+                        ],
+                    },
+                    {
+                        "type": "text",
+                        "text": " Он не устанавливает договорных условий. Замените весь текст и номер версии на утверждённый документ перед публичным использованием сервиса.",
+                    },
+                ],
+            },
+            {
+                "type": "heading",
+                "level": 2,
+                "children": [{"type": "text", "text": "Сведения для заполнения"}],
+            },
+            {
+                "type": "list",
+                "ordered": False,
+                "items": [
+                    [{"type": "text", "text": "Наименование и реквизиты исполнителя"}],
+                    [{"type": "text", "text": "Описание услуги и порядок предоставления доступа"}],
+                    [{"type": "text", "text": "Стоимость, способы оплаты и правила возврата"}],
+                    [{"type": "text", "text": "Срок действия и порядок изменения условий"}],
+                    [{"type": "text", "text": "Контакты для обращений и претензий"}],
+                ],
+            },
         ],
         "privacy": [
-            {"type": "heading", "level": 1, "children": [{"type": "text", "text": "ТЕСТОВАЯ ЗАГЛУШКА — заменить до публикации"}]},
-            {"type": "paragraph", "children": [{"type": "bold", "children": [{"type": "text", "text": "Это демонстрационный макет, а не политика конфиденциальности."}]}, {"type": "text", "text": " Он не описывает фактическую обработку персональных данных и не предназначен для публичного использования. Замените весь текст и номер версии на утверждённый документ."}]},
-            {"type": "heading", "level": 2, "children": [{"type": "text", "text": "Сведения для заполнения"}]},
-            {"type": "list", "ordered": False, "items": [
-                [{"type": "text", "text": "Оператор и его контактные данные"}],
-                [{"type": "text", "text": "Какие данные собираются и из каких источников"}],
-                [{"type": "text", "text": "Цели, основания и сроки обработки"}],
-                [{"type": "text", "text": "Получатели данных, меры защиты и права пользователей"}],
-                [{"type": "text", "text": "Порядок отзыва согласия и направления запросов"}],
-            ]},
+            {
+                "type": "heading",
+                "level": 1,
+                "children": [{"type": "text", "text": "ТЕСТОВАЯ ЗАГЛУШКА — заменить до публикации"}],
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "bold",
+                        "children": [
+                            {
+                                "type": "text",
+                                "text": "Это демонстрационный макет, а не политика конфиденциальности.",
+                            }
+                        ],
+                    },
+                    {
+                        "type": "text",
+                        "text": " Он не описывает фактическую обработку персональных данных и не предназначен для публичного использования. Замените весь текст и номер версии на утверждённый документ.",
+                    },
+                ],
+            },
+            {
+                "type": "heading",
+                "level": 2,
+                "children": [{"type": "text", "text": "Сведения для заполнения"}],
+            },
+            {
+                "type": "list",
+                "ordered": False,
+                "items": [
+                    [{"type": "text", "text": "Оператор и его контактные данные"}],
+                    [{"type": "text", "text": "Какие данные собираются и из каких источников"}],
+                    [{"type": "text", "text": "Цели, основания и сроки обработки"}],
+                    [{"type": "text", "text": "Получатели данных, меры защиты и права пользователей"}],
+                    [{"type": "text", "text": "Порядок отзыва согласия и направления запросов"}],
+                ],
+            },
         ],
     }
     return documents, contents
@@ -98,20 +156,42 @@ def render_legal_html(nodes):
             elif kind == "br":
                 output.append("<br>")
             elif kind in {"bold", "italic", "underline", "code", "quote", "paragraph"}:
-                tag = {"bold": "strong", "italic": "em", "underline": "u", "code": "code", "quote": "blockquote", "paragraph": "p"}[kind]
+                tag = {
+                    "bold": "strong",
+                    "italic": "em",
+                    "underline": "u",
+                    "code": "code",
+                    "quote": "blockquote",
+                    "paragraph": "p",
+                }[kind]
                 output.append(f"<{tag}>{render(node['children'])}</{tag}>")
             elif kind == "heading":
                 level = node.get("level", 3)
                 output.append(f"<h{level}>{render(node['children'])}</h{level}>")
             elif kind == "link":
-                output.append(f'<a href="{escape(node["href"], quote=True)}" rel="noopener noreferrer">{render(node["children"])}</a>')
+                output.append(
+                    f'<a href="{escape(node["href"], quote=True)}" rel="noopener noreferrer">{render(node["children"])}</a>'
+                )
             elif kind == "list":
                 tag = "ol" if node.get("ordered") else "ul"
-                output.append(f"<{tag}>" + "".join("<li>" + render(item) + "</li>" for item in node["items"]) + f"</{tag}>")
+                output.append(
+                    f"<{tag}>"
+                    + "".join("<li>" + render(item) + "</li>" for item in node["items"])
+                    + f"</{tag}>"
+                )
             elif kind == "table":
-                output.append("<div class=\"legal-table-scroll\"><table><tbody>" + "".join("<tr>" + "".join("<td>" + render(cell) + "</td>" for cell in row) + "</tr>" for row in node["rows"]) + "</tbody></table></div>")
+                output.append(
+                    '<div class="legal-table-scroll"><table><tbody>'
+                    + "".join(
+                        "<tr>" + "".join("<td>" + render(cell) + "</td>" for cell in row) + "</tr>"
+                        for row in node["rows"]
+                    )
+                    + "</tbody></table></div>"
+                )
             elif kind == "details":
-                output.append(f"<details><summary>{escape(node['title'])}</summary>{render(node['children'])}</details>")
+                output.append(
+                    f"<details><summary>{escape(node['title'])}</summary>{render(node['children'])}</details>"
+                )
         return "".join(output)
 
     return Markup(render(nodes))
@@ -184,7 +264,9 @@ class Legal:
         fingerprint = {
             "documents": documents,
             "contents": {
-                key: hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                key: hashlib.sha256(
+                    json.dumps(value, sort_keys=True, ensure_ascii=False).encode()
+                ).hexdigest()
                 for key, value in contents.items()
             },
         }
@@ -208,9 +290,11 @@ class Legal:
         with self.db.transaction() as session:
             state = self.current(session)
             _, contents = self._stored(session)
-            document = next(
-                (item for item in state["documents"] if item["document_type"] == kind), None
-            ) if state["configured"] else None
+            document = (
+                next((item for item in state["documents"] if item["document_type"] == kind), None)
+                if state["configured"]
+                else None
+            )
             return state, document, contents.get(kind, [])
 
     def public(self):
@@ -218,7 +302,15 @@ class Legal:
             return self.current(s)
 
     def configure(
-        self, actor, documents, reason, *, contents=None, only_if_missing=False, partial=False, expected_revision=None
+        self,
+        actor,
+        documents,
+        reason,
+        *,
+        contents=None,
+        only_if_missing=False,
+        partial=False,
+        expected_revision=None,
     ):
         if not partial:
             documents = validate_documents(documents)
@@ -237,7 +329,11 @@ class Legal:
             old_documents, old_contents = self._stored(s)
             if contents is not None:
                 if partial:
-                    if not isinstance(contents, dict) or len(contents) != 1 or next(iter(contents), None) not in {"offer", "privacy"}:
+                    if (
+                        not isinstance(contents, dict)
+                        or len(contents) != 1
+                        or next(iter(contents), None) not in {"offer", "privacy"}
+                    ):
                         raise DomainError("legal_contents_invalid", "Проверьте содержимое документа.", 400)
                     old_contents.update(contents)
                     contents = old_contents
@@ -255,7 +351,9 @@ class Legal:
                 documents = validate_documents(
                     [d for d in before["documents"] if d["document_type"] != kind] + documents
                 )
-            previous_by_kind = {item["document_type"]: item for item in old_documents if isinstance(item, dict)}
+            previous_by_kind = {
+                item["document_type"]: item for item in old_documents if isinstance(item, dict)
+            }
             next_by_kind = {item["document_type"]: item for item in documents}
             for kind in ("offer", "privacy"):
                 if (
@@ -279,13 +377,17 @@ class Legal:
             after = self.current(s)
             before_audit = before | {
                 "content_sha256": {
-                    key: hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                    key: hashlib.sha256(
+                        json.dumps(value, sort_keys=True, ensure_ascii=False).encode()
+                    ).hexdigest()
                     for key, value in old_contents.items()
                 }
             }
             after_audit = after | {
                 "content_sha256": {
-                    key: hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                    key: hashlib.sha256(
+                        json.dumps(value, sort_keys=True, ensure_ascii=False).encode()
+                    ).hexdigest()
                     for key, value in contents.items()
                 }
             }

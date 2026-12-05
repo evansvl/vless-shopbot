@@ -150,7 +150,11 @@ def _catalog_data(catalog):
 
 
 def _safe_https(value):
-    if not isinstance(value, str) or not value or any(ord(char) <= 32 or ord(char) == 127 for char in value):
+    if (
+        not isinstance(value, str)
+        or not value
+        or any(ord(char) <= 32 or ord(char) == 127 for char in value)
+    ):
         return None
     try:
         parts = urlsplit(value)
@@ -185,7 +189,9 @@ def _order_history(runtime, account_id):
                 "amount": str(order.amount),
                 "currency": order.currency,
                 "status": order.status,
-                "provider": checkout.provider if checkout else (quote.snapshot.get("payment_method") or {}).get("id"),
+                "provider": checkout.provider
+                if checkout
+                else (quote.snapshot.get("payment_method") or {}).get("id"),
                 "checkout_state": checkout.state if checkout else None,
                 "checkout_url": _safe_https(checkout.url) if checkout else None,
                 "created_at": order.created_at.isoformat() if order.created_at else None,
@@ -238,7 +244,11 @@ def register(app, csrf):
     # checked against X-Cabinet-CSRF.
     @app.before_request
     def cabinet_api_json_only():
-        if request.path.startswith("/cabinet/api/") and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if request.path.startswith("/cabinet/api/") and request.method not in {
+            "GET",
+            "HEAD",
+            "OPTIONS",
+        }:
             if not request.is_json:
                 return jsonify(error="Обновите кабинет и повторите действие."), 415
         return None
@@ -288,7 +298,9 @@ def register(app, csrf):
             documents=body.get("documents"),
             browser_label="Telegram Mini App",
         )
-        response = make_response(jsonify(account=result["account"], csrf_token=result["csrf_token"]))
+        response = make_response(
+            jsonify(account=result["account"], csrf_token=result["csrf_token"])
+        )
         _set_cookie(response, runtime, COOKIE_NAME, token, COOKIE_TTL)
         return response
 
@@ -319,9 +331,7 @@ def register(app, csrf):
     @_api
     def cabinet_auth_deep_link():
         runtime = _runtime()
-        flow = TelegramAuth(runtime.accounts).begin_deep_link(
-            request.remote_addr or "0.0.0.0"
-        )
+        flow = TelegramAuth(runtime.accounts).begin_deep_link(request.remote_addr or "0.0.0.0")
         response = make_response(
             jsonify(
                 token=flow["token"],
@@ -358,7 +368,9 @@ def register(app, csrf):
             documents=body.get("documents"),
             browser_label="Telegram Web",
         )
-        response = make_response(jsonify(account=result["account"], csrf_token=result["csrf_token"]))
+        response = make_response(
+            jsonify(account=result["account"], csrf_token=result["csrf_token"])
+        )
         _set_cookie(response, runtime, COOKIE_NAME, token, COOKIE_TTL)
         _delete_cookie(response, runtime, FLOW_COOKIE_NAME)
         return response

@@ -20,7 +20,8 @@ class Membership(BaseMiddleware):
             r"cabinet_login:approve:[A-Za-z0-9_-]{32,64}", event.data or ""
         )
         auth_start = not isinstance(event, CallbackQuery) and re.fullmatch(
-            r"/start(?:@\w+)? web_[A-Za-z0-9_-]{32,64}", (getattr(event, "text", None) or "").strip()
+            r"/start(?:@\w+)? web_[A-Za-z0-9_-]{32,64}",
+            (getattr(event, "text", None) or "").strip(),
         )
         if auth_callback or auth_start:
             return await handler(event, data)

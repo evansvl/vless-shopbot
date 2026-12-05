@@ -118,9 +118,7 @@ def _render(row, *, check_stale=True):
             "cryptobot": "CryptoBot",
             "heleket": "Heleket",
             "telegram_stars": "Telegram Stars",
-        }.get(
-            data["provider"], data["provider"]
-        )
+        }.get(data["provider"], data["provider"])
         text = (
             f"📊 <b>Новая покупка!</b>\n\n"
             f"👤 Покупатель: @{escape(data['username'] or 'N/A')} (ID: <code>{data['user_id']}</code>)\n"

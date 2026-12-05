@@ -29,9 +29,7 @@ async def show_main_menu(message, edit_message=False):
         get_user_keys(message.chat.id), not (user and user["trial_used"]), is_admin(message.chat.id)
     )
     welcome = get_setting("bot_welcome_message")
-    text = "🏠 <b>Главное меню</b>\n\n" + (
-        html.quote(welcome) if welcome else "Выберите действие:"
-    )
+    text = "🏠 <b>Главное меню</b>\n\n" + (html.quote(welcome) if welcome else "Выберите действие:")
     if edit_message:
         try:
             await message.edit_text(text, reply_markup=markup)
