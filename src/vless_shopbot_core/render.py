@@ -54,18 +54,20 @@ def order_message(
     *,
     now: datetime,
     paid: str | None = None,
+    paid_text: str | None = None,
 ) -> Outgoing:
     """«Ваш заказ»: the state of the payment, the documents and what to do next.
 
     A pending link payment with `confirmation_url` shows «Оплатить» and «Проверить оплату»
     until `expires_at`; a pending stars payment says its invoice was sent. A recorded payment
     shows the text key `paid` (`order_paid_ready` by default, `order_paid_pending` while the
-    access is prepared) instead of the summary. Navigation rows are the caller's.
+    access is prepared) instead of the summary, or `paid_text` when the caller rendered it (a
+    topup: «Баланс пополнен на N»). Navigation rows are the caller's.
     """
     expired = payment.expires_at is not None and now >= payment.expires_at
     url = payment.confirmation_url if payment.status == "pending" and not expired else None
     if payment.status == "succeeded":
-        parts = [texts(paid or "order_paid_ready")]
+        parts = [paid_text if paid_text is not None else texts(paid or "order_paid_ready")]
     else:
         parts = [_summary(texts, payment, expired)]
     if legal is not None:

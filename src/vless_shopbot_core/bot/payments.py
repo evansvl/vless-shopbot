@@ -18,6 +18,9 @@
   (`stars_scan` or `stars_refund`, run by `vless_shopbot_core.jobs.run_job`) and the owner gets an alert with the payload and the
   charge, one per charge. Only if neither is stored does the update fail with
   `TemporaryFailure`, so Telegram repeats it. Other temporary errors are not caught either.
+- A topup of the main balance (row 3.10, `bot.balance`) is shown and paid the same way
+  (`present`); paid, it says «Баланс пополнен на N» with the credit of the ledger, and for
+  «Пополнить и оплатить» also the paid order, when the balance paid it (spec 4.13).
 - `/paysupport`: how to get money back, with the support ticket; `/terms` and `/privacy` show
   the «Документы» section (spec 8.6).
 """
@@ -55,6 +58,7 @@ from ..models import (
 from ..money.stars import CURRENCY, SCAN_DELAY, checkout_refusal, invoice_amount
 from ..render import CHECK_PAYMENT, order_message
 from . import ScreenDeps
+from .info import rub
 from .purchase import CHECKOUT
 from .start import show_documents
 from .support import await_ticket, contact_rows
@@ -95,6 +99,11 @@ async def on_checkout(query: CallbackQuery, ctx: UpdateContext, action: Action) 
         merchant_method=data.get("mm") if method == "merchant" else None,
     )
     payment = await ctx.backends.payments.open(ctx.scope, _customer_id(ctx), request)
+    await present(ctx, query, payment)
+
+
+async def present(ctx: UpdateContext, query: CallbackQuery, payment: Payment) -> None:
+    """A new order or topup: its link or its stars invoice, once (spec 4.5, 4.13)."""
     payment = await _with_link(ctx, query, payment)
     legal = await ctx.backends.legal.current(ctx.scope)
     await show_order(ctx, payment, legal)
@@ -118,9 +127,15 @@ async def show_order(
     *,
     settlement: Settlement | None = None,
 ) -> None:
-    paid = await _paid_state(ctx, payment, settlement) if payment.status == "succeeded" else None
+    paid = paid_text = None
+    if payment.status == "succeeded" and payment.kind == "topup":
+        paid_text = await _topup_paid(ctx, payment)
+    elif payment.status == "succeeded":
+        paid = await _paid_state(ctx, payment, settlement)
     timezone = ctx.settings.appearance.timezone
-    order = order_message(ctx.texts, timezone, payment, legal, now=ctx.now(), paid=paid)
+    order = order_message(
+        ctx.texts, timezone, payment, legal, now=ctx.now(), paid=paid, paid_text=paid_text
+    )
     await ctx.show(order.text, [*map(list, order.buttons), nav_row(ctx)])
 
 
@@ -153,6 +168,31 @@ async def _paid_state(ctx: UpdateContext, payment: Payment, settlement: Settleme
     return "order_paid_ready"
 
 
+async def _topup_paid(ctx: UpdateContext, topup: Payment) -> str:
+    """«Баланс пополнен на N» with the credit of the ledger, and the order of «Пополнить
+    и оплатить» when the balance paid it (spec 4.13)."""
+    page = await ctx.backends.balance.history(ctx.scope, _customer_id(ctx))
+    credit = next(
+        (
+            entry.amount_kop
+            for entry in page.entries
+            if entry.account == "balance" and entry.kind == "topup" and entry.payment_id == topup.id
+        ),
+        topup.amount_kop,
+    )
+    amount = rub(credit) if credit is not None else f"{topup.amount_stars} ⭐"
+    text = ctx.texts("topup_done", amount=amount)
+    if topup.then_pay_quote_id is None:
+        return text
+    for entry in page.entries:
+        if entry.account != "balance" or entry.kind != "charge" or entry.payment_id is None:
+            continue
+        order = await ctx.backends.payments.for_payer(ctx.scope, entry.payment_id, ctx.user.id)
+        if order is not None and order.quote_id == topup.then_pay_quote_id:
+            return f"{text}\n\n{ctx.texts(await _paid_state(ctx, order, None))}"
+    return text
+
+
 # Stars
 
 
@@ -160,7 +200,7 @@ async def send_invoice(ctx: UpdateContext, payment: Payment, legal: LegalSet | N
     """The Telegram Stars invoice of the payment, with the documents under it (spec 4.5, 8.6)."""
     texts = ctx.texts
     stars = invoice_amount(payment)
-    title = texts("stars_invoice_title")
+    title = texts("stars_topup_title" if payment.kind == "topup" else "stars_invoice_title")
     rows = [[InlineKeyboardButton(text=f"{texts('button_pay')} {stars} ⭐", pay=True)]]
     if legal is not None:
         for key, doc in (("terms", legal.terms), ("policy", legal.policy)):

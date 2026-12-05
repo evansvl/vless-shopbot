@@ -503,6 +503,13 @@ _CATALOG = (
         fit="brand",
     ),
     _plain(
+        "stars_topup_title",
+        "order",
+        "Название счёта пополнения в звёздах",
+        "Пополнение баланса",
+        limit=INVOICE_TITLE_LIMIT,
+    ),
+    _plain(
         "stars_invoice_description",
         "order",
         "Описание счёта в звёздах",
