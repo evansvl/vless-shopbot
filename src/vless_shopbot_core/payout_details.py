@@ -12,10 +12,13 @@ import re
 from .errors import InvalidInput
 from .models import PayoutMethod
 
-__all__ = ["BANK_HINT_LIMIT", "payout_hint"]
+__all__ = ["BANK_LIMIT", "payout_hint"]
 
-BANK_HINT_LIMIT = 32
-"""Longest bank name in an SBP hint; a longer one is cut with «…» (the details stay whole)."""
+BANK_LIMIT = 32
+"""Longest bank name of SBP details. The name goes into the hint in clear (spec 3.3), so it
+takes only letters, spaces, hyphens and dots: no digits, which could carry a card number."""
+_BANK = re.compile(r"(?=.*[^\W\d_])(?:[^\W\d_]|[ .-])+")
+_PHONE = re.compile(r"(\+7[0-9 ()-]{10,16})\s+(\S.*)")
 
 
 def _luhn(digits: str) -> bool:
@@ -34,23 +37,23 @@ def payout_hint(method: PayoutMethod, details: str) -> str:
     text = " ".join(details.split())
     if method == "card":
         digits = re.sub(r"[ -]", "", text)
-        if not (digits.isdigit() and 16 <= len(digits) <= 19 and _luhn(digits)):
+        if not (re.fullmatch(r"[0-9]{16,19}", digits) and _luhn(digits)):
             raise InvalidInput("Номер карты указан неверно.")
         return f"•••• {digits[-4:]}"
     if method == "sbp":
-        match = re.fullmatch(r"(\+7[\d ()-]{10,16})\s+(\S.*)", text)
-        phone = re.sub(r"\D", "", match.group(1)) if match else ""
+        match = _PHONE.fullmatch(text)
+        phone = re.sub(r"[^0-9]", "", match.group(1)) if match else ""
         if match is None or len(phone) != 11:
             raise InvalidInput("Укажите телефон в формате +7 и банк.")
         bank = match.group(2)
-        if len(bank) > BANK_HINT_LIMIT:
-            bank = bank[: BANK_HINT_LIMIT - 1] + "…"
+        if len(bank) > BANK_LIMIT or not _BANK.fullmatch(bank):
+            raise InvalidInput("Название банка: только буквы, пробел, дефис и точка.")
         return f"{bank}, •••• {phone[-4:]}"
     if method == "usdt_trc20":
         if not re.fullmatch(r"T[1-9A-HJ-NP-Za-km-z]{33}", text):
             raise InvalidInput("Адрес USDT TRC20 указан неверно.")
     elif method == "ton":
-        if not re.fullmatch(r"[A-Za-z0-9_-]{48}|-?\d:[0-9a-fA-F]{64}", text):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{48}|-?[0-9]:[0-9a-fA-F]{64}", text):
             raise InvalidInput("Адрес TON указан неверно.")
     else:
         raise InvalidInput("Такого способа вывода нет.")

@@ -13,8 +13,9 @@
 - «Привязать счёт» (`payout_methods`, then `payout_ask`): a method of `withdrawal.methods`, then
   the details in one message (spec 4.14 «Ввод реквизитов»). The conversation keeps only the
   method; the bot saves the details, then deletes the message with them. A refused message is
-  deleted too (`DELETE_REFUSED`, owner question Q6); a temporary failure deletes nothing, the
-  update is repeated. The details never reach logs, the conversation state, replies or keys.
+  deleted too (`DELETE_REFUSED`, owner question Q6), and so is the message of any other failure
+  but a temporary one, which deletes nothing: the update is repeated. A message the bot could not
+  delete is left to the customer with `payout_details_delete_self`. The details never reach logs, the conversation state, replies or keys.
 - «Вывести» (`withdraw`): a method with saved details and its minimum within the balance, the
   amount (`withdraw_amount`, «Вывести всё»), the confirm screen (`withdraw_confirm`, owner
   question Q3, `CONFIRM_FIRST`) with the account shown, then «Отправить заявку» (`withdraw_send`).
@@ -34,7 +35,14 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 
-from ..errors import Conflict, DomainError, InsufficientFunds, InvalidInput, NotFound, Stale
+from ..errors import (
+    Conflict,
+    InsufficientFunds,
+    InvalidInput,
+    NotFound,
+    Stale,
+    TemporaryFailure,
+)
 from ..look import EXTRA_ICONS
 from ..models import Button, PayoutDetailsHint, PayoutMethod, ReferralInfo, WithdrawalRequest
 from ..ports import Referrals
@@ -352,8 +360,8 @@ async def on_details(message: Message, ctx: UpdateContext) -> None:
     texts = ctx.texts
     if method is None:
         ctx.conversation.finish()
-        await _delete(ctx, message)
-        await show_section(ctx, back, texts("withdraw_method_off"))
+        kept = not await _delete(ctx, message)
+        await show_section(ctx, back, _kept(ctx, texts("withdraw_method_off"), kept))
         return
     try:
         hint = await _port(ctx).save_payout_details(
@@ -370,9 +378,13 @@ async def on_details(message: Message, ctx: UpdateContext) -> None:
         body = _kept(ctx, refused, kept)
         await ctx.send(card("referral_heading", texts("referral_title"), body), rows)
         return
-    except DomainError:
-        if DELETE_REFUSED:
-            await _delete(ctx, message)
+    except TemporaryFailure:
+        raise  # Telegram repeats the update; the repeat saves and deletes
+    except Exception:
+        # Whatever went wrong, the details must not stay in the chat behind an error screen.
+        if not await _delete(ctx, message):
+            body = texts("payout_details_delete_self")
+            await ctx.send(card("referral_heading", texts("referral_title"), body))
         raise
     ctx.conversation.finish()
     if await _delete(ctx, message):

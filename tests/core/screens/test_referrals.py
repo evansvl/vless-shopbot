@@ -16,9 +16,10 @@ from aiogram.methods import DeleteMessage
 from aiogram.types import User
 
 from vless_shopbot_core.callbacks import stable_callback
-from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_core.errors import Conflict, TemporaryFailure
 from vless_shopbot_core.models import TgUser
 from vless_shopbot_core.money.referrals import JournalEntry
+from vless_shopbot_core.payout_details import BANK_LIMIT
 from vless_shopbot_core.testing.contracts._support import withdraw
 from vless_shopbot_core.texts import render
 
@@ -670,7 +671,7 @@ async def test_a_long_bank_name_fits_the_button():
     world = await open_world(MemoryScreens(), Fixture())
     try:
         await details_prompt(world, "СБП")
-        await send(world, "+79000000001 " + "Пример " * 20 + "Банк")
+        await send(world, "+79000000001 " + "Б" * BANK_LIMIT)
         await press(world, "Привязать счёт")
         label = next(label for label in screen(world)[1] if label.startswith("СБП"))
         assert len(label) <= 64 and label.endswith("•••• 0001")
@@ -723,3 +724,55 @@ async def test_cancel_a_request():
 
 async def test_cancel_after_the_owner_decided():
     await cancel_after_the_owner_decided_flow(MemoryScreens())
+
+
+async def test_a_card_number_in_the_bank_name_is_refused_and_deleted():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world, "СБП")
+        update = message_update(world, "+7 900 000-00-01 Пример 4111111111111111")
+        await world.app.feed(world.bot, update)
+        assert deleted(world) == [update["message"]["message_id"]]
+        text = screen(world)[0]
+        assert render("payout_details_invalid", {"details": render("payout_hint_sbp")}) in text
+        assert await saved(world) == {}
+    finally:
+        await world.close()
+
+
+@pytest.mark.parametrize("error", [RuntimeError("boom"), Conflict("Пример.")])
+@pytest.mark.parametrize("deletable", [True, False])
+async def test_an_unexpected_failure_deletes_the_details_first(monkeypatch, error, deletable):
+    """Any failure but a temporary one: the message with the details goes before the error."""
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world)
+
+        async def fail(*args, **kwargs):
+            raise error
+
+        monkeypatch.setattr(world.backend.platform, "save_payout_details", fail)
+        if not deletable:
+            world.session.fail_delete = "Bad Request: message can't be deleted"
+        update = message_update(world, CARD)
+        await world.app.feed(world.bot, update)  # the middleware shows its error screen
+        assert deleted(world) == [update["message"]["message_id"]]
+        asked = [getattr(c, "text", "") for c in world.session.calls]
+        told = any(render("payout_details_delete_self") in t for t in asked if t)
+        assert told is not deletable
+    finally:
+        await world.close()
+
+
+async def test_a_switched_off_method_asks_to_delete_when_the_bot_cannot():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world)
+        await setting(world, "referrals.withdrawal.methods", "sbp")
+        world.session.fail_delete = "Bad Request: message can't be deleted"
+        await send(world, CARD)
+        text = screen(world)[0]
+        assert render("withdraw_method_off") in text
+        assert render("payout_details_delete_self") in text
+    finally:
+        await world.close()
