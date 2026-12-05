@@ -540,7 +540,9 @@ async def show_quote(ctx: UpdateContext, draft: Draft, quote: Quote) -> None:
         if legal is not None:
             # Plan 10.13 item 2: without documents the shop sells without the consent line
             parts.append(texts("checkout_legal"))
-        checkout: dict[str, Any] = {"q": quote.id, "m": draft.method}
+        # The request key makes a second tap of this button show the same order (row 3.5).
+        key = ctx.request_key(CHECKOUT)
+        checkout: dict[str, Any] = {"q": quote.id, "m": draft.method, "key": key}
         if draft.merchant is not None:
             checkout["mm"] = draft.merchant
         create = label("checkout", texts("button_create_order"))

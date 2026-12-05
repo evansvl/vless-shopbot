@@ -27,7 +27,7 @@ from .compare import (
 )
 from .fixture import Fixture, verify_seed
 from .runner import open_world, run_scenario
-from .scenarios import RENAMED, ROW_MODULES, SCENARIOS
+from .scenarios import RENAMED, ROW_MODULES, SCENARIOS, STAND_INS
 
 EXAMPLE = "main_menu_trial"
 
@@ -311,13 +311,17 @@ async def test_seeded_shop_has_the_snapshot_data(memory_screens):
 # Registry
 
 
+def _snapshot_label(value: str) -> str:
+    return STAND_INS.get(value) or RENAMED.get(value, value)
+
+
 def test_registry_covers_every_snapshot_with_the_same_steps():
     files = {path.stem for path in Path(SNAPSHOTS).glob("*.json")}
     assert set(SCENARIOS) == files
     for name, scenario in SCENARIOS.items():
         expected = [step["step"] for step in reference(name)["steps"]]
         labels = [
-            f"{kind}: {value.__name__ if kind == 'do' else RENAMED.get(value, value)}"
+            f"{kind}: {value.__name__ if kind == 'do' else _snapshot_label(value)}"
             for kind, value in scenario.steps
         ]
         assert labels == expected, name

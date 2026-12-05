@@ -73,6 +73,7 @@ SCREEN_MODULES: tuple[str, ...] = (
     "start",
     "subscriptions",
     "purchase",
+    "payments",
     "support",
     "info",
     "promo",

@@ -561,3 +561,206 @@ path = "steps[0].calls[1].text"
 row = "3.4"
 reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
 now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
+
+# --- checkout, checkout_paid, checkout_stars: un-pended by row 3.5 (order and payment screens)
+
+[[checkout]]
+path = "steps[0].calls[0].keyboard[4]"
+row = "3.6a"
+reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
+now = [{text = "💬 Поддержка", callback = "<callback>"}]
+
+[[checkout]]
+path = "steps[2].calls[1].text"
+row = "3.4"
+reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
+now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
+
+[[checkout]]
+path = "steps[3].calls[1].text"
+row = "3.4"
+reason = "after the period comes «Сколько устройств?» (spec 3.3); the payment sources step is skipped because the core fixture has no bonus balance (FIXTURE_GAPS)"
+now = "<b>💻 Сколько устройств?</b>\n\n4 устройства включено, +50 ₽/мес за каждое следующее.\n\nВыбрано устройств: 4."
+
+[[checkout]]
+path = "steps[3].calls[1].keyboard"
+row = "3.4"
+reason = "the device step: «➕ Больше», «▶️ Продолжить» (primary) and the navigation instead of the bonus choice (spec 3.3)"
+
+[[checkout]]
+path = "steps[4].step"
+row = "3.4"
+reason = "«Продолжить» on the device step takes the place of «Без бонусов», a step the core skips without bonuses (FIXTURE_GAPS)"
+now = "press: Продолжить"
+
+[[checkout]]
+path = "steps[4].calls[1].text"
+row = "3.4"
+reason = "no «xRocket: Временно недоступен» line: the core fixture has no unavailable method (FIXTURE_GAPS)"
+now = "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер."
+
+[[checkout]]
+path = "steps[4].calls[1].keyboard"
+row = "3.4"
+reason = "no crypto method with 5 % off (FIXTURE_GAPS), «⭐ Звёзды Telegram» instead of «Telegram Stars» (spec 8.3), standalone names the method by its provider"
+
+[[checkout]]
+path = "steps[5].calls[1]"
+row = "3.4"
+reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend"
+
+[[checkout]]
+path = "steps[5].step"
+row = "3.4"
+reason = "standalone names the link method by its provider"
+backend = "standalone"
+
+[[checkout]]
+path = "steps[6].calls[1].text"
+row = "3.5"
+reason = "the order is the core payment: its id and total (the fixture tariff costs 99 ₽)"
+
+[[checkout]]
+path = "steps[6].calls[1].keyboard"
+row = "3.5"
+reason = "the link of the provider fake; «🔄 Проверить оплату» under it (spec 4.5, 8.3); «💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
+
+[[checkout_paid]]
+path = "steps[0].calls[0].keyboard[4]"
+row = "3.6a"
+reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
+now = [{text = "💬 Поддержка", callback = "<callback>"}]
+
+[[checkout_paid]]
+path = "steps[2].calls[1].text"
+row = "3.4"
+reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
+now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
+
+[[checkout_paid]]
+path = "steps[3].calls[1].text"
+row = "3.4"
+reason = "after the period comes «Сколько устройств?» (spec 3.3); the payment sources step is skipped because the core fixture has no bonus balance (FIXTURE_GAPS)"
+now = "<b>💻 Сколько устройств?</b>\n\n4 устройства включено, +50 ₽/мес за каждое следующее.\n\nВыбрано устройств: 4."
+
+[[checkout_paid]]
+path = "steps[3].calls[1].keyboard"
+row = "3.4"
+reason = "the device step: «➕ Больше», «▶️ Продолжить» (primary) and the navigation instead of the bonus choice (spec 3.3)"
+
+[[checkout_paid]]
+path = "steps[4].step"
+row = "3.4"
+reason = "«Продолжить» on the device step takes the place of «Без бонусов», a step the core skips without bonuses (FIXTURE_GAPS)"
+now = "press: Продолжить"
+
+[[checkout_paid]]
+path = "steps[4].calls[1].text"
+row = "3.4"
+reason = "no «xRocket: Временно недоступен» line: the core fixture has no unavailable method (FIXTURE_GAPS)"
+now = "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер."
+
+[[checkout_paid]]
+path = "steps[4].calls[1].keyboard"
+row = "3.4"
+reason = "no crypto method with 5 % off (FIXTURE_GAPS), «⭐ Звёзды Telegram» instead of «Telegram Stars» (spec 8.3), standalone names the method by its provider"
+
+[[checkout_paid]]
+path = "steps[5].calls[1]"
+row = "3.4"
+reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend"
+
+[[checkout_paid]]
+path = "steps[5].step"
+row = "3.4"
+reason = "standalone names the link method by its provider"
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[6].calls[1].text"
+row = "3.5"
+reason = "the order is the core payment: its id and total (the fixture tariff costs 99 ₽)"
+
+[[checkout_paid]]
+path = "steps[6].calls[1].keyboard"
+row = "3.5"
+reason = "the link of the provider fake; «🔄 Проверить оплату» under it (spec 4.5, 8.3); «💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
+
+[[checkout_paid]]
+path = "steps[8].calls[1].keyboard[0][0]"
+row = "3.5"
+reason = "«💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
+now = {text = "💬 Поддержка по заказу", callback = "<callback>"}
+
+[[checkout_paid]]
+path = "steps[8].calls[1].text"
+row = "3.5"
+reason = "the standalone stand has no panel sync, so the new subscription still waits for its link and the order says «Оплата получена, подключаем VPN» (spec 8.5)"
+backend = "standalone"
+
+[[checkout_stars]]
+path = "steps[0].calls[0].keyboard[4]"
+row = "3.6a"
+reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
+now = [{text = "💬 Поддержка", callback = "<callback>"}]
+
+[[checkout_stars]]
+path = "steps[2].calls[1].text"
+row = "3.4"
+reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
+now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
+
+[[checkout_stars]]
+path = "steps[3].calls[1].text"
+row = "3.4"
+reason = "after the period comes «Сколько устройств?» (spec 3.3); the payment sources step is skipped because the core fixture has no bonus balance (FIXTURE_GAPS)"
+now = "<b>💻 Сколько устройств?</b>\n\n4 устройства включено, +50 ₽/мес за каждое следующее.\n\nВыбрано устройств: 4."
+
+[[checkout_stars]]
+path = "steps[3].calls[1].keyboard"
+row = "3.4"
+reason = "the device step: «➕ Больше», «▶️ Продолжить» (primary) and the navigation instead of the bonus choice (spec 3.3)"
+
+[[checkout_stars]]
+path = "steps[4].step"
+row = "3.4"
+reason = "«Продолжить» on the device step takes the place of «Без бонусов», a step the core skips without bonuses (FIXTURE_GAPS)"
+now = "press: Продолжить"
+
+[[checkout_stars]]
+path = "steps[4].calls[1].text"
+row = "3.4"
+reason = "no «xRocket: Временно недоступен» line: the core fixture has no unavailable method (FIXTURE_GAPS)"
+now = "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер."
+
+[[checkout_stars]]
+path = "steps[4].calls[1].keyboard"
+row = "3.4"
+reason = "no crypto method with 5 % off (FIXTURE_GAPS), «⭐ Звёзды Telegram» instead of «Telegram Stars» (spec 8.3), standalone names the method by its provider"
+
+[[checkout_stars]]
+path = "steps[5].calls[1]"
+row = "3.4"
+reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend"
+
+[[checkout_stars]]
+path = "steps[5].step"
+row = "3.4"
+reason = "«Звёзды Telegram» instead of «Telegram Stars» (spec 8.3)"
+now = "press: Звёзды Telegram"
+
+[[checkout_stars]]
+path = "steps[6].calls[1].text"
+row = "3.5"
+reason = "the order is the core payment: its id, the total in stars as the invoice asks it (the stars rate of the core fixture), no ruble total for a stars payment"
+
+[[checkout_stars]]
+path = "steps[6].calls[1].keyboard[0][0]"
+row = "3.5"
+reason = "«💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
+now = {text = "💬 Поддержка по заказу", callback = "<callback>"}
+
+[[checkout_stars]]
+path = "steps[6].calls[2]"
+row = "3.5"
+reason = "the core sends the Telegram Stars invoice itself (plan 10.13 item 3, spec 4.5): XTR, one price, the payment id as payload, an empty provider token, «Оплатить N ⭐» and the documents under it (spec 8.6)"

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from vless_shopbot_core.bot import SCREEN_MODULES
 
 from .fixture import LIMITED_SID, Fixture
-from .runner import Step, World
+from .runner import MERCHANT, Step, World
 
 ROW_MODULES: dict[str, tuple[str, ...]] = {
     "3.2": ("start",),
@@ -35,6 +35,13 @@ RENAMED: dict[str, str] = {
 }
 """Button labels renamed by the owner (plan 10.14 п. 6): a step presses the new label, the
 snapshot names the step with the old one, and the scenario declares `steps[i].step`."""
+
+STAND_INS: dict[str, str] = {
+    MERCHANT: "Банковская карта",  # the shop's first link method, named by the backend
+    "Продолжить": "Без бонусов",  # row 3.4: the device step in place of the bonus step
+}
+"""Steps that press another button in place of the snapshot's step; the snapshot names it
+with the label on the right. A different recorded step is declared as `steps[i].step`."""
 
 
 @dataclass(frozen=True)
@@ -61,10 +68,14 @@ class Scenario:
 
 
 async def mark_order_paid(world: World) -> None:
-    """The provider reports the last payment of the shop as paid (old: the order is paid)."""
+    """The provider reports the last payment of the shop as paid and its webhook runs
+    `payment.check` (spec 4.5), which records it (old: the order is paid)."""
     payment_id = await world.backend.latest_payment_id(world.scope)
     assert payment_id is not None, "no payment to mark paid"
     await world.harness.provider_paid(world.scope, payment_id)
+    backends = world.harness.backends(world.scope)
+    check = await backends.merchant.request_check(world.scope, payment_id)
+    assert check.status == "paid", check
 
 
 NO_SUBSCRIPTIONS = Fixture(subscriptions=False)
@@ -73,7 +84,9 @@ CHECKOUT: tuple[Step, ...] = (
     ("press", "Каталог"),
     ("press", "Стандартный"),
     ("press", "1 месяц"),
-    ("press", "Без бонусов"),
+    # Row 3.4: the device step (spec 3.3) takes the place of «Без бонусов», whose step the core
+    # skips without bonuses (`FIXTURE_GAPS`): the later steps keep their snapshot indices.
+    ("press", "Продолжить"),
 )
 
 _ALL = (
@@ -106,7 +119,7 @@ _ALL = (
     ),
     Scenario(
         "checkout",
-        (*CHECKOUT, ("press", "Банковская карта"), ("press", "Создать заказ")),
+        (*CHECKOUT, ("press", MERCHANT), ("press", "Создать заказ")),
         ("3.2", "3.4", "3.5"),
         NO_SUBSCRIPTIONS,
     ),
@@ -114,7 +127,7 @@ _ALL = (
         "checkout_paid",
         (
             *CHECKOUT,
-            ("press", "Банковская карта"),
+            ("press", MERCHANT),
             ("press", "Создать заказ"),
             ("do", mark_order_paid),
             ("repeat", "Создать заказ"),

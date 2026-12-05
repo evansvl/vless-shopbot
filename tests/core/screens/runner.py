@@ -9,6 +9,9 @@ its ports and `play` feeds the steps:
 - `("callback", data)`: raw callback data, for example a reminder's `notice:renew:<id>`;
 - `("do", action)`: `await action(world)` between updates, for example "the order is paid".
 
+The label `MERCHANT` presses the shop's first link method by its title, which differs by
+backend: «Банковская карта» on memory, the provider's name on standalone.
+
 Every Bot API request of a step is recorded in the shape of tests/snapshots/README.md. A menu
 button `m:<token>` is shown as `<action> <token N>` with its data read back from the
 conversation state; the comparator ignores both, they are recorded for reading only.
@@ -32,6 +35,7 @@ from aiogram.methods import (
     AnswerPreCheckoutQuery,
     EditMessageText,
     GetMe,
+    SendInvoice,
     SendMessage,
     SendPhoto,
     TelegramMethod,
@@ -47,6 +51,7 @@ from .fixture import BOT_USERNAME, BRAND, FIRST_NAME, UID, Fixture, ScreenBacken
 
 DATE = 1791384304
 RANDOM_FIELDS = {"key"}
+MERCHANT = "<merchant>"
 ERROR_TITLE = TEXTS["error_title"].default
 
 Action = Callable[["World"], Awaitable[None]]
@@ -261,6 +266,22 @@ def record(world: World, method: Any, menu: dict[str, Any]) -> dict[str, Any]:
             "caption": method.caption,
             "keyboard": keyboard(world, method.reply_markup, menu),
         }
+    if isinstance(method, SendInvoice):
+        return {
+            "method": "invoice",
+            "title": method.title,
+            "description": method.description,
+            "payload": method.payload,
+            "currency": method.currency,
+            "prices": [[price.label, price.amount] for price in method.prices],
+            "provider_token": method.provider_token,
+            "keyboard": [
+                [{"text": b.text, **({"pay": True} if b.pay else {"url": b.url})} for b in row]
+                for row in method.reply_markup.inline_keyboard
+            ]
+            if method.reply_markup
+            else None,
+        }
     if isinstance(method, AnswerCallbackQuery):
         return {"method": "answer_callback", "text": method.text}
     if isinstance(method, GetMe):
@@ -313,6 +334,9 @@ async def play(world: World, steps: Sequence[Step], *, errors: bool = False) -> 
         if kind == "send":
             update = message_update(world, value)
         elif kind in ("press", "repeat"):
+            if value == MERCHANT:
+                ports = world.harness.backends(world.scope)
+                value = (await ports.merchant.methods(world.scope))[0].title
             data, message_id = world.session.find(value, last_screen=kind == "press")
             update = callback_update(world, data, message_id)
         elif kind == "callback":
