@@ -307,7 +307,12 @@ class StandaloneCatalog:
                     ]
                 snapshot["basis"] = moved
         row.expires_at = now + ENGINE_TTL
-        quote = replace(quote, expires_at=row.expires_at)
+        ends = snapshot.get("resulting_expires_at")
+        quote = replace(
+            quote,
+            expires_at=row.expires_at,
+            resulting_expires_at=datetime.fromisoformat(ends) if ends else None,
+        )
         row.snapshot = {**snapshot, CORE_KEY: quote_to_json(quote)}
         return quote
 
@@ -538,7 +543,8 @@ def translate(found: Mapping[str, Any], request: QuoteRequest, plan: _Plan, sett
     else:
         extra = max(0, limit - plan.included)
     warnings: tuple[str, ...] = ()
-    if plan.current_limit and limit < plan.current_limit:
+    # A limit that appears on a subscription without one (devices_limit NULL) is fewer too
+    if limit and (not plan.current_limit or limit < plan.current_limit):
         warnings = ("device_limit_decreases",)
         if kind == "renewal" and found.get("device_change") is not None:
             warnings += ("no_refund_for_fewer_devices",)  # fewer devices at once (spec 3.3)
@@ -591,6 +597,8 @@ def engine_error(error: DomainError) -> DomainError:
 def quote_to_json(quote: Quote) -> dict[str, Any]:
     value = asdict(quote)
     value["expires_at"] = quote.expires_at.isoformat()
+    ends = quote.resulting_expires_at
+    value["resulting_expires_at"] = ends.isoformat() if ends else None
     return value
 
 
@@ -600,4 +608,6 @@ def quote_from_json(value: Mapping[str, Any]) -> Quote:
     data["lines"] = tuple(QuoteLine(**line) for line in data["lines"])
     data["warnings"] = tuple(data["warnings"])
     data["expires_at"] = datetime.fromisoformat(data["expires_at"])
+    ends = data.get("resulting_expires_at")  # quotes stored before it was kept: None
+    data["resulting_expires_at"] = datetime.fromisoformat(ends) if ends else None
     return Quote(**data)

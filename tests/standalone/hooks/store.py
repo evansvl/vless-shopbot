@@ -141,6 +141,16 @@ async def add_promo(shop: Shop, promo: Promo) -> None:
             row.value = policy
 
 
+async def lift_device_limit(shop: Shop, subscription_id: str) -> None:
+    """`devices_limit` NULL: an import or an old record without a limit (spec 3.3)."""
+    with shop.db.transaction() as session:
+        sub = session.get(Subscription, subscription_id, with_for_update=True)
+        if sub is None:
+            raise LookupError(f"no subscription {subscription_id}")
+        sub.devices_limit = None
+        sub.version += 1
+
+
 async def reassign_subscription(shop: Shop, subscription_id: str, customer_id: str) -> None:
     """The owner moves a subscription with its orders to another customer (spec 4.4).
 

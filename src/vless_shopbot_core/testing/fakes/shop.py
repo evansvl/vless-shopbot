@@ -305,8 +305,15 @@ class ShopPorts(Ledgers):
         if current is not None and limit > 0 and (current == 0 or limit < current):
             # spec 3.3: the bot warns before payment; fewer devices at renewal, without refund
             warnings = ("device_limit_decreases",)
-            if kind == "renewal":
+            if kind == "renewal" and current > 0:
+                # A number paid for gets smaller; a limit that appears takes no money back
                 warnings += ("no_refund_for_fewer_devices",)
+        if subscription is None:
+            ends = self._now + timedelta(days=days)
+        elif kind == "renewal":
+            ends = max(self._now, subscription.expires_at) + timedelta(days=days)
+        else:
+            ends = subscription.expires_at  # the fake keeps the end on a change
         return Quote(
             id=quote_id,
             request=request,
@@ -321,6 +328,7 @@ class ShopPorts(Ledgers):
             extra_devices=extra,
             device_limit=limit,
             warnings=warnings,
+            resulting_expires_at=ends,
         )
 
     def _option(

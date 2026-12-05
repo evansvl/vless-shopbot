@@ -195,6 +195,9 @@ class StandaloneHarness:
     ) -> None:
         await store.reassign_subscription(self.shop(s), subscription_id, customer_id)
 
+    async def lift_device_limit(self, s: ShopScope, subscription_id: str) -> None:
+        await store.lift_device_limit(self.shop(s), subscription_id)
+
     async def provider_paid(self, s: ShopScope, payment_id: str) -> None:
         await payments.provider_paid(self.shop(s), payment_id)
 

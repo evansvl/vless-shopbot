@@ -182,6 +182,14 @@ class MemoryHarness:
     ) -> None:
         self.platform.reassign_subscription(s, subscription_id, customer_id)
 
+    async def lift_device_limit(self, s: ShopScope, subscription_id: str) -> None:
+        shop = self.platform.state(s)
+        owner, sub = shop.subscriptions[subscription_id]
+        shop.subscriptions[subscription_id] = (
+            owner,
+            replace(sub, device_limit=0, extra_devices=0),
+        )
+
     async def set_payer(self, s: ShopScope, payment_id: str, tg_user_id: int) -> None:
         self.platform.set_payer(s, payment_id, tg_user_id)
 

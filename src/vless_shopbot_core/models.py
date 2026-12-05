@@ -376,6 +376,9 @@ class Quote(_Model):
     extra_devices: int = 0
     device_limit: int = 0
     warnings: tuple[str, ...] = ()  # device_limit_decreases, no_refund_for_fewer_devices
+    # When the subscription ends after the order (spec 4.4: a downgrade recomputes the rest of
+    # the term); None: the backend does not know it before payment.
+    resulting_expires_at: datetime | None = None
 
 
 # Подписки

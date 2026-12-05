@@ -91,6 +91,11 @@ class Harness(Protocol):
         """The panel now lists a device of the subscription."""
         ...
 
+    async def lift_device_limit(self, s: ShopScope, subscription_id: str) -> None:
+        """The subscription has no device limit, as an import or an old record without one
+        (spec 3.3: 0 is «без лимита»)."""
+        ...
+
     async def add_promo(self, s: ShopScope, promo: Promo) -> None:
         """A promo code of the shop, without usage limits."""
         ...

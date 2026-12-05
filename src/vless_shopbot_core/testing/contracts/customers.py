@@ -2,10 +2,25 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from ...consent import needs_consent
 from ...errors import DomainError, InvalidInput, NotFound
-from ...models import CAPABILITIES, QuoteRequest, TgUser
-from ._support import buy, contract, customer, first_option, key, new_quote, new_tg_id, raises
+from ...models import CAPABILITIES, Customer, Quote, QuoteRequest, ShopScope, TgUser
+from ._support import (
+    NotApplicable,
+    buy,
+    contract,
+    customer,
+    fact,
+    first_option,
+    key,
+    new_quote,
+    new_tg_id,
+    open_payment,
+    raises,
+    renew_quote,
+)
 from .harness import Harness
 
 # Customers
@@ -152,3 +167,85 @@ async def quote_for_a_foreign_subscription_is_not_found(h: Harness) -> None:
         await h.backends(other).catalog.quote(other, owner.id, renew)
     with raises(DomainError):
         await b.catalog.quote(s, owner.id, QuoteRequest(purpose="new", option_id="missing"))
+
+
+async def _settle(h: Harness, s: ShopScope, c: Customer, quote: Quote) -> str:
+    """Pays the quote by merchant link, or redeems it when nothing is due; the subscription id."""
+    b = h.backends(s)
+    if quote.total_kop == 0:
+        settled = await b.payments.redeem(s, c.id, quote.id, key(s))
+    else:
+        payment = await open_payment(b, s, c, quote)
+        settled = await b.payments.settle(s, payment.id, fact(payment, b.clock.now()))
+    assert settled.subscription_id is not None
+    return settled.subscription_id
+
+
+async def _tiers(h: Harness, s: ShopScope, c: Customer):
+    """The lowest and the highest tariff of the shop; tariff change must be on."""
+    b = h.backends(s)
+    if "tariff_change" not in await b.catalog.capabilities(s):
+        raise NotApplicable("no capability tariff_change")
+    tariffs = sorted(await b.catalog.tariffs(s, c.id, "new", None), key=lambda t: t.tier_level)
+    return tariffs[0], tariffs[-1]
+
+
+@contract("Catalog")
+async def a_quote_says_when_the_subscription_ends(h: Harness) -> None:
+    """`resulting_expires_at`: the end after the order, shown before payment (spec 4.4)."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    bought = await new_quote(b, s, c.id, method="merchant")
+    assert bought.resulting_expires_at == b.clock.now() + timedelta(days=bought.grants_days)
+    sub_id = await _settle(h, s, c, bought)
+    sub = await b.subscriptions.get(s, c.id, sub_id)
+    assert sub is not None and sub.expires_at == bought.resulting_expires_at
+    renewal = await renew_quote(b, s, c.id, sub_id)
+    assert renewal.resulting_expires_at == sub.expires_at + timedelta(days=renewal.grants_days)
+    await _settle(h, s, c, renewal)
+    sub = await b.subscriptions.get(s, c.id, sub_id)
+    assert sub is not None and sub.expires_at == renewal.resulting_expires_at
+
+
+@contract("Catalog")
+async def a_tariff_change_says_when_the_subscription_ends(h: Harness) -> None:
+    """An upgrade keeps the end; a downgrade recomputes it by the price ratio (spec 4.4)."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    low, high = await _tiers(h, s, c)
+    request = QuoteRequest(
+        purpose="new", option_id=low.options[0].id, tariff_id=low.id, method="merchant"
+    )
+    sub_id = await _settle(h, s, c, await b.catalog.quote(s, c.id, request))
+    before = await b.subscriptions.get(s, c.id, sub_id)
+    assert before is not None
+    change = QuoteRequest(purpose="change", tariff_id=high.id, subscription_id=sub_id)
+    up = await b.catalog.quote(s, c.id, change)
+    assert up.kind == "upgrade" and up.resulting_expires_at == before.expires_at
+    await _settle(h, s, c, up)
+    change = QuoteRequest(purpose="change", tariff_id=low.id, subscription_id=sub_id)
+    down = await b.catalog.quote(s, c.id, change)
+    assert down.kind == "downgrade" and down.resulting_expires_at is not None
+    await _settle(h, s, c, down)
+    after = await b.subscriptions.get(s, c.id, sub_id)
+    assert after is not None and after.expires_at == down.resulting_expires_at
+
+
+@contract("Catalog")
+async def a_subscription_without_a_limit_is_warned_of_one(h: Harness) -> None:
+    """Onto a tariff with a device limit the limit appears: the quote warns (spec 3.3)."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    _, settled = await buy(h, s, c)
+    sub_id = settled.subscription_id
+    assert sub_id is not None
+    await h.lift_device_limit(s, sub_id)
+    sub = await b.subscriptions.get(s, c.id, sub_id)
+    assert sub is not None and sub.device_limit == 0
+    # A renewal only: the standalone engine does not value a tariff change of a subscription
+    # without a limit (`valuation_unknown`); the memory screens test the change.
+    renewal = await renew_quote(b, s, c.id, sub_id)
+    assert renewal.device_limit > 0 and renewal.warnings == ("device_limit_decreases",)
