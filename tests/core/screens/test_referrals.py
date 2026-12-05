@@ -330,6 +330,8 @@ async def withdraw_by_one_method_flow(backend) -> None:
         assert render("withdraw_amount_low", {"min": "100,00 ₽"}) in screen(world)[0]
         await send(world, "2 000 000")
         assert render("withdraw_amount_high", {"amount": "500,00 ₽"}) in screen(world)[0]
+        await send(world, "12 345 678 901")  # more digits than any top-up takes
+        assert render("withdraw_amount_high", {"amount": "500,00 ₽"}) in screen(world)[0]
         await send(world, "200,5")
         text, labels = screen(world)
         assert confirm_text("200,50 ₽") in text
@@ -484,6 +486,48 @@ async def cancel_after_the_owner_decided_flow(backend) -> None:
         assert await balance(world) == 30_000
         assert await cancelled_told(world) == 0
         assert len(await decisions_told(world)) == 1
+    finally:
+        await world.close()
+
+
+async def an_old_send_after_a_cancel_creates_nothing_flow(backend) -> None:
+    """The send of a cancelled request gives the same request again: no «создана»."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        await open_section(world)
+        await press(world, "💸 Вывести")
+        await send(world, "200")
+        send_again = world.session.find("Отправить заявку")
+        await press(world, "Отправить заявку")
+        await press(world, "Отменить заявку")
+        await world.app.feed(world.bot, callback_update(world, *send_again))
+        text, labels = screen(world)
+        assert text.startswith("<b>🤲 Реферальная система</b>")
+        assert "создана" not in text and "💸 Вывести" in labels
+        assert await balance(world) == 50_000
+    finally:
+        await world.close()
+
+
+async def a_send_no_amount_can_pass_goes_to_the_section_flow(backend) -> None:
+    """The minimum rose above the balance after the confirm: the section, not the amount."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        await setting(world, "referrals.withdrawal.methods", "card")
+        await open_section(world)
+        await press(world, "💸 Вывести")
+        await send(world, "200")
+        await setting(world, "referrals.withdrawal.min_kop.card", 60_000)
+        await press(world, "Отправить заявку")
+        text, labels = screen(world)
+        assert "💰 <b>Реферальный баланс: </b>500,00 ₽" in text
+        assert render("withdraw_min", {"min": "600,00 ₽", "method": "Банковская карта"}) in text
+        assert not any(label.startswith("Вывести всё") for label in labels)
+        await send(world, "100")
+        assert await balance(world) == 50_000
+        assert "Отправить заявку" not in screen(world)[1], "the bot no longer waits for an amount"
     finally:
         await world.close()
 
@@ -776,3 +820,11 @@ async def test_a_switched_off_method_asks_to_delete_when_the_bot_cannot():
         assert render("payout_details_delete_self") in text
     finally:
         await world.close()
+
+
+async def test_an_old_send_after_a_cancel_creates_nothing():
+    await an_old_send_after_a_cancel_creates_nothing_flow(MemoryScreens())
+
+
+async def test_a_send_no_amount_can_pass_goes_to_the_section():
+    await a_send_no_amount_can_pass_goes_to_the_section_flow(MemoryScreens())

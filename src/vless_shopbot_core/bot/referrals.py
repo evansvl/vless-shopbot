@@ -492,7 +492,14 @@ async def on_withdraw_method(query: CallbackQuery, ctx: UpdateContext, action: A
 async def _ask_amount(
     ctx: UpdateContext, method: str, back: str, balance: int, notice: str | None = None
 ) -> None:
-    """The amount request with «Вывести всё»; the bot waits for the amount."""
+    """The amount request with «Вывести всё»; the bot waits for the amount.
+
+    When no amount can pass now (the balance below the method's minimum), the section instead:
+    its withdrawal block says why."""
+    if balance < _minimum(ctx, method):
+        ctx.conversation.finish()
+        await show_section(ctx, back)
+        return
     texts = ctx.texts
     prompt = texts("withdraw_amount_prompt", amount=rub(balance), min=rub(_minimum(ctx, method)))
     rows: list[list[Button]] = []
@@ -621,7 +628,9 @@ async def _send(
         else:
             await show_section(ctx, back, texts("withdraw_method_off"))
         return
-    if request.status != "pending":
+    # A repeat by key returns the request as it was made: it is new only while it is in work.
+    now = await pending_withdrawal(ctx, port, _customer_id(ctx))
+    if now is None or now.id != request.id:
         await show_section(ctx, back)
         return
     created = texts(

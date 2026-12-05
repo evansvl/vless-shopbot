@@ -66,7 +66,7 @@ _MAX_PAGES = 50
 """Pages «Предыдущие» remembers; older ones start again from the first page."""
 MAX_TOPUP_KOP = 100_000_000
 """The largest topup the bot takes from one message: 1 000 000 ₽."""
-_RUBLES = re.compile(r"(\d{1,9})(?:[.,](\d{1,2}))?")
+_RUBLES = re.compile(r"([0-9]{1,1000})(?:[.,]([0-9]{1,2}))?")
 
 
 def register(router: Router, deps: ScreenDeps) -> None:

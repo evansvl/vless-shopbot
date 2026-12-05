@@ -40,7 +40,10 @@ pytestmark = pytest.mark.money
 
 balances = st.integers(min_value=1_000, max_value=10_000_000)  # 10 ₽ to 100 000 ₽
 minimums = st.integers(min_value=1, max_value=50_000)
-amounts = st.integers(min_value=1, max_value=1_000_000_000)  # up to 10 000 000 ₽
+amounts = st.one_of(
+    st.integers(min_value=1, max_value=1_000_000_000),  # up to 10 000 000 ₽
+    st.integers(min_value=10**11, max_value=10**40),  # 10 and more digits of rubles
+)
 
 
 def _grouped(rubles: int) -> str:
