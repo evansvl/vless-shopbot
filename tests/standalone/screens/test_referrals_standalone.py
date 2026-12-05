@@ -1,0 +1,36 @@
+"""Row 3.11 flows of tests/core/screens/test_referrals.py on standalone Postgres."""
+
+from __future__ import annotations
+
+from core.screens.test_referrals import (
+    entries_come_back_where_they_came_from_flow,
+    leftovers_with_withdrawal_off_flow,
+    program_off_keeps_only_the_money_flow,
+    section_like_the_old_bot_flow,
+    three_levels_flow,
+    withdrawal_block_flow,
+)
+
+
+async def test_section_like_the_old_bot_on_standalone(standalone_screens):
+    await section_like_the_old_bot_flow(standalone_screens)
+
+
+async def test_three_levels_on_standalone(standalone_screens):
+    await three_levels_flow(standalone_screens)
+
+
+async def test_withdrawal_block_on_standalone(standalone_screens):
+    await withdrawal_block_flow(standalone_screens)
+
+
+async def test_leftovers_with_withdrawal_off_on_standalone(standalone_screens):
+    await leftovers_with_withdrawal_off_flow(standalone_screens)
+
+
+async def test_program_off_keeps_only_the_money_on_standalone(standalone_screens):
+    await program_off_keeps_only_the_money_flow(standalone_screens)
+
+
+async def test_entries_come_back_where_they_came_from_on_standalone(standalone_screens):
+    await entries_come_back_where_they_came_from_flow(standalone_screens)

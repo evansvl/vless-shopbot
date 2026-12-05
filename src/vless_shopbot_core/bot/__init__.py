@@ -78,6 +78,7 @@ SCREEN_MODULES: tuple[str, ...] = (
     "support",
     "info",
     "promo",
+    "referrals",
 )
 """Screen modules of this package in routing order; rows 3.2-3.12 add theirs."""
 

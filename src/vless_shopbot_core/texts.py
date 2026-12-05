@@ -106,6 +106,8 @@ PLACEHOLDERS: Mapping[str, Placeholder] = MappingProxyType(
             Placeholder("discounts", "скидки за срок по периодам"),
             Placeholder("period_discounts", "строка о скидках за срок"),
             Placeholder("referral_terms", "строка об условиях вознаграждения"),
+            Placeholder("invited", "число приглашённых"),
+            Placeholder("earned", "начислено, сумма с валютой"),
         )
     }
 )
@@ -1019,6 +1021,49 @@ _CATALOG = (
         "Ссылка приглашения временно недоступна. Попробуйте открыть этот раздел позже.",
     ),
     _button("button_my_invites", "referral", "Кнопка из FAQ", "Мои приглашения"),
+    _html(
+        "referral_levels_guide",
+        "referral",
+        "Что такое уровни",
+        "Уровень 1: те, кого пригласили вы. Уровень 2 и дальше: те, кого пригласили они.",
+    ),
+    _html(
+        "referral_level_value",
+        "referral",
+        "Строка уровня: процент, приглашённые, начисления",
+        "{percent}%, приглашено {invited}, начислено {earned}",
+        "percent",
+        "invited",
+        "earned",
+    ),
+    _html(
+        "referral_welcome",
+        "referral",
+        "Скидка приглашённому",
+        "Друг получит скидку {percent}% на первую оплату.",
+        "percent",
+    ),
+    _html(
+        "referral_payout_withdrawal",
+        "referral",
+        "Вознаграждение на реферальный баланс",
+        "Вознаграждение идёт на реферальный баланс. Его можно вывести. Оплатить им подписку "
+        "нельзя.",
+    ),
+    _html(
+        "referral_payout_switched",
+        "referral",
+        "Вывод выключен, остаток можно вывести",
+        "Новые начисления идут бонусами. Остаток реферального баланса можно вывести.",
+    ),
+    _html(
+        "referral_balance_negative",
+        "referral",
+        "Реферальный баланс меньше нуля",
+        "Баланс ушёл в минус из-за возврата оплаты. Вывод станет доступен, когда баланс снова "
+        "будет выше минимума.",
+    ),
+    _html("referral_accounts", "referral", "Строка привязанных счетов", "Счета для вывода"),
     # --- referral withdrawal (spec 4.14)
     _button("button_payout_details", "withdrawal", "Кнопка реквизитов", "Привязать счёт"),
     _button("button_withdraw", "withdrawal", "Кнопка вывода", "Вывести"),
@@ -1028,6 +1073,16 @@ _CATALOG = (
     _button("payout_method_usdt_trc20", "withdrawal", "Способ: USDT TRC20", "USDT TRC20"),
     _button("payout_method_ton", "withdrawal", "Способ: TON", "TON"),
     _html("payout_choose_method", "withdrawal", "Выбор способа", "Выберите способ вывода."),
+    _plain(
+        "payout_method_with_hint",
+        "withdrawal",
+        "Способ с привязанным счётом",
+        "{method} · {details}",
+        "method",
+        "details",
+        limit=BUTTON_LIMIT,
+        fit="details",
+    ),
     _html(
         "payout_details_prompt",
         "withdrawal",
@@ -1094,6 +1149,20 @@ _CATALOG = (
         "Заявка на вывод {amount} ждёт решения.",
         "amount",
         "method",
+    ),
+    _html(
+        "withdraw_pending_to",
+        "withdrawal",
+        "Куда уйдёт заявка в работе",
+        "Куда: {method}, {details}.",
+        "method",
+        "details",
+    ),
+    _html(
+        "withdraw_unavailable",
+        "withdrawal",
+        "Вывод недоступен",
+        "Вывод сейчас недоступен. Напишите в поддержку.",
     ),
     _html(
         "withdraw_one_at_a_time",

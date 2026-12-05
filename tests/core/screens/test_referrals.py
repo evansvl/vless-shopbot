@@ -1,0 +1,280 @@
+"""Row 3.11 on the core app: the referral section, payout details and withdrawal (spec 4.14).
+
+The `*_flow` functions take any `ScreenBackend`;
+tests/standalone/screens/test_referrals_standalone.py runs them on Postgres. The rest checks
+what only the memory backend can arrange: a negative balance, a bot without a username.
+"""
+
+from __future__ import annotations
+
+from aiogram.types import User
+
+from vless_shopbot_core.callbacks import stable_callback
+from vless_shopbot_core.models import TgUser
+from vless_shopbot_core.money.referrals import JournalEntry
+from vless_shopbot_core.texts import render
+
+from .fixture import BOT_USERNAME, Fixture, MemoryScreens
+from .runner import World, callback_update, open_world
+from .test_info_promo import ports, press, screen, send
+
+CARD = "4111 1111 1111 1111"  # a test card number (Luhn-valid, not a real card)
+GUIDE = render("referral_guide")
+NOT_FOUND = render("not_found_title")
+
+
+# Helpers
+
+
+async def ref_code(world: World) -> str:
+    info = await ports(world).referrals.info(world.scope, world.seeded.customer_id)
+    return info.ref_code
+
+
+async def invite(world: World, tg_id: int, code: str) -> str:
+    """A new customer who came by the link `ref_<code>`; returns their id."""
+    user = TgUser(id=tg_id, first_name="Пример")
+    invited = await ports(world).customers.touch(world.scope, user, f"ref_{code}")
+    return invited.id
+
+
+async def setting(world: World, path: str, value: object) -> None:
+    await world.harness.store_raw_setting(world.scope, path, value)
+
+
+async def open_section(world: World, entry: str = "Бонусы") -> tuple[str, list[str]]:
+    await send(world, "/start")
+    await press(world, entry)
+    await press(world, "Реферальная система")
+    return screen(world)
+
+
+async def withdrawal_on(world: World) -> None:
+    await setting(world, "referrals.withdrawal.enabled", True)
+
+
+async def credit(world: World, amount_kop: int) -> None:
+    await world.harness.credit_referral(world.scope, world.seeded.customer_id, amount_kop)
+
+
+# Flows for every backend
+
+
+async def section_like_the_old_bot_flow(backend) -> None:
+    """One level and rewards as bonuses: the screen of the old bot, the link to copy."""
+    world = await open_world(backend, Fixture())
+    try:
+        text, labels = await open_section(world)
+        link = f"https://t.me/{BOT_USERNAME}?start=ref_{await ref_code(world)}"
+        assert text == (
+            f"<b>🤲 Реферальная система</b>\n\n{GUIDE}\n\n"
+            "🏆 <b>Вознаграждение: </b>10%\n\n"
+            "👫 <b>Приглашено: </b>0\n\n"
+            "💎 <b>Начислено: </b>0,00 ₽\n\n"
+            "Друг получит скидку 5% на первую оплату.\n\n"
+            f'📨 Личная ссылка приглашения\n<a href="{link}">{link}</a>'
+        )
+        assert labels == ["Скопировать ссылку", "⬅️ Назад", "🏠 Главное меню"]
+        markup = world.session.calls[-1].reply_markup
+        assert markup.inline_keyboard[0][0].copy_text.text == link
+        await press(world, "Назад")
+        assert screen(world)[0].startswith("<b>🎉 Бонусы</b>")
+    finally:
+        await world.close()
+
+
+async def three_levels_flow(backend) -> None:
+    """Each level with its percent, invited and earned; the total under them."""
+    world = await open_world(backend, Fixture())
+    try:
+        await setting(world, "referrals.levels", "10, 3, 1")
+        first = await invite(world, 900_001, await ref_code(world))
+        first_code = (await ports(world).referrals.info(world.scope, first)).ref_code
+        await invite(world, 900_002, first_code)
+        await invite(world, 900_003, first_code)
+        text, _ = await open_section(world)
+        assert render("referral_levels_guide") in text
+        assert "🏆 <b>Уровень 1: </b>10%, приглашено 1, начислено 0,00 ₽" in text
+        assert "🏆 <b>Уровень 2: </b>3%, приглашено 2, начислено 0,00 ₽" in text
+        assert "🏆 <b>Уровень 3: </b>1%, приглашено 0, начислено 0,00 ₽" in text
+        assert "💎 <b>Начислено: </b>0,00 ₽" in text
+        assert "Вознаграждение: " not in text
+    finally:
+        await world.close()
+
+
+async def withdrawal_block_flow(backend) -> None:
+    """Withdrawal on: the referral balance, the saved account and a pending request."""
+    world = await open_world(backend, Fixture())
+    try:
+        await withdrawal_on(world)
+        text, labels = await open_section(world)
+        assert "💰 <b>Реферальный баланс: </b>0,00 ₽" in text
+        assert render("referral_payout_withdrawal") in text
+        await credit(world, 50_000)
+        referrals = ports(world).referrals
+        customer = world.seeded.customer_id
+        await referrals.save_payout_details(world.scope, customer, "card", CARD)
+        text, _ = await open_section(world, "Профиль")
+        assert "💰 <b>Реферальный баланс: </b>500,00 ₽" in text
+        assert "🏦 <b>Счета для вывода: </b>Банковская карта · •••• 1111" in text
+        request = await referrals.request_withdrawal(
+            world.scope, customer, "card", 20_000, "tg:example:withdrawal"
+        )
+        text, _ = await open_section(world)
+        assert "💰 <b>Реферальный баланс: </b>300,00 ₽" in text
+        assert (
+            render("withdraw_pending", {"amount": "200,00 ₽", "method": "Банковская карта"}) in text
+        )
+        assert "Куда: Банковская карта, •••• 1111." in text
+        assert request.status == "pending"
+        await press(world, "Назад")
+        assert screen(world)[0].startswith("<b>🎉 Бонусы</b>")
+    finally:
+        await world.close()
+
+
+async def leftovers_with_withdrawal_off_flow(backend) -> None:
+    """Withdrawal switched off: the balance left stays, new rewards are bonuses."""
+    world = await open_world(backend, Fixture())
+    try:
+        await credit(world, 30_000)
+        text, _ = await open_section(world)
+        assert "💰 <b>Реферальный баланс: </b>300,00 ₽" in text
+        assert render("referral_payout_switched") in text
+        assert render("referral_payout_withdrawal") not in text
+    finally:
+        await world.close()
+
+
+async def program_off_keeps_only_the_money_flow(backend) -> None:
+    """Q1: the program off with money left keeps the section without the link and levels."""
+    world = await open_world(backend, Fixture())
+    try:
+        await credit(world, 30_000)
+        await setting(world, "referrals.enabled", False)
+        text, labels = await open_section(world)
+        assert "💰 <b>Реферальный баланс: </b>300,00 ₽" in text
+        assert GUIDE not in text and "Личная ссылка" not in text and "🏆" not in text
+        assert "Скопировать ссылку" not in labels
+    finally:
+        await world.close()
+
+
+async def entries_come_back_where_they_came_from_flow(backend) -> None:
+    world = await open_world(backend, Fixture())
+    try:
+        await open_section(world, "Профиль")
+        await press(world, "Назад")
+        assert screen(world)[0].startswith("<b>🪪 Профиль</b>")
+        await send(world, "/help")
+        await press(world, "Реферальная программа")
+        await press(world, "Мои приглашения")
+        assert GUIDE in screen(world)[0]
+        await press(world, "Назад")
+        assert screen(world)[0].startswith("<b>🛟 Реферальная программа</b>")
+        stable = callback_update(
+            world, stable_callback("referral"), world.session.last_message_id()
+        )
+        await world.app.feed(world.bot, stable)
+        assert GUIDE in screen(world)[0]
+    finally:
+        await world.close()
+
+
+# Memory only
+
+
+async def test_section_like_the_old_bot():
+    await section_like_the_old_bot_flow(MemoryScreens())
+
+
+async def test_three_levels():
+    await three_levels_flow(MemoryScreens())
+
+
+async def test_withdrawal_block():
+    await withdrawal_block_flow(MemoryScreens())
+
+
+async def test_leftovers_with_withdrawal_off():
+    await leftovers_with_withdrawal_off_flow(MemoryScreens())
+
+
+async def test_program_off_keeps_only_the_money():
+    await program_off_keeps_only_the_money_flow(MemoryScreens())
+
+
+async def test_entries_come_back_where_they_came_from():
+    await entries_come_back_where_they_came_from_flow(MemoryScreens())
+
+
+async def test_program_off_without_money_hides_the_section():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await send(world, "/start")
+        await press(world, "Бонусы")
+        old = world.session.find("Реферальная система")
+        await setting(world, "referrals.enabled", False)
+        await world.app.feed(world.bot, callback_update(world, *old))
+        assert NOT_FOUND in screen(world)[0]
+    finally:
+        await world.close()
+
+
+async def test_a_negative_balance_says_why_there_is_no_withdrawal():
+    backend = MemoryScreens()
+    world = await open_world(backend, Fixture())
+    try:
+        await withdrawal_on(world)
+        entry = JournalEntry(
+            journal="referral",
+            kind="reversal",
+            customer_id=world.seeded.customer_id,
+            amount_kop=-5_000,
+            level=1,
+            payment_id="example-payment",
+            ref="example-refund",
+        )
+        backend.platform._write_journal(backend.platform.state(world.scope), [entry])
+        text, _ = await open_section(world)
+        assert "💰 <b>Реферальный баланс: </b>-50,00 ₽" in text
+        assert render("referral_balance_negative") in text
+    finally:
+        await world.close()
+
+
+async def test_below_the_smallest_minimum_names_it():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await withdrawal_on(world)
+        await setting(world, "referrals.withdrawal.min_kop.card", 10_000)
+        await setting(world, "referrals.withdrawal.min_kop.sbp", 5_000)
+        await credit(world, 1_000)
+        text, _ = await open_section(world)
+        assert render("withdraw_min", {"min": "50,00 ₽", "method": "СБП"}) in text
+    finally:
+        await world.close()
+
+
+async def test_no_methods_left_says_to_write_to_support():
+    """Q2: withdrawal off, its methods emptied, money left: the bot sends to support."""
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await credit(world, 30_000)
+        await setting(world, "referrals.withdrawal.methods", [])
+        text, labels = await open_section(world)
+        assert render("withdraw_unavailable") in text
+        assert any("Написать в поддержку" in label for label in labels)
+    finally:
+        await world.close()
+
+
+async def test_a_bot_without_a_username_has_no_link():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        world.bot._me = User(id=world.scope.tg_bot_id, is_bot=True, first_name="Example")
+        text, labels = await open_section(world)
+        assert render("referral_unavailable") in text and "Скопировать ссылку" not in labels
+    finally:
+        await world.close()

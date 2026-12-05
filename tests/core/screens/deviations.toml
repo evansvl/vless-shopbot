@@ -811,3 +811,43 @@ path = "steps[6].calls[2]"
 row = "3.5"
 reason = "the core sends the Telegram Stars invoice itself (plan 10.13 item 3, spec 4.5): XTR, one price, the payment id as payload, an empty provider token, «Оплатить N ⭐» and the documents under it (spec 8.6)"
 now = {method = "invoice", title = "Подписка Example VPN", description = "Оплата заказа <payment>", payload = "<payment>", currency = "XTR", prices = [["Подписка Example VPN", 66]], provider_token = "", keyboard = [[{text = "Оплатить 66 ⭐", pay = true}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}]]}
+
+[[bonuses_referral]]
+path = "steps[0].calls[0].keyboard[4]"
+row = "3.6a"
+reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
+now = [{text = "💬 Поддержка", callback = "<callback>"}]
+
+[[bonuses_referral]]
+path = "steps[1].calls[1].text"
+row = "3.6"
+reason = "bonus balance 0,00 ₽: the 20,00 ₽ of the old fake are not seeded (fixture.FIXTURE_GAPS)"
+now = "<b>🎉 Бонусы</b>\n\nБонусный баланс: 0,00 ₽\n\nДоступную скидку и сумму списания покажем в расчёте заказа."
+
+[[bonuses_referral]]
+path = "steps[2].calls[1].text"
+row = "3.11"
+backend = "memory"
+reason = "the link carries the backend's own referral code instead of the old fake's 101; «Приглашено: 0» and «Начислено: 0,00 ₽» because the old referral stats are not seeded (fixture.FIXTURE_GAPS); new line with the welcome discount of the first payment (owner question Q4 of row 3.11, spec 4.14 `welcome_percent`)"
+now = "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>0\n\n💎 <b>Начислено: </b>0,00 ₽\n\nДруг получит скидку 5% на первую оплату.\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_r00001\">https://t.me/example_vpn_bot?start=ref_r00001</a>"
+
+[[bonuses_referral]]
+path = "steps[2].calls[1].keyboard[0][0].copy_text"
+row = "3.11"
+backend = "memory"
+reason = "the link to copy carries the backend's own referral code instead of the old fake's 101"
+now = "https://t.me/example_vpn_bot?start=ref_r00001"
+
+[[bonuses_referral]]
+path = "steps[2].calls[1].text"
+row = "3.11"
+backend = "standalone"
+reason = "the link carries the backend's own referral code instead of the old fake's 101; «Приглашено: 0» and «Начислено: 0,00 ₽» because the old referral stats are not seeded (fixture.FIXTURE_GAPS); new line with the welcome discount of the first payment (owner question Q4 of row 3.11, spec 4.14 `welcome_percent`)"
+now = "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>0\n\n💎 <b>Начислено: </b>0,00 ₽\n\nДруг получит скидку 5% на первую оплату.\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_1000000000\">https://t.me/example_vpn_bot?start=ref_1000000000</a>"
+
+[[bonuses_referral]]
+path = "steps[2].calls[1].keyboard[0][0].copy_text"
+row = "3.11"
+backend = "standalone"
+reason = "the link to copy carries the backend's own referral code instead of the old fake's 101"
+now = "https://t.me/example_vpn_bot?start=ref_1000000000"

@@ -12,7 +12,8 @@ Screens:
   money spent in this bot, rubles and stars apart (spec 8.3).
 - «Бонусы» (`bonuses`, with `bonuses` or `referrals`): bonus balance with `bonuses` and the code
   waiting for the next payment.
-  The referral screen is row 3.11: buttons here lead to its `referral` action.
+  The referral screen is row 3.11 (`bot.referrals`): buttons here lead to its `referral` action
+  with the screen to come back to in `back`.
 
 The menu entries «Профиль», «Бонусы» and «FAQ» are added to `ScreenDeps.menu` in `register`.
 """
@@ -27,7 +28,8 @@ from aiogram.types import CallbackQuery, Message
 
 from ..errors import NotFound
 from ..look import EXTRA_ICONS, rub, section
-from ..models import Button, Customer, ProfileStats, Promo
+from ..models import Button, Customer, ProfileStats, Promo, WithdrawalRequest
+from ..ports import Referrals
 from ..texts import Html
 from . import Action, OnAction, ScreenDeps, UpdateContext, support
 from .menu import BONUSES, HELP, PROFILE, MenuEntry, MenuFacts
@@ -35,9 +37,11 @@ from .ui import card, label, nav_row, plural
 
 __all__ = [
     "EXTRA_ICONS",
+    "LEFTOVERS_OPEN_SECTION",
     "REFERRAL",
     "capabilities",
     "icon_label",
+    "pending_withdrawal",
     "percent_text",
     "promo_reward",
     "register",
@@ -47,6 +51,9 @@ __all__ = [
 
 REFERRAL = "referral"
 """Menu action of the referral screen (row 3.11)."""
+LEFTOVERS_OPEN_SECTION = True
+"""Owner question Q1 of row 3.11: with the program off, money left on the referral balance or
+a request in work keeps the referral section reachable, for withdrawing only."""
 SUBSCRIPTIONS = "subscriptions"
 """Menu action of the subscription list (row 3.3)."""
 
@@ -98,6 +105,27 @@ def referrals_on(ctx: UpdateContext, caps: frozenset[str]) -> bool:
         and ctx.backends.referrals is not None
         and ctx.settings.referrals.enabled
     )
+
+
+async def pending_withdrawal(
+    ctx: UpdateContext, port: Referrals, customer_id: str
+) -> WithdrawalRequest | None:
+    """The customer's withdrawal request in work, if any (spec 4.14)."""
+    found = await port.withdrawal(ctx.scope, customer_id)
+    return found if found is not None and found.status == "pending" else None
+
+
+async def referral_entry(ctx: UpdateContext, caps: frozenset[str], customer_id: str) -> bool:
+    """Whether «Реферальная система» is offered: the program is on, or money is left (Q1)."""
+    if referrals_on(ctx, caps):
+        return True
+    port = ctx.backends.referrals
+    if not LEFTOVERS_OPEN_SECTION or "referrals" not in caps or port is None:
+        return False
+    found = await port.info(ctx.scope, customer_id)
+    if found.referral_balance_kop != 0:
+        return True
+    return await pending_withdrawal(ctx, port, customer_id) is not None
 
 
 def _customer(ctx: UpdateContext) -> Customer:
@@ -170,7 +198,8 @@ async def topic_screen(ctx: UpdateContext, topic: str) -> tuple[str, list[list[B
     elif topic == "referrals":
         title = texts("faq_referrals_title")
         body = texts("faq_referrals", referral_terms=_referral_terms(ctx))
-        rows.append([ctx.button(label("referral", texts("button_my_invites")), REFERRAL)])
+        invites = label("referral", texts("button_my_invites"))
+        rows.append([ctx.button(invites, REFERRAL, back="faq")])
     elif topic == "about":
         title, body = texts("about_title"), texts("about").strip()
         rows += await _about_links(ctx)
@@ -240,8 +269,9 @@ async def profile_screen(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
     stats = await ctx.backends.subscriptions.profile(ctx.scope, customer.id)
     lines.append(section("history", texts("profile_spent"), _spent(stats)))
     rows: list[list[Button]] = []
-    if referrals_on(ctx, caps):
-        rows.append([ctx.button(label("referral", texts("button_referral")), REFERRAL)])
+    if await referral_entry(ctx, caps, customer.id):
+        referral = label("referral", texts("button_referral"))
+        rows.append([ctx.button(referral, REFERRAL, back="profile")])
     devices = label("subscriptions", texts("button_devices"))
     rows.append([ctx.button(devices, SUBSCRIPTIONS)])
     rows.append(nav_row(ctx))
@@ -275,8 +305,9 @@ async def bonuses_screen(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
             lines.append(texts("bonuses_promo", code=active.code, reward=promo_reward(ctx, active)))
     body = "\n\n".join(filter(None, ["\n".join(lines), texts("bonuses_guide")]))
     rows: list[list[Button]] = []
-    if referrals_on(ctx, caps):
-        rows.append([ctx.button(label("referral", texts("button_referral")), REFERRAL)])
+    if await referral_entry(ctx, caps, customer.id):
+        referral = label("referral", texts("button_referral"))
+        rows.append([ctx.button(referral, REFERRAL, back="bonuses")])
     rows.append(nav_row(ctx))
     return card("bonuses_heading", texts("bonuses_title"), body), rows
 

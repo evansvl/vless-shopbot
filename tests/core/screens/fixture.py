@@ -207,6 +207,9 @@ async def seed(backend: ScreenBackend, fixture: Fixture) -> Seeded:
         ("texts.overrides", {"about": ABOUT_TEXT, "support_text": SUPPORT_TEXT}),
         ("payments.methods", {"card": True}),
         ("support.extra_contact", SUPPORT_URL),
+        # The old shop had one level of 10 % and rewards as bonuses.
+        ("referrals.levels", "10"),
+        ("referrals.withdrawal.enabled", False),
     ):
         await harness.store_raw_setting(scope, path, value)
     await backend.set_legal(scope, LEGAL_URLS)

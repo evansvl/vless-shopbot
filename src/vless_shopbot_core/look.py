@@ -82,6 +82,9 @@ ICONS: Mapping[str, str] = MappingProxyType(
         # main balance (row 3.10)
         "balance": "👛",
         "topup": "➕",
+        # referral program and withdrawal (row 3.11)
+        "referral_balance": "💰",
+        "referral_accounts": "🏦",
         # headings
         "menu_heading": "🌐",
         "legal_heading": "⚖️",
@@ -143,6 +146,9 @@ EXTRA_ICONS = {
     "profile_bonus": "💎",
     "promo_code": "🔖",
     "promo_reward": "🎁",
+    "referral_reward": "🏆",
+    "referral_count": "👫",
+    "referral_link": "📨",
 }
 """Emoji of today's theme (`sunrise_bot.theme.ICONS`) that `ui.ICONS` does not have yet."""
 
