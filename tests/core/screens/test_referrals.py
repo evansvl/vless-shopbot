@@ -869,6 +869,10 @@ async def test_an_old_cancel_button_leaves_the_next_request():
 async def no_way_to_the_section(world: World) -> None:
     """Neither «Бонусы» nor «Профиль» offers the section; its stable button finds nothing."""
     await send(world, "/start")
+    if any("Бонусы" in label for label in screen(world)[1]):
+        await press(world, "Бонусы")
+        assert not any("Реферальная" in label for label in screen(world)[1])
+        await send(world, "/start")
     await press(world, "Профиль")
     assert not any("Реферальная" in label for label in screen(world)[1])
     await world.app.feed(world.bot, callback_update(world, stable_callback("referral"), 1))

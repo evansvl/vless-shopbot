@@ -255,7 +255,7 @@ class Referrals(Protocol):
     async def cancel_withdrawal(
         self, s: S, customer_id: str, withdrawal_id: str, request_key: str
     ) -> WithdrawalRequest:
-        """pending → cancelled with the hold released and `OwnerEvent` withdrawal_cancelled to the owner; a closed request: `Stale` (spec 4.14)."""
+        """pending → cancelled with the hold released and `OwnerEvent` withdrawal_cancelled to the owner; a closed request: `Stale` with code withdrawal_cancelled (already cancelled) or withdrawal_decided (already paid or rejected), read after the update moved no row (spec 4.14). The owner's paid or reject of a cancelled request is `Stale` withdrawal_cancelled too."""
 
 
 @runtime_checkable
