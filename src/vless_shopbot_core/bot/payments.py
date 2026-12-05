@@ -13,6 +13,8 @@
   `stars.scan` is scheduled and then Telegram gets ok. `successful_payment` is recorded once
   by `Payments.settle` (a repeat returns the first result) and `refunded_payment` marks the
   payment refunded. Errors are not caught: a temporary one makes Telegram repeat the update.
+- `/paysupport`: how to get money back, with the support ticket; `/terms` and `/privacy` show
+  the «Документы» section (spec 8.6).
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import logging
 from dataclasses import replace
 
 from aiogram import F, Router
+from aiogram.filters import Command
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
@@ -46,7 +49,9 @@ from ..money.stars import CURRENCY, SCAN_DELAY, checkout_refusal, invoice_amount
 from ..render import CHECK_PAYMENT, order_message
 from . import ScreenDeps
 from .purchase import CHECKOUT
-from .ui import label, nav_row
+from .start import show_documents
+from .support import contact_rows
+from .ui import card, label, nav_row
 
 __all__ = ["register"]
 
@@ -66,6 +71,8 @@ def register(router: Router, deps: ScreenDeps) -> None:
     payments.pre_checkout_query.register(on_pre_checkout)
     payments.message.register(on_successful_payment, F.successful_payment)
     payments.message.register(on_refunded_payment, F.refunded_payment)
+    payments.message.register(on_paysupport, Command("paysupport"))
+    payments.message.register(on_documents, Command("terms", "privacy"))
     router.include_router(payments)
 
 
@@ -232,6 +239,28 @@ async def on_refunded_payment(message: Message, ctx: UpdateContext) -> None:
         ctx.scope, refunded.invoice_payload, refunded.telegram_payment_charge_id
     )
     log.info("operation=stars_refund result=recorded payment=%s", refunded.invoice_payload)
+
+
+# Commands
+
+
+async def on_paysupport(message: Message, ctx: UpdateContext) -> None:
+    """How to get money back, the refunds section and the support ticket (spec 8.3, 8.6, 8.7)."""
+    texts = ctx.texts
+    legal = await ctx.backends.legal.current(ctx.scope)
+    # Without documents (plan 10.13 item 2) there is no refunds section to point to.
+    parts = [
+        texts("paysupport", link=legal.refund_url) if legal else texts("documents_unavailable")
+    ]
+    if ctx.settings.payments.stars_enabled:
+        parts.append(texts("paysupport_stars"))
+    body = "\n\n".join(parts)
+    await ctx.send(card("support", texts("support_title"), body), contact_rows(ctx))
+
+
+async def on_documents(message: Message, ctx: UpdateContext) -> None:
+    """`/terms` and `/privacy`: the «Документы» section with both documents (spec 8.6)."""
+    await show_documents(message, ctx)
 
 
 def _expired(ctx: UpdateContext, payment: Payment) -> bool:

@@ -9,9 +9,11 @@ from core.screens.fixture import Fixture
 from core.screens.runner import open_world
 from core.screens.test_info_promo import ports
 from core.screens.test_payments import (
+    documents_commands_flow,
     latest_payment,
     link_order_flow,
     paid_update,
+    paysupport_flow,
     stars_order,
     stars_order_flow,
     stars_payment_flow,
@@ -49,3 +51,11 @@ async def test_successful_payment_delivered_twice_at_once_credits_once(standalon
         assert (await latest_payment(world)).status == "succeeded"
     finally:
         await world.close()
+
+
+async def test_paysupport_on_standalone(standalone_screens):
+    await paysupport_flow(standalone_screens)
+
+
+async def test_documents_commands_on_standalone(standalone_screens):
+    await documents_commands_flow(standalone_screens)

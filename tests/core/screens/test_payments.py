@@ -13,6 +13,7 @@ from datetime import timedelta
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.methods import AnswerPreCheckoutQuery, SendInvoice
 
+from vless_shopbot_core.bot.support import ICON_WRITE
 from vless_shopbot_core.conversations import STATE_KEY
 from vless_shopbot_core.texts import TEXTS
 
@@ -363,5 +364,77 @@ async def test_a_stars_payment_that_cannot_be_recorded_alerts_the_owner(memory_s
         await world.app.feed(world.bot, paid_update(world, "pay-unknown", 50))
         sent = await world.harness.sent(world.scope)
         assert [(item.to, item.text) for item in sent] == [("owner", "operations_attention")]
+    finally:
+        await world.close()
+
+
+# Commands (spec 8.3, 8.6, 8.7)
+
+
+async def paysupport_flow(backend) -> None:
+    """`/paysupport`: refunds by the agreement's section, stars back as stars, a ticket."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await send(world, "/paysupport")
+        text, labels = screen(world)
+        refund = (await ports(world).legal.current(world.scope)).refund_url
+        assert f'<a href="{refund}">«Возвраты»</a>' in text, text
+        assert labels[0] == f"{ICON_WRITE} {TEXTS['button_support_write'].default}"
+    finally:
+        await world.close()
+
+
+async def documents_commands_flow(backend) -> None:
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        legal = await ports(world).legal.current(world.scope)
+        for command in ("/terms", "/privacy"):
+            await send(world, command)
+            text, labels = screen(world)
+            assert TEXTS["documents_body"].default in text, text
+            urls = [
+                button.url
+                for row in world.session.calls[-1].reply_markup.inline_keyboard
+                for button in row
+                if button.url
+            ]
+            assert urls == [legal.terms.url, legal.policy.url, legal.refund_url]
+    finally:
+        await world.close()
+
+
+async def test_paysupport(memory_screens):
+    await paysupport_flow(memory_screens)
+
+
+async def test_documents_commands(memory_screens):
+    await documents_commands_flow(memory_screens)
+
+
+async def test_paysupport_names_stars_only_when_the_bot_takes_them(memory_screens):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        stars = TEXTS["paysupport_stars"].default
+        await send(world, "/paysupport")
+        assert stars in screen(world)[0]
+        state = memory_screens.platform.state(world.scope)
+        state.stored = {**state.stored, "payments": {**state.stored.get("payments", {})}}
+        state.stored["payments"]["stars_enabled"] = False
+        state.revision += 1
+        await send(world, "/paysupport")
+        assert stars not in screen(world)[0]
+    finally:
+        await world.close()
+
+
+async def test_commands_without_documents(memory_screens):
+    """Plan 10.13 item 2: standalone may have no documents yet; the commands still answer."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        memory_screens.platform.state(world.scope).legal = None
+        unavailable = TEXTS["documents_unavailable"].default
+        for command in ("/paysupport", "/terms", "/privacy"):
+            await send(world, command)
+            assert unavailable in no_error(world)
     finally:
         await world.close()
