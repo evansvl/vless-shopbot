@@ -26,11 +26,12 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 
 from ..errors import NotFound
+from ..look import EXTRA_ICONS, rub, section
 from ..models import Button, Customer, ProfileStats, Promo
-from ..texts import Html, html_escape
+from ..texts import Html
 from . import Action, OnAction, ScreenDeps, UpdateContext, support
 from .menu import BONUSES, HELP, PROFILE, MenuEntry, MenuFacts
-from .ui import ICONS, card, label, nav_row, plural
+from .ui import card, label, nav_row, plural
 
 __all__ = [
     "EXTRA_ICONS",
@@ -48,18 +49,6 @@ REFERRAL = "referral"
 """Menu action of the referral screen (row 3.11)."""
 SUBSCRIPTIONS = "subscriptions"
 """Menu action of the subscription list (row 3.3)."""
-
-EXTRA_ICONS = {
-    "subscription": "🎫",
-    "promo_continue": "▶️",
-    "promo_claim": "🎟",
-    "profile_id": "🆔",
-    "profile_email": "✉️",
-    "profile_bonus": "💎",
-    "promo_code": "🔖",
-    "promo_reward": "🎁",
-}
-"""Emoji of today's theme (`sunrise_bot.theme.ICONS`) that `ui.ICONS` does not have yet."""
 
 _BONUS_SECTION = frozenset({"bonuses", "referrals"})
 """Capabilities that give the «Бонусы» section something to show (as row 3.2 decides)."""
@@ -80,19 +69,6 @@ def icon_label(key: str, text: str) -> str:
     """A button label with the emoji of `key` from `ui.ICONS` or `EXTRA_ICONS`."""
     emoji = EXTRA_ICONS.get(key)
     return f"{emoji} {text}" if emoji else label(key, text)
-
-
-def section(icon: str, title: str, value: object) -> str:
-    """`🆔 <b>Аккаунт: </b>value`; `title` is rendered HTML, `value` is escaped unless `Html`."""
-    shown = value if isinstance(value, Html) else html_escape(value)
-    return f"{EXTRA_ICONS.get(icon) or ICONS[icon]} <b>{title}: </b>{shown}"
-
-
-def rub(kop: int) -> str:
-    """`1 234,50 ₽` from kopecks, as today's bot shows money."""
-    whole, cents = divmod(abs(kop), 100)
-    sign = "-" if kop < 0 else ""
-    return f"{sign}{whole:,}".replace(",", " ") + f",{cents:02d} ₽"
 
 
 def percent_text(value: Decimal | int) -> str:

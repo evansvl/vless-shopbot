@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from aiogram.filters import Filter
 
+from .callbacks import _NAME, _STABLE_ID, stable_callback
 from .errors import NotFound
 
 if TYPE_CHECKING:
@@ -62,11 +63,8 @@ STATE_KEY = "shop"
 """Key of the core's state inside the storage data; other routers may keep their own keys."""
 VERSION = 1
 
-_NAME = re.compile(r"[a-z][a-z0-9_.]{0,31}")
-_STABLE_ID = re.compile(r"[A-Za-z0-9_-]{1,36}")
 _OLD_ID = re.compile(r"[A-Za-z0-9_-]{1,50}")
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{16}")
-CALLBACK_LIMIT = 64
 
 
 @dataclass(frozen=True)
@@ -83,18 +81,6 @@ class Action:
 # notifications`) stay in chats after the update; they open the same stable actions.
 _OLD_NOTICES = {"notice:subscriptions": "subscriptions", "notice:main": "main"}
 _OLD_RENEW = "notice:renew:"
-
-
-def stable_callback(action: str, id: str | None = None) -> str:
-    """Callback data `a:<action>:<id>` (or `a:<action>`) of a stable button (plan 3.4)."""
-    if not _NAME.fullmatch(action) or (id is not None and not _STABLE_ID.fullmatch(id)):
-        raise ValueError(
-            f"stable button needs an action name and a short id, got {action!r}, {id!r}"
-        )
-    data = f"a:{action}" if id is None else f"a:{action}:{id}"
-    if len(data.encode()) > CALLBACK_LIMIT:
-        raise ValueError("callback data is longer than 64 bytes")
-    return data
 
 
 def parse_stable(data: str) -> Action | None:

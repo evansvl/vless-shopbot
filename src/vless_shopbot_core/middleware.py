@@ -30,7 +30,7 @@ import html
 import logging
 import re
 import traceback
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
@@ -72,6 +72,7 @@ from .models import (
 )
 from .ports import Backends, Clock
 from .settings import ShopSettings
+from .texts import Texts
 
 __all__ = [
     "ESCAPING",
@@ -112,26 +113,6 @@ ButtonStyle = Literal["primary", "success", "danger"] | None
 
 BannedHandler = Callable[["UpdateContext"], Awaitable[None]]
 """Answers a banned customer instead of the screens (the ban screen is row 3.2)."""
-
-
-class Texts:
-    """The text catalog with the shop's overrides (spec 8.4).
-
-    `texts("key", n=1)` renders a text; the placeholder `brand` is filled from the settings
-    when the call does not pass it.
-    """
-
-    def __init__(self, overrides: Mapping[str, str], defaults: Mapping[str, object]):
-        self.overrides = overrides
-        self._defaults = defaults
-
-    def __call__(self, key: str, **params: object) -> str:
-        text = catalog.TEXTS.get(key)
-        if text is not None:
-            for name in text.placeholders:
-                if name not in params and name in self._defaults:
-                    params[name] = self._defaults[name]
-        return catalog.render(key, params, self.overrides)
 
 
 @dataclass(eq=False)

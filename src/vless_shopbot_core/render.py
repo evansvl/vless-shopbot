@@ -11,13 +11,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from .bot.info import rub, section
-from .bot.ui import card, label, moment_in
-from .conversations import stable_callback
-from .middleware import Texts
+from .callbacks import stable_callback
+from .look import card, label, moment_in, rub, section
 from .models import Button, LegalSet, Outgoing, Payment, PaymentStatus, Subscription
 from .settings import ShopSettings
-from .texts import Html, html_escape
+from .texts import Html, Texts, html_escape
 
 __all__ = [
     "CHECK_PAYMENT",

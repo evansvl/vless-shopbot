@@ -1849,3 +1849,23 @@ def _check_catalog():
 
 
 _check_catalog()
+
+
+class Texts:
+    """The text catalog with the shop's overrides (spec 8.4).
+
+    `texts("key", n=1)` renders a text; the placeholder `brand` is filled from the settings
+    when the call does not pass it.
+    """
+
+    def __init__(self, overrides: Mapping[str, str], defaults: Mapping[str, object]):
+        self.overrides = overrides
+        self._defaults = defaults
+
+    def __call__(self, key: str, **params: object) -> str:
+        text = TEXTS.get(key)
+        if text is not None:
+            for name in text.placeholders:
+                if name not in params and name in self._defaults:
+                    params[name] = self._defaults[name]
+        return render(key, params, self.overrides)
