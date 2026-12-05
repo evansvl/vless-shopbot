@@ -816,6 +816,12 @@ def refund_status(
     return status
 
 
+def stars_topup_max_kop(stars_rate: Decimal) -> int:
+    """The largest sum one Telegram invoice of `MAX_INVOICE_STARS` stars tops up: a kopeck
+    more needs one star more (`plan_topup` refuses it)."""
+    return math.floor(MAX_INVOICE_STARS * _rate_kop(stars_rate))
+
+
 def stars_for_kop(amount_kop: int, stars_rate: Decimal) -> int:
     """Stars for a ruble amount at the team's rate: rounded up, at least one (spec 4.5).
 

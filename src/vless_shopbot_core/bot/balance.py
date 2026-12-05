@@ -28,7 +28,7 @@ from aiogram.types import CallbackQuery, Message
 
 from ..errors import InsufficientFunds, InvalidInput, NotFound
 from ..models import Button, LedgerEntry, TopupRequest
-from ..money.balance import merchant_topup_minimum_kop, stars_for_kop
+from ..money.balance import merchant_topup_minimum_kop, stars_for_kop, stars_topup_max_kop
 from ..money.stars import MAX_INVOICE_STARS
 from ..texts import html_escape
 from . import Action, Expecting, OnAction, ScreenDeps, UpdateContext
@@ -220,7 +220,20 @@ async def on_topup(query: CallbackQuery, ctx: UpdateContext) -> None:
     await ctx.show(*await _prompt(ctx))
 
 
-async def _prompt(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
+def _stars_max_kop(ctx: UpdateContext, methods: list[_Method]) -> int | None:
+    """The largest stars topup when stars are offered and it is below what the bot takes."""
+    rate = ctx.settings.payments.stars_rate
+    if rate is None or not any(method.method == "stars" for method in methods):
+        return None
+    largest = stars_topup_max_kop(rate)
+    return largest if largest < MAX_TOPUP_KOP else None
+
+
+async def _prompt(
+    ctx: UpdateContext, amount_kop: int | None = None
+) -> tuple[str, list[list[Button]]]:
+    """The request of the sum; `amount_kop` is a sum just refused, said why when it is above
+    the stars maximum."""
     texts = ctx.texts
     methods = await _methods(ctx)
     rows = [nav_row(ctx, SECTION)]
@@ -229,10 +242,14 @@ async def _prompt(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
         return card("balance_heading", texts("balance_title"), texts("payment_methods_none")), rows
     links = [method.minimum_kop for method in methods if method.method == "merchant"]
     smallest = rub(min(links)) if links else "1 ⭐"
+    parts = [texts("topup_prompt", min=smallest)]
+    largest = _stars_max_kop(ctx, methods)
+    if largest is not None:
+        if amount_kop is not None and amount_kop > largest:
+            parts.insert(0, texts("topup_stars_over"))
+        parts.append(texts("topup_stars_max", amount=rub(largest)))
     ctx.conversation.expect(AMOUNT)
-    return card(
-        "balance_heading", texts("balance_title"), texts("topup_prompt", min=smallest)
-    ), rows
+    return card("balance_heading", texts("balance_title"), "\n\n".join(parts)), rows
 
 
 def parse_rubles(text: str) -> int | None:
@@ -251,7 +268,7 @@ async def on_amount(message: Message, ctx: UpdateContext) -> None:
     amount = parse_rubles(message.text or "")
     methods = [m for m in await _methods(ctx) if amount is not None and _takes(ctx, m, amount)]
     if amount is None or not methods or not ctx.settings.balance.enabled:
-        await ctx.send(*await _prompt(ctx))
+        await ctx.send(*await _prompt(ctx, amount))
         return
     ctx.conversation.finish()
     texts = ctx.texts

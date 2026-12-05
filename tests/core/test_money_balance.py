@@ -46,6 +46,8 @@ from vless_shopbot_core.money.balance import (
     pending_then_pay,
     plan_topup,
     settle_topup,
+    stars_for_kop,
+    stars_topup_max_kop,
     superseded_then_pay,
     then_pay_request_key,
     topup_and_pay_amount,
@@ -152,6 +154,18 @@ def test_a_stars_topup_fits_one_telegram_invoice():
     assert caught.value.code == "topup_stars_limit"
     # The refusal reaches the customer: grouped digits as money elsewhere, and the comma.
     assert caught.value.message == "Звёздами можно пополнить не больше, чем на 100 000 ⭐ за раз."
+
+
+@given(rate=st.decimals(Decimal("0.01"), Decimal(10_000), places=6))
+def test_the_largest_stars_topup_is_one_invoice(rate):
+    """The bot shows this sum as the stars maximum: it fits one invoice, a kopeck more not."""
+    largest = stars_topup_max_kop(rate)
+    assert stars_for_kop(largest, rate) <= MAX_INVOICE_STARS < stars_for_kop(largest + 1, rate)
+    plan_topup(_req(largest, "stars"), balance_enabled=True, min_payment_kop=MIN, stars_rate=rate)
+
+
+def test_the_largest_stars_topup_at_the_example_rate():
+    assert stars_topup_max_kop(Decimal("1.5")) == 15_000_000
 
 
 def test_topup_by_an_unknown_method_is_refused():

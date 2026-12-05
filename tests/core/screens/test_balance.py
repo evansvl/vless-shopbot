@@ -15,7 +15,7 @@ import pytest
 
 from vless_shopbot_core.bot.balance import parse_rubles
 from vless_shopbot_core.money.referrals import JournalEntry
-from vless_shopbot_core.texts import TEXTS
+from vless_shopbot_core.texts import TEXTS, render
 
 from .fixture import TARIFFS, Fixture
 from .runner import World, callback_update, open_world
@@ -773,5 +773,60 @@ async def test_top_up_and_pay_offers_stars_up_to_one_invoice(price_kop, offered)
         _, labels = screen(world)
         assert ("⭐ Звёзды Telegram" in labels) is offered, labels
         assert await merchant(world) in labels, labels
+    finally:
+        await world.close()
+
+
+async def stars_only(world: World) -> None:
+    """Merchant methods off: stars are the only way to pay."""
+    await world.harness.store_raw_setting(world.scope, "payments.methods", {"card": False})
+
+
+async def test_the_topup_prompt_names_the_stars_maximum_and_why_a_sum_is_refused(memory_screens):
+    """Review of 035fed4: with stars only, a sum above one invoice of stars is asked again
+    with the reason, not with the bare prompt; the prompt names the maximum (1.5 ₽ a star)."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await stars_only(world)
+        maximum = render("topup_stars_max", {"amount": "150 000,00 ₽"})
+        await to_topup(world, "150000,01")
+        text, labels = screen(world)
+        assert TEXTS["topup_stars_over"].default in text, text
+        assert "Введите сумму пополнения. Минимум: 1 ⭐." in text and maximum in text, text
+        assert not any("Звёзды" in label for label in labels), labels
+        await send(world, "150000")
+        assert "⭐ Звёзды Telegram" in screen(world)[1]
+    finally:
+        await world.close()
+
+
+async def test_the_topup_prompt_has_no_stars_maximum_without_stars(memory_screens):
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await world.harness.store_raw_setting(world.scope, "payments.stars_enabled", False)
+        await send(world, "/start")
+        await press(world, BALANCE)
+        await press(world, "Пополнить")
+        assert "Звёздами" not in no_error(world)
+    finally:
+        await world.close()
+
+
+async def test_top_up_and_pay_by_stars_only_above_one_invoice_says_why():
+    """Review of 035fed4: not «Способы оплаты временно недоступны», which is not temporary."""
+    world = await open_world(
+        _shop_with_monthly_price(100_000 * 150 + 1), Fixture(subscriptions=False)
+    )
+    try:
+        await balance_on(world)
+        await stars_only(world)
+        await to_order(world)
+        text, labels = screen(world)
+        limit = render("payment_stars_limit", {"limit": "100 000 ⭐", "stars": "100 001 ⭐"})
+        assert limit in text and TEXTS["payment_methods_other_none"].default in text, text
+        assert TEXTS["payment_methods_none"].default not in text, text
+        assert not any("Звёзды" in label for label in labels), labels
     finally:
         await world.close()
