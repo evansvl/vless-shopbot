@@ -298,7 +298,10 @@ async def on_successful_payment(message: Message, ctx: UpdateContext) -> None:
         # Telegram already took the stars and will not repeat the update after 200: a refusal,
         # a database error or a bug, the fact is kept for `stars_scan` to record once fixed,
         # and the owner is told (spec 4.5).
-        await _keep(ctx, "stars_scan", paid.invoice_payload, fact, error, message.from_user.id)
+        payer = message.from_user.id
+        recorded = await _recorded(ctx, paid.invoice_payload, payer)
+        what = _RECORDED_THEN_FAILED if recorded else None
+        await _keep(ctx, "stars_scan", paid.invoice_payload, fact, error, payer, what=what)
         await ctx.send(ctx.texts("stars_payment_delayed"), contact_rows(ctx))
         return
     log.info(
@@ -338,6 +341,19 @@ _KEPT = {
     "stars_scan": "Оплата звёздами не записана, повторим запись",
     "stars_refund": "Возврат звёзд не записан, повторим запись",
 }
+_RECORDED_THEN_FAILED = "Оплата звёздами записана, но следующий шаг не выполнен, повторим его"
+"""A settlement that failed after the record, e.g. the order of «top up and pay» (spec 4.13)."""
+_RECORDED_STATES = frozenset({"succeeded", "refunded", "charged_back"})
+
+
+async def _recorded(ctx: UpdateContext, payload: str, payer: int) -> bool:
+    """Whether the port recorded the charge before it failed; unknown counts as not recorded."""
+    try:
+        payment = await ctx.backends.payments.for_payer(ctx.scope, payload, payer)
+    except Exception as error:
+        log.error("operation=stars_recorded result=failed error_type=%s", type(error).__name__)
+        return False
+    return payment is not None and payment.status in _RECORDED_STATES
 
 
 async def _keep(
@@ -347,11 +363,14 @@ async def _keep(
     fact: PaymentFact,
     error: Exception,
     payer: int | None,
+    *,
+    what: str | None = None,
 ) -> None:
     """Keeps a stars fact the port refused: a job with the fact and an owner alert.
 
     Either one is enough: the job retries the fact, the alert carries it to the owner. If
-    neither is stored the update fails with `TemporaryFailure` and Telegram repeats it.
+    neither is stored the update fails with `TemporaryFailure` and Telegram repeats it. `what`
+    replaces the alert text when the charge was recorded and a later step failed.
     """
     reason = error.code if isinstance(error, DomainError) else type(error).__name__
     log.error(
@@ -371,7 +390,7 @@ async def _keep(
     alerted = await _alert_owner(
         ctx,
         f"{kind}:{fact.tg_charge_id}",
-        _KEPT[kind],
+        what or _KEPT[kind],
         payload,
         fact.tg_charge_id or "",
         f"{fact.amount_stars} ⭐",

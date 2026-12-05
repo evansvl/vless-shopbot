@@ -620,3 +620,40 @@ def test_amounts_the_bot_takes(text, kopecks):
 )
 def test_amounts_the_bot_asks_again(text):
     assert parse_rubles(text) is None
+
+
+async def test_a_failure_after_a_recorded_stars_topup_says_it_is_recorded(
+    memory_screens, monkeypatch
+):
+    """Review B5: «top up and pay» fails after the stars topup is credited; the owner alert
+    must say the payment is recorded, not that it is lost (spec 4.5, 4.13)."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        await press(world, "Звёзды Telegram")
+        await press(world, "и оплатить")
+        topup = await latest_payment(world)
+        await world.app.feed(world.bot, pre_checkout_update(world, topup.id, topup.amount_stars))
+        b = ports(world)
+        real_settle = type(b.payments).settle
+        events = []
+        real_to_owner = type(b.outbox).to_owner
+
+        async def settle_then_fail(self, s, payment_id, fact):
+            await real_settle(self, s, payment_id, fact)
+            raise RuntimeError("example: the order after the topup failed")
+
+        async def to_owner(self, s, event, request_key):
+            events.append(event)
+            return await real_to_owner(self, s, event, request_key)
+
+        monkeypatch.setattr(type(b.payments), "settle", settle_then_fail)
+        monkeypatch.setattr(type(b.outbox), "to_owner", to_owner)
+        await world.app.feed(world.bot, paid_update(world, topup.id, topup.amount_stars))
+        assert (await latest_payment(world)).status == "succeeded"
+        [event] = events
+        what = dict(event.details)["Что случилось"]
+        assert "записан" in what and "не записан" not in what
+    finally:
+        await world.close()
