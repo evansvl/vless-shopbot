@@ -1,8 +1,16 @@
 """Races of the standalone main balance on Postgres (row 2.6, plan 7.1, 7.2).
 
-Every racer runs in its own thread and event loop and passes a barrier first, so the
-transactions overlap in Postgres (`races.race`). After each race the balance must equal the sum
-of its journal, never go below zero, and every payment must be credited or charged once.
+Every racer runs in its own thread and event loop and passes a barrier first (`races.race`).
+Where the database must decide, `races.Overlap` holds one racer inside its transaction until
+the other is inside too or waits on a lock, so the race is real and not run one after another.
+After each race the balance must equal the sum of its journal, never go below zero, and every
+payment must be credited or charged once.
+
+What keeps two charges apart on standalone: `Balance.pay` charges in `Commerce.create_order`'s
+transaction, which locks the customer row and takes the global advisory locks of new operations
+and of the legal documents; `charge_in` reads the balance only after them. Under those, the
+debit is still conditional (`balance_kop + amount >= 0`) and `ck_v5_accounts_balance_kop`
+forbids a negative balance.
 """
 
 from __future__ import annotations
@@ -12,6 +20,7 @@ from helpers import signed_payment
 from sqlalchemy import func, select
 
 from shop_bot.port.models import Checkout
+from shop_bot.standalone import balance as balance_module
 from shop_bot.standalone.balance import StandaloneBalance
 from shop_bot.standalone.payments import StandalonePayments
 from sunrise_infrastructure.db import Account, BalanceLedger, Order, PaymentRefundEvent
@@ -19,7 +28,7 @@ from vless_shopbot_core.errors import InsufficientFunds, Stale
 from vless_shopbot_core.models import MessageRef, TopupRequest
 from vless_shopbot_core.testing.contracts._support import customer, fact, key, new_quote
 
-from .races import race
+from .races import Overlap, race
 
 NOTICE = MessageRef(chat_id=1, message_id=1)
 TOPUP_KOP = 100_000
@@ -126,20 +135,94 @@ async def test_balance_payment_and_topup_settlement_at_once(shop):
         assert rows(raw, Order, idempotency_key=f"then_pay:{waiting.id}") <= 1
 
 
-async def test_two_balance_payments_at_once_with_money_for_one(shop):
+def never_negative(raw, customer_id: str) -> list[tuple[str, int]]:
+    """The customer's journal in the order it was written; no prefix of it is below zero."""
+    with raw.db.transaction() as session:
+        written = session.execute(
+            select(BalanceLedger.kind, BalanceLedger.amount_kop)
+            .where(BalanceLedger.account_id == int(customer_id))
+            .order_by(BalanceLedger.id)
+        ).all()
+    running = 0
+    for _, amount in written:
+        running += amount
+        assert running >= 0, written
+    return [(kind, amount) for kind, amount in written]
+
+
+async def test_two_balance_payments_at_once_with_money_for_one(shop, monkeypatch):
+    """Both charges are inside `create_order`'s transaction at once (or one waits on a lock):
+    the database, not the bot's per-user queue, keeps the second from overdrawing."""
     h, s, raw = shop
     b = h.backends(s)
     c = await customer(h, s)
     quotes = [await new_quote(b, s, c.id) for _ in range(2)]
     payment = await topup(b, s, c, quotes[0].total_kop)
     await b.payments.settle(s, payment.id, fact(payment, b.clock.now()))
-    outcomes = await race(*(lambda q=q: b.balance.pay(s, c.id, q.id, key(s)) for q in quotes))
+    with Overlap(raw.db.engine, {"a": ("b",), "b": ("a",)}) as overlap:
+        monkeypatch.setattr(balance_module, "charge_in", overlap.before(balance_module.charge_in))
+        outcomes = await race(
+            *(
+                overlap.racer(name, lambda q=q: b.balance.pay(s, c.id, q.id, key(s)))
+                for name, q in zip("ab", quotes, strict=True)
+            )
+        )
     assert sum(outcome.ok for outcome in outcomes) == 1
     refused = [outcome.error for outcome in outcomes if not outcome.ok]
     assert isinstance(refused[0], InsufficientFunds), refused
     assert refused[0].shortfall_kop == quotes[1].total_kop
     assert journal(raw, c.id) == (0, 0)
     assert rows(raw, BalanceLedger, account_id=int(c.id), kind="charge") == 1
+    never_negative(raw, c.id)
+
+
+@pytest.mark.parametrize("credit_first", [True, False], ids=["credit_first", "credit_between"])
+async def test_two_charges_and_a_topup_credit_in_both_orders(shop, monkeypatch, credit_first):
+    """Money for one order, two balance payments and the credit of a second topup at once.
+
+    The order is fixed with `Overlap`, each step overlapping the next in Postgres: the credit
+    holds the customer row while both charges wait (`credit_first`), or the first charge holds
+    it while the credit waits, and the credit holds it while the second charge waits
+    (`credit_between`). Both orders pay both orders, and the journal never dips below zero.
+    """
+    h, s, raw = shop
+    b = h.backends(s)
+    c = await customer(h, s)
+    quotes = [await new_quote(b, s, c.id) for _ in range(2)]
+    price = quotes[0].total_kop
+    funding = await topup(b, s, c, price)
+    await b.payments.settle(s, funding.id, fact(funding, b.clock.now()))
+    late = await topup(b, s, c, price)
+
+    def pay(quote):
+        return lambda: b.balance.pay(s, c.id, quote.id, key(s))
+
+    def credit():
+        return b.payments.settle(s, late.id, fact(late, b.clock.now()))
+
+    if credit_first:
+        waits = {"credit": ("pay1", "pay2"), "pay1": ("pay2",), "pay2": ("pay1",)}
+        starts = {"credit": None, "pay1": "credit", "pay2": "credit"}
+        expected = ["topup", "topup", "charge", "charge"]
+    else:
+        waits = {"pay1": ("credit",), "credit": ("pay2",)}
+        starts = {"pay1": None, "credit": "pay1", "pay2": "credit"}
+        expected = ["topup", "charge", "topup", "charge"]
+    calls = {"credit": credit, "pay1": pay(quotes[0]), "pay2": pay(quotes[1])}
+    with Overlap(raw.db.engine, waits) as overlap:
+        monkeypatch.setattr(balance_module, "charge_in", overlap.before(balance_module.charge_in))
+        monkeypatch.setattr(
+            balance_module, "credit_topup_in", overlap.after(balance_module.credit_topup_in)
+        )
+        outcomes = await race(
+            *(overlap.racer(name, calls[name], after=starts[name]) for name in calls)
+        )
+    for outcome in outcomes:
+        outcome.unwrap()
+    written = never_negative(raw, c.id)
+    assert [kind for kind, _ in written] == expected, written
+    assert journal(raw, c.id) == (0, 0)
+    assert len(await b.subscriptions.list(s, c.id)) == 2
 
 
 async def test_a_refund_webhook_twice_at_once_reverses_once(shop):

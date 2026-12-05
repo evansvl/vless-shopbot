@@ -18,12 +18,20 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Awaitable, Callable
+import time
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["Outcome", "race", "race_sync"]
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.pool import NullPool
+
+__all__ = ["Outcome", "Overlap", "race", "race_sync"]
+
+_RACER: ContextVar[str | None] = ContextVar("racer", default=None)
 
 
 @dataclass(frozen=True)
@@ -75,3 +83,113 @@ async def race(*calls: Callable[[], Awaitable[Any]], timeout: float = 30.0) -> l
         return lambda: asyncio.run(main())
 
     return await asyncio.to_thread(race_sync, *(blocking(call) for call in calls), timeout=timeout)
+
+
+class Overlap:
+    """Proves that racers are inside the database at the same moment, and orders them.
+
+    A barrier only starts the racers together; a lock taken early, or one user's updates handled
+    one at a time, can still run them one after another. Here every racer has a name
+    (`racer`), and each statement it sends records its Postgres backend. A patched function
+    calls `hold()` inside the racer's transaction: it returns only once every racer named in
+    `waits[name]` is held too or waits on a lock in Postgres (`pg_stat_activity`). So the
+    transactions are open at once, and only the database decides between them. If they never
+    overlap, `hold` fails the test.
+
+        with Overlap(engine, {"a": ("b",), "b": ("a",)}) as overlap:
+            monkeypatch.setattr(module, "charge_in", overlap.before(module.charge_in))
+            await race(overlap.racer("a", pay_a), overlap.racer("b", pay_b))
+
+    `racer(name, call, after=other)` starts the call only once `other` is held, which fixes
+    the order in which racers reach their critical sections.
+    """
+
+    def __init__(self, engine: Engine, waits: Mapping[str, Iterable[str]], timeout: float = 10.0):
+        self.engine = engine
+        self.waits = {name: tuple(others) for name, others in waits.items()}
+        self.timeout = timeout
+        names = set(self.waits).union(*self.waits.values())
+        self.held = {name: threading.Event() for name in names}
+        self.pids: dict[str, int] = {}
+        self._probe = create_engine(engine.url, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+        self._probe_lock = threading.Lock()
+        self._connection: Any = None
+
+    def __enter__(self) -> Overlap:
+        event.listen(self.engine, "before_cursor_execute", self._record)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        event.remove(self.engine, "before_cursor_execute", self._record)
+        if self._connection is not None:
+            self._connection.close()
+        self._probe.dispose()
+
+    def racer(
+        self, name: str, call: Callable[[], Awaitable[Any]], after: str | None = None
+    ) -> Callable[[], Awaitable[Any]]:
+        """The racer `name` for `race`: `call` runs under this name, after `after` is held."""
+
+        async def run() -> Any:
+            _RACER.set(name)
+            if after is not None and not self.held[after].wait(self.timeout):
+                raise AssertionError(f"{after} never reached its critical section")
+            return await call()
+
+        return run
+
+    def before(self, fn: Callable[..., Any]) -> Callable[..., Any]:
+        """`fn` that holds its racer before it runs."""
+
+        def call(*args: Any, **kwargs: Any) -> Any:
+            self.hold()
+            return fn(*args, **kwargs)
+
+        return call
+
+    def after(self, fn: Callable[..., Any]) -> Callable[..., Any]:
+        """`fn` that holds its racer after it ran, inside the same transaction."""
+
+        def call(*args: Any, **kwargs: Any) -> Any:
+            result = fn(*args, **kwargs)
+            self.hold()
+            return result
+
+        return call
+
+    def hold(self) -> None:
+        """Waits inside the current racer's transaction for the racers it waits for."""
+        name = _RACER.get()
+        if name is None or name not in self.waits or self.held[name].is_set():
+            return
+        self.held[name].set()
+        pending = set(self.waits[name])
+        deadline = time.monotonic() + self.timeout
+        while True:
+            pending = {other for other in pending if not self._there(other)}
+            if not pending:
+                return
+            if time.monotonic() > deadline:
+                raise AssertionError(f"{name} held, but {sorted(pending)} never overlapped it")
+            time.sleep(0.005)
+
+    def _there(self, name: str) -> bool:
+        """Whether racer `name` is held or its backend waits on a lock in Postgres."""
+        if self.held[name].is_set():
+            return True
+        pid = self.pids.get(name)
+        if pid is None:
+            return False
+        with self._probe_lock:
+            if self._connection is None:
+                self._connection = self._probe.connect()
+            waiting = self._connection.scalar(
+                text("SELECT wait_event_type FROM pg_stat_activity WHERE pid = :pid"),
+                {"pid": pid},
+            )
+        return waiting == "Lock"
+
+    def _record(self, conn: Any, *args: Any) -> None:
+        name = _RACER.get()
+        if name is not None:
+            self.pids[name] = conn.connection.dbapi_connection.info.backend_pid
