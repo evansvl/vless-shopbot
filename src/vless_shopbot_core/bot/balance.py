@@ -10,6 +10,11 @@
   with `Balance.topup` under the key of the pressed button, so a second tap or a repeated
   update gives the same topup. It is then shown and paid as any order of row 3.5
   (`payments.present`): the link and «Проверить оплату», or the stars invoice, once.
+- The two buttons of the quote (`purchase.PAY_BALANCE`, `purchase.TOPUP_PAY`): «С баланса»
+  pays with `Balance.pay` under the key of the button, so a double tap or a repeated update
+  pays once; when the port finds too little money (`InsufficientFunds`) nothing is charged and
+  the step of methods shows how to top up. «Пополнить на N ₽ и оплатить» opens a topup with
+  `then_pay_quote_id`; the port pays the order once that topup is paid (spec 4.13).
 """
 
 from __future__ import annotations
@@ -21,14 +26,15 @@ from typing import Any
 from aiogram import F, Router
 from aiogram.types import CallbackQuery, Message
 
-from ..errors import InvalidInput, NotFound
+from ..errors import InsufficientFunds, InvalidInput, NotFound
 from ..models import Button, LedgerEntry, TopupRequest
 from ..money.balance import merchant_topup_minimum_kop
 from ..texts import html_escape
 from . import Action, Expecting, OnAction, ScreenDeps, UpdateContext
 from .info import rub, section
 from .menu import BALANCE, MenuEntry, MenuFacts
-from .payments import present
+from .payments import present, show_order
+from .purchase import PAY_BALANCE, PAY_METHOD, TOPUP_PAY, Draft, forward
 from .start import pending_consent, show_consent
 from .ui import card, label, moment, nav_row
 
@@ -60,6 +66,8 @@ def register(router: Router, deps: ScreenDeps) -> None:
     screens.callback_query.register(on_history, OnAction(HISTORY))
     screens.callback_query.register(on_topup, OnAction(TOPUP))
     screens.callback_query.register(on_create, OnAction(TOPUP_CREATE))
+    screens.callback_query.register(on_pay_balance, OnAction(PAY_BALANCE))
+    screens.callback_query.register(on_topup_pay, OnAction(TOPUP_PAY))
     screens.message.register(on_amount, Expecting(AMOUNT), F.text, ~F.text.startswith("/"))
     router.include_router(screens)
 
@@ -278,6 +286,57 @@ async def on_create(query: CallbackQuery, ctx: UpdateContext, action: Action) ->
         amount_kop=amount,
         method=method,
         merchant_method=merchant if method == "merchant" else None,
+    )
+    payment = await ctx.backends.balance.topup(ctx.scope, _customer_id(ctx), request)
+    await present(ctx, query, payment)
+
+
+# Paying an order (the quote of `purchase`)
+
+
+async def on_pay_balance(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
+    """«С баланса»: the quote paid from the balance once, then the paid order (spec 4.13)."""
+    data = action.data
+    draft = Draft.of(data)
+    quote_id, key = data.get("q"), data.get("key")
+    if not isinstance(quote_id, str) or not isinstance(key, str):
+        raise InvalidInput()
+    try:
+        settled = await ctx.backends.balance.pay(ctx.scope, _customer_id(ctx), quote_id, key)
+    except InsufficientFunds:
+        # Nothing was charged: the step of methods offers to top up the shortfall.
+        await forward(ctx, Draft.of({**draft.data(), "m": None, "mm": None}), PAY_METHOD)
+        return
+    payment = await ctx.backends.payments.for_payer(ctx.scope, settled.payment_id, ctx.user.id)
+    if payment is None:
+        raise NotFound()
+    legal = await ctx.backends.legal.current(ctx.scope)
+    await show_order(ctx, payment, legal, settlement=settled)
+
+
+async def on_topup_pay(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
+    """«Пополнить на N ₽ и оплатить»: the topup with the order's quote, then its order."""
+    data = action.data
+    quote_id, amount, method = data.get("q"), data.get("n"), data.get("tm")
+    merchant, key = data.get("mm"), data.get("key")
+    if (
+        not isinstance(quote_id, str)
+        or type(amount) is not int
+        or method not in ("merchant", "stars")
+        or not isinstance(key, str)
+        or (merchant is not None and not isinstance(merchant, str))
+    ):
+        raise InvalidInput()
+    legal = await pending_consent(ctx)
+    if legal is not None:
+        await show_consent(ctx, legal)
+        return
+    request = TopupRequest(
+        request_key=key,
+        amount_kop=amount,
+        method=method,
+        merchant_method=merchant if method == "merchant" else None,
+        then_pay_quote_id=quote_id,
     )
     payment = await ctx.backends.balance.topup(ctx.scope, _customer_id(ctx), request)
     await present(ctx, query, payment)

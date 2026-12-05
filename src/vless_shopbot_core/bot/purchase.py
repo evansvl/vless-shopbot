@@ -26,6 +26,16 @@ method id>}`; row 3.5 opens the payment (`Payments.open`) from it. An order with
 (`total_kop` 0: a downgrade, an upgrade worth nothing, bonuses covering everything) is confirmed
 here with `Payments.redeem` and opens the subscription card.
 
+The main balance (row 3.10, spec 4.13): with `balance.enabled` on, or off with money left that
+covers the order, the order is priced for the method «С баланса» and the step of methods is
+skipped; the quote shows the balance and «С баланса» (`PAY_BALANCE`). Short of money with the
+balance on, the step of methods offers how to top up, and the quote shows «Пополнить на N ₽
+и оплатить» (`TOPUP_PAY`) with N from `money.balance.topup_and_pay_amount`. Which of them comes
+is `money.balance.payment_route` over the port's balance, not arithmetic of the screen;
+`bot.balance` handles both buttons, and a debit the port refuses for want of money
+(`InsufficientFunds`) shows the topup step again. With the balance off and too little left the
+order is paid by a separate invoice, as before.
+
 The order being built travels in the data of the buttons (`Draft`); «Назад» walks back over the
 steps the customer saw (`Draft.trail`).
 """
@@ -55,7 +65,7 @@ from ..models import (
     TariffGroup,
     TariffOption,
 )
-from ..money.balance import stars_for_kop
+from ..money.balance import PaymentRoute, payment_route, stars_for_kop, topup_and_pay_amount
 from ..texts import html_escape
 from . import ScreenDeps
 from .info import rub, section
@@ -66,8 +76,12 @@ __all__ = [
     "CATALOG",
     "CHECKOUT",
     "DEVICE_CAP",
+    "PAY_BALANCE",
+    "PAY_METHOD",
+    "TOPUP_PAY",
     "Draft",
     "devices_line",
+    "forward",
     "register",
 ]
 
@@ -77,6 +91,10 @@ CHECKOUT = "checkout"
 """Menu action of «Создать заказ»; row 3.5 handles it (module docstring)."""
 REDEEM = "redeem"
 """«Подтвердить» of an order without payment."""
+PAY_BALANCE = "pay_balance"
+"""«С баланса»: the draft's data with `q` (quote id) and `key`; `bot.balance` handles it."""
+TOPUP_PAY = "topup_pay"
+"""«Пополнить на N ₽ и оплатить»: data `q`, `n` (kopecks), `tm`, `mm` and `key` (`bot.balance`)."""
 
 # Steps of an order in their order; each is also the menu action that shows it.
 TARIFFS = "tariffs"
@@ -93,7 +111,8 @@ DEVICE_CAP = 100
 _MAX_EXTRA = 99
 """Extra devices of one order at most (`QuoteRequest.extra_devices`)."""
 _PURPOSES = ("new", "renew", "change", "extra_devices")
-_METHODS = ("merchant", "stars")
+_METHODS = ("merchant", "stars", "balance")
+_TOPUP_METHODS = ("merchant", "stars")
 _DIRECTIONS = ("up", "down")
 _DEVICE_FORMS = ("устройство", "устройства", "устройств")
 _DAY_FORMS = ("день", "дня", "дней")
@@ -120,6 +139,7 @@ _TEXT_FIELDS = {
     "option": "o",
     "method": "m",
     "merchant": "mm",
+    "topup": "tm",
 }
 
 
@@ -134,8 +154,9 @@ class Draft:
     option: str | None = None
     extra: int | None = None  # new, renew: above the included; extra_devices: how many to buy
     bonus: bool = False
-    method: str | None = None  # "merchant" or "stars"
-    merchant: str | None = None  # merchant method id
+    method: str | None = None  # "merchant", "stars" or "balance"
+    merchant: str | None = None  # merchant method id, of the order or of its topup
+    topup: str | None = None  # balance short of money: "merchant" or "stars" tops it up
     trail: tuple[str, ...] = ()
     """Steps shown before this one, for «Назад»."""
 
@@ -161,6 +182,7 @@ class Draft:
             or any(value is not None and not isinstance(value, str) for value in texts.values())
             or texts["direction"] not in (None, *_DIRECTIONS)
             or texts["method"] not in (None, *_METHODS)
+            or texts["topup"] not in (None, *_TOPUP_METHODS)
             or not isinstance(trail, list)
             or any(step not in STEPS for step in trail)
             or (extra is not None and (type(extra) is not int or not 0 <= extra <= _MAX_EXTRA))
@@ -454,6 +476,12 @@ async def _pay_method_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
     by_stars = any(price.price_stars is not None for price in prices)
     trail = (*draft.trail, PAY_METHOD)
     rows: list[list[Button]] = []
+    route = await _balance_route(ctx, draft) if by_link else None
+    if route is not None and route.route != "topup_and_pay":
+        return replace(draft, method="balance", merchant=None, topup=None)
+    if route is not None:
+        await _topup_methods(ctx, draft, trail)
+        return None
     if status.merchant_ok and by_link:
         for method in await ctx.backends.merchant.methods(scope):
             data = draft.data(method="merchant", merchant=method.id, trail=trail)
@@ -483,6 +511,44 @@ async def _quote_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
         return None
     await show_quote(ctx, draft, quote)
     return None
+
+
+async def _balance_route(ctx: UpdateContext, draft: Draft) -> PaymentRoute | None:
+    """How the balance pays this order, or None when it is paid by a separate invoice.
+
+    Spec 4.13: with the balance on only from it, short of money «Пополнить на N ₽
+    и оплатить»; off, from the money left when it covers the order.
+    """
+    enabled = ctx.settings.balance.enabled
+    account = await ctx.backends.balance.account(ctx.scope, _customer_id(ctx))
+    if not enabled and account.balance_kop <= 0:
+        return None
+    quote = await _quote(ctx, replace(draft, method="balance", merchant=None, topup=None))
+    route = payment_route(quote.total_kop, account.balance_kop, balance_enabled=enabled)
+    return None if route.route == "invoice" else route
+
+
+async def _topup_methods(ctx: UpdateContext, draft: Draft, trail: tuple[str, ...]) -> None:
+    """The balance is short: how to top it up; the order is then paid from it (spec 4.13)."""
+    texts, scope = ctx.texts, ctx.scope
+    status = await ctx.backends.storefront.status(scope)
+    account = await ctx.backends.balance.account(scope, _customer_id(ctx))
+    rows: list[list[Button]] = []
+    common = {"method": "balance", "trail": trail}
+    if status.merchant_ok:
+        for method in await ctx.backends.merchant.methods(scope):
+            data = draft.data(topup="merchant", merchant=method.id, **common)
+            rows.append([ctx.button(method.title, QUOTE, **data)])
+    payments = ctx.settings.payments
+    if payments.stars_enabled and payments.stars_rate is not None and status.stars_ok:
+        data = draft.data(topup="stars", merchant=None, **common)
+        rows.append([ctx.button(label("stars", texts("pay_stars")), QUOTE, **data)])
+    balance = label("quote_balance", texts("balance_amount", amount=rub(account.balance_kop)))
+    body = f"{balance}\n\n{texts('payment_method_body')}"
+    if not rows:
+        body += f"\n\n{texts('payment_methods_none')}"
+    rows.append(_nav(ctx, draft))
+    await ctx.show(card("payment_method_heading", texts("payment_method_title"), body), rows)
 
 
 _RENDERERS: dict[str, Renderer] = {
@@ -532,21 +598,33 @@ async def show_quote(ctx: UpdateContext, draft: Draft, quote: Quote) -> None:
         parts.append("\n".join(warnings))
     rows: list[list[Button]] = []
     back = draft
-    if quote.total_kop > 0 or bool(quote.total_stars):
+    from_balance = draft.method == "balance"
+    if quote.total_kop > 0 or (not from_balance and bool(quote.total_stars)):
         method = await _method_title(ctx, draft)
         discount = sum(line.amount_kop for line in quote.lines if _method_discount(line))
         parts.append(texts("quote_payment_method", method=method, amount=rub(discount)))
+        pay: Button | None = None
+        if from_balance:
+            pay = await _balance_button(ctx, draft, quote, parts)
+            if pay is None:
+                # The balance changed since the step of methods: that step decides again.
+                await forward(
+                    ctx, replace(draft, method=None, merchant=None, topup=None), PAY_METHOD
+                )
+                return
         legal = await ctx.backends.legal.current(ctx.scope)
         if legal is not None:
             # Plan 10.13 item 2: without documents the shop sells without the consent line
             parts.append(texts("checkout_legal"))
-        # The request key makes a second tap of this button show the same order (row 3.5).
-        key = ctx.request_key(CHECKOUT)
-        checkout: dict[str, Any] = {"q": quote.id, "m": draft.method, "key": key}
-        if draft.merchant is not None:
-            checkout["mm"] = draft.merchant
-        create = label("checkout", texts("button_create_order"))
-        rows.append([ctx.button(create, CHECKOUT, style="success", **checkout)])
+        if pay is None:
+            # The request key makes a second tap of this button show the same order (row 3.5).
+            key = ctx.request_key(CHECKOUT)
+            checkout: dict[str, Any] = {"q": quote.id, "m": draft.method, "key": key}
+            if draft.merchant is not None:
+                checkout["mm"] = draft.merchant
+            create = label("checkout", texts("button_create_order"))
+            pay = ctx.button(create, CHECKOUT, style="success", **checkout)
+        rows.append([pay])
         if draft.trail and draft.trail[-1] == PAY_METHOD:
             # As the current bot: «Изменить способ оплаты», and «Назад» skips the methods.
             back = replace(draft, trail=draft.trail[:-1])
@@ -565,6 +643,48 @@ async def show_quote(ctx: UpdateContext, draft: Draft, quote: Quote) -> None:
     await ctx.show(card("quote_heading", texts("quote_title"), "\n\n".join(parts)), rows)
 
 
+async def _balance_button(
+    ctx: UpdateContext, draft: Draft, quote: Quote, parts: list[str]
+) -> Button | None:
+    """«С баланса», or «Пополнить на N ₽ и оплатить» with the topup method of the draft; None
+    when neither fits the balance now (spec 4.13). Adds the balance line to `parts`."""
+    texts, scope = ctx.texts, ctx.scope
+    enabled = ctx.settings.balance.enabled
+    account = await ctx.backends.balance.account(scope, _customer_id(ctx))
+    parts.append(label("quote_balance", texts("balance_amount", amount=rub(account.balance_kop))))
+    route = payment_route(quote.total_kop, account.balance_kop, balance_enabled=enabled)
+    if route.route == "balance":
+        # The request key makes a second tap or a repeated update pay once (spec 8.5).
+        data = {**draft.data(), "q": quote.id, "key": ctx.request_key(PAY_BALANCE)}
+        pay = label("balance", texts("button_pay_balance"))
+        return ctx.button(pay, PAY_BALANCE, style="success", **data)
+    if route.route != "topup_and_pay" or draft.topup not in _TOPUP_METHODS:
+        return None
+    minimum = 0
+    if draft.topup == "merchant":
+        methods = await ctx.backends.merchant.methods(scope)
+        found = next((m for m in methods if m.id == draft.merchant), None)
+        if found is None:
+            return None
+        minimum = found.min_kop
+    amount = topup_and_pay_amount(
+        route.shortfall_kop,
+        "stars" if draft.topup == "stars" else "merchant",
+        min_payment_kop=ctx.settings.payments.min_payment_kop,
+        merchant_min_kop=minimum,
+    )
+    data: dict[str, Any] = {
+        "q": quote.id,
+        "n": amount,
+        "tm": draft.topup,
+        "key": ctx.request_key(TOPUP_PAY),
+    }
+    if draft.topup == "merchant":
+        data["mm"] = draft.merchant
+    text = label("topup", texts("button_topup_and_pay", amount=rub(amount)))
+    return ctx.button(text, TOPUP_PAY, style="success", **data)
+
+
 def _method_discount(line: QuoteLine) -> bool:
     return line.kind == "discount" and line.detail == "payment_method"
 
@@ -573,6 +693,8 @@ async def _method_title(ctx: UpdateContext, draft: Draft) -> str:
     """«Звёзды Telegram» or the merchant method's title, as on the method buttons."""
     if draft.method == "stars":
         return ctx.texts("pay_stars")
+    if draft.method == "balance":
+        return ctx.texts("button_pay_balance")
     methods = await ctx.backends.merchant.methods(ctx.scope)
     return next((m.title for m in methods if m.id == draft.merchant), draft.merchant or "")
 

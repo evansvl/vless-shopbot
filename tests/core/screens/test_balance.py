@@ -6,17 +6,27 @@ tests/standalone/screens/test_balance_standalone.py runs them on Postgres.
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
 
 from vless_shopbot_core.bot.balance import parse_rubles
+from vless_shopbot_core.money.referrals import JournalEntry
 from vless_shopbot_core.texts import TEXTS
 
 from .fixture import Fixture
 from .runner import World, open_world
 from .test_info_promo import ports, press, screen, send
-from .test_payments import answers, invoices, latest_payment, paid_update, pre_checkout_update
+from .test_payments import (
+    PAID,
+    answers,
+    invoices,
+    latest_payment,
+    paid_update,
+    pre_checkout_update,
+    subscriptions,
+)
 from .test_purchase import merchant, no_error
 
 BALANCE = "Баланс"
@@ -200,6 +210,175 @@ async def topup_below_minimum_flow(backend) -> None:
         await world.close()
 
 
+_TOTAL = re.compile(r"Итого: (?:</b>)?([\d\u00a0 ]+),(\d\d) ₽")
+_TOPUP_PAY = re.compile(r"Пополнить на ([\d\u00a0 ]+),(\d\d) ₽ и оплатить")
+PAY_BALANCE = "👛 С баланса"
+
+
+def _kopecks(found: re.Match | None, text: str) -> int:
+    assert found is not None, text
+    return int(re.sub(r"\D", "", found.group(1))) * 100 + int(found.group(2))
+
+
+def quote_total(text: str) -> int:
+    return _kopecks(_TOTAL.search(text), text)
+
+
+def topup_pay_amount(labels: list[str]) -> int:
+    text = "\n".join(labels)
+    return _kopecks(_TOPUP_PAY.search(text), text)
+
+
+async def to_order(world: World) -> None:
+    """From /start to the step after «Продолжить» of a new standard subscription for a month."""
+    await send(world, "/start")
+    for name in ("Каталог", "Стандартный", "1 месяц", "Продолжить"):
+        await press(world, name)
+    no_error(world)
+
+
+async def pay_from_balance_flow(backend) -> None:
+    """Enough on the balance: no methods, «С баланса» debits the quote total once (4.13)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await fund(world, 20_000)
+        await to_order(world)
+        text, labels = screen(world)
+        assert "Способ оплаты: С баланса" in text and "На балансе: 200,00 ₽" in text, text
+        assert PAY_BALANCE in labels and not any("Создать заказ" in b for b in labels), labels
+        total = quote_total(text)
+        pay = await press(world, PAY_BALANCE)
+        assert any(done in no_error(world) for done in PAID)
+        payment = await latest_payment(world)
+        assert (payment.method, payment.status, payment.amount_kop) == (
+            "balance",
+            "succeeded",
+            total,
+        )
+        [sub] = await subscriptions(world)
+        assert await balance_kop(world) == 20_000 - total
+        # A second tap and the same update again: nothing is charged twice.
+        await press(world, PAY_BALANCE, last_screen=False)
+        await world.app.feed(world.bot, pay)
+        assert await balance_kop(world) == 20_000 - total
+        assert await subscriptions(world) == [sub]
+        await send(world, "/start")
+        await press(world, BALANCE)
+        await press(world, HISTORY)
+        assert f"Оплата заказа: -{total // 100},{total % 100:02d} ₽" in no_error(world)
+    finally:
+        await world.close()
+
+
+async def topup_and_pay_flow(backend) -> None:
+    """Short of money: the topup method, «Пополнить на N ₽ и оплатить», then the order is
+    paid from the balance once the topup is (spec 4.13)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await fund(world, 1_000)
+        await to_order(world)
+        text, labels = screen(world)
+        assert "На балансе: 10,00 ₽" in text, text
+        method = await merchant(world)
+        assert method in labels and "⭐ Звёзды Telegram" in labels, labels
+        await press(world, method)
+        text, labels = screen(world)
+        total = quote_total(text)
+        amount = topup_pay_amount(labels)
+        assert amount >= total - 1_000, (amount, total)
+        assert not any(PAY_BALANCE == b or "Создать заказ" in b for b in labels), labels
+        create = await press(world, "и оплатить")
+        topup = await latest_payment(world)
+        assert (topup.kind, topup.method, topup.status) == ("topup", "merchant", "pending")
+        assert topup.amount_kop == amount and topup.then_pay_quote_id is not None
+        await press(world, "и оплатить", last_screen=False)
+        await world.app.feed(world.bot, create)
+        assert (await latest_payment(world)).id == topup.id
+        await world.harness.provider_paid(world.scope, topup.id)
+        await press(world, "Проверить оплату")
+        text = no_error(world)
+        assert "Баланс пополнен на " in text and any(done in text for done in PAID), text
+        [sub] = await subscriptions(world)
+        assert await balance_kop(world) == 1_000 + amount - total
+        await press(world, "Проверить оплату", last_screen=False)
+        assert await balance_kop(world) == 1_000 + amount - total
+        assert await subscriptions(world) == [sub]
+    finally:
+        await world.close()
+
+
+async def topup_and_pay_by_stars_flow(backend) -> None:
+    """«Пополнить на N ₽ и оплатить» in stars: the invoice, then the order (spec 4.13)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        await press(world, "Звёзды Telegram")
+        text, labels = screen(world)
+        total = quote_total(text)
+        assert topup_pay_amount(labels) == total
+        await press(world, "и оплатить")
+        topup = await latest_payment(world)
+        assert (topup.kind, topup.method) == ("topup", "stars")
+        [invoice] = invoices(world)
+        assert invoice.title == "Пополнение баланса"
+        await world.app.feed(world.bot, pre_checkout_update(world, topup.id, topup.amount_stars))
+        assert answers(world)[-1].ok
+        paid = paid_update(world, topup.id, topup.amount_stars)
+        await world.app.feed(world.bot, paid)
+        assert any(done in no_error(world) for done in PAID)
+        [sub] = await subscriptions(world)
+        left = await balance_kop(world)
+        await world.app.feed(world.bot, paid)
+        assert await balance_kop(world) == left >= 0
+        assert await subscriptions(world) == [sub]
+    finally:
+        await world.close()
+
+
+async def balance_spent_meanwhile_flow(backend) -> None:
+    """«С баланса» after the money went elsewhere: nothing is charged, the topup step shows."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await fund(world, 20_000)
+        await to_order(world)
+        await world.harness.adjust_balance(
+            world.scope, world.seeded.customer_id, -15_000, "Тест", "adj_example_2"
+        )
+        await press(world, PAY_BALANCE)
+        text, labels = screen(world)
+        assert "На балансе: 50,00 ₽" in no_error(world), text
+        assert await merchant(world) in labels, labels
+        assert await balance_kop(world) == 5_000 and await subscriptions(world) == []
+    finally:
+        await world.close()
+
+
+async def leftovers_with_balance_off_flow(backend) -> None:
+    """Balance off: money left pays an order it covers, otherwise a separate invoice (4.13)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await fund(world, 1_000)
+        await to_order(world)
+        _, labels = screen(world)
+        assert await merchant(world) in labels and PAY_BALANCE not in labels, labels
+        await press(world, await merchant(world))
+        assert any("Создать заказ" in b for b in screen(world)[1])
+        await fund(world, 20_000, "adj_example_2")
+        await to_order(world)
+        text, labels = screen(world)
+        assert PAY_BALANCE in labels, labels
+        total = quote_total(text)
+        await press(world, PAY_BALANCE)
+        assert any(done in no_error(world) for done in PAID)
+        assert await balance_kop(world) == 21_000 - total
+    finally:
+        await world.close()
+
+
 # Memory backend
 
 
@@ -221,6 +400,60 @@ async def test_topup_by_stars(memory_screens):
 
 async def test_topup_below_minimum(memory_screens):
     await topup_below_minimum_flow(memory_screens)
+
+
+async def test_pay_from_balance(memory_screens):
+    await pay_from_balance_flow(memory_screens)
+
+
+async def test_topup_and_pay(memory_screens):
+    await topup_and_pay_flow(memory_screens)
+
+
+async def test_topup_and_pay_by_stars(memory_screens):
+    await topup_and_pay_by_stars_flow(memory_screens)
+
+
+async def test_balance_spent_meanwhile(memory_screens):
+    await balance_spent_meanwhile_flow(memory_screens)
+
+
+async def test_leftovers_with_balance_off(memory_screens):
+    await leftovers_with_balance_off_flow(memory_screens)
+
+
+async def test_bonuses_and_balance_pay_together(memory_screens):
+    """Bonuses go into the quote; the balance pays the rest in the same step (4.5, 4.13)."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await fund(world, 20_000)
+        platform = world.backend.platform
+        bonus = JournalEntry(
+            journal="bonus",
+            kind="referral",
+            customer_id=world.seeded.customer_id,
+            amount_kop=3_000,
+            level=1,
+            payment_id="example-payment",
+        )
+        platform._write_journal(platform.state(world.scope), [bonus])
+        bonus_before = (
+            await ports(world).balance.account(world.scope, world.seeded.customer_id)
+        ).bonus_balance_kop
+        assert bonus_before > 0
+        await to_order(world)
+        await press(world, "Использовать допустимые бонусы")
+        text, _ = screen(world)
+        total = quote_total(text)
+        await press(world, PAY_BALANCE)
+        assert any(done in no_error(world) for done in PAID)
+        account = await ports(world).balance.account(world.scope, world.seeded.customer_id)
+        assert account.balance_kop == 20_000 - total
+        assert account.bonus_balance_kop < bonus_before
+        assert total + (bonus_before - account.bonus_balance_kop) == 9_900
+    finally:
+        await world.close()
 
 
 async def test_topup_is_not_offered_with_the_balance_off(memory_screens):

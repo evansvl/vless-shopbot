@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
+from datetime import timedelta
 
 from aiogram import F, Router
 from aiogram.filters import Command
@@ -69,6 +70,8 @@ __all__ = ["register"]
 log = logging.getLogger(__name__)
 
 _METHODS = ("merchant", "stars")
+THEN_PAY_WINDOW = timedelta(minutes=10)
+"""A charge this soon after the credit of «Пополнить и оплатить» is the order it paid."""
 
 
 def register(router: Router, deps: ScreenDeps) -> None:
@@ -169,28 +172,32 @@ async def _paid_state(ctx: UpdateContext, payment: Payment, settlement: Settleme
 
 
 async def _topup_paid(ctx: UpdateContext, topup: Payment) -> str:
-    """«Баланс пополнен на N» with the credit of the ledger, and the order of «Пополнить
-    и оплатить» when the balance paid it (spec 4.13)."""
+    """«Баланс пополнен на N» with the credit of the ledger, and for «Пополнить и оплатить» the
+    order its credit paid (spec 4.13)."""
     page = await ctx.backends.balance.history(ctx.scope, _customer_id(ctx))
-    credit = next(
-        (
-            entry.amount_kop
-            for entry in page.entries
-            if entry.account == "balance" and entry.kind == "topup" and entry.payment_id == topup.id
-        ),
-        topup.amount_kop,
+    entries = [entry for entry in page.entries if entry.account == "balance"]
+    at = next(
+        (i for i, e in enumerate(entries) if e.kind == "topup" and e.payment_id == topup.id),
+        None,
     )
+    credit = entries[at].amount_kop if at is not None else topup.amount_kop
     amount = rub(credit) if credit is not None else f"{topup.amount_stars} ⭐"
     text = ctx.texts("topup_done", amount=amount)
-    if topup.then_pay_quote_id is None:
+    if topup.then_pay_quote_id is None or not at:
         return text
-    for entry in page.entries:
-        if entry.account != "balance" or entry.kind != "charge" or entry.payment_id is None:
-            continue
-        order = await ctx.backends.payments.for_payer(ctx.scope, entry.payment_id, ctx.user.id)
-        if order is not None and order.quote_id == topup.then_pay_quote_id:
-            return f"{text}\n\n{ctx.texts(await _paid_state(ctx, order, None))}"
-    return text
+    # `then_pay` debits the balance right after the credit (spec 4.13), so its charge is the
+    # next balance row; the order is priced again, so its quote may be a new one.
+    after, paid = entries[at - 1], entries[at]
+    if (
+        after.kind != "charge"
+        or after.payment_id is None
+        or after.created_at - paid.created_at > THEN_PAY_WINDOW
+    ):
+        return text
+    order = await ctx.backends.payments.for_payer(ctx.scope, after.payment_id, ctx.user.id)
+    if order is None or order.kind == "topup":
+        return text
+    return f"{text}\n\n{ctx.texts(await _paid_state(ctx, order, None))}"
 
 
 # Stars
