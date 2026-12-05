@@ -71,6 +71,7 @@ from ..texts import html_escape
 from . import ScreenDeps
 from .info import rub, section
 from .subscriptions import CARD, DOWNGRADE, EXTRA_DEVICES, RENEW, UPGRADE
+from .support import contact_rows
 from .ui import card, label, moment, nav_row, plural
 
 __all__ = [
@@ -485,9 +486,13 @@ async def _pay_method_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
         return None
     if ctx.settings.balance.enabled:
         # Spec 4.13: with the balance on orders are paid only from it, and it pays rubles. A
-        # tariff priced only in stars has no rule yet (owner question, review B3), so no
-        # method is offered rather than «Звёзды Telegram» that `Payments.open` refuses.
-        by_stars = False
+        # tariff priced only in stars has no rule yet (owner question, review B3): the
+        # customer is told so and sent to support, never offered «Звёзды Telegram» that
+        # `Payments.open` refuses.
+        body = texts("payment_stars_only")
+        rows = [*contact_rows(ctx), _nav(ctx, draft)]
+        await ctx.show(card("payment_method_heading", texts("payment_method_title"), body), rows)
+        return None
     if status.merchant_ok and by_link:
         for method in await ctx.backends.merchant.methods(scope):
             data = draft.data(method="merchant", merchant=method.id, trail=trail)
@@ -508,6 +513,11 @@ async def _quote_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
     """«Проверьте заказ» for the chosen method."""
     if draft.method is None:
         raise NotFound()
+    if ctx.settings.balance.enabled and draft.method != "balance":
+        # A method button from before the balance was turned on: with it on, orders are paid
+        # only from the balance (spec 4.13), so the step of methods decides again.
+        await forward(ctx, replace(draft, method=None, merchant=None, topup=None), PAY_METHOD)
+        return None
     try:
         quote = await _quote(ctx, draft)
     except Conflict as error:

@@ -551,8 +551,43 @@ async def test_a_stars_only_tariff_offers_no_failing_button_with_the_balance_on(
         await fund(world, 1_000_000)
         await to_order(world)
         text, labels = screen(world)
-        assert TEXTS["payment_methods_none"].default in no_error(world), text
+        assert TEXTS["payment_stars_only"].default in no_error(world), text
+        assert TEXTS["payment_method_body"].default not in text, text
         assert not any("Звёзды" in b or "С баланса" in b for b in labels), labels
+        assert any(TEXTS["button_support_write"].default in b for b in labels), labels
+    finally:
+        await world.close()
+
+
+async def test_a_stale_stars_button_of_a_stars_only_tariff_leads_to_no_dead_end():
+    """Review of 40e7e3a: «Звёзды Telegram» from before the balance was turned on gives the
+    same screen as the method step, not a quote whose order is always refused."""
+    world = await open_world(_stars_only_shop(), Fixture(subscriptions=False))
+    try:
+        await to_order(world)
+        data, message_id = world.session.find("Звёзды Telegram")
+        await balance_on(world)
+        await world.app.feed(world.bot, callback_update(world, data, message_id))
+        text, labels = screen(world)
+        assert TEXTS["payment_stars_only"].default in no_error(world), text
+        assert not any("Создать заказ" in b for b in labels), labels
+    finally:
+        await world.close()
+
+
+async def test_a_stale_link_button_with_the_balance_on_pays_from_the_balance(memory_screens):
+    """Review of 40e7e3a: a method button from before the balance was turned on goes back to
+    the method step, which pays from the balance (spec 4.13), not to «Создать заказ»."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await to_order(world)
+        data, message_id = world.session.find(await merchant(world))
+        await balance_on(world)
+        await fund(world, 20_000)
+        await world.app.feed(world.bot, callback_update(world, data, message_id))
+        text, labels = screen(world)
+        assert "Способ оплаты: С баланса" in no_error(world), text
+        assert PAY_BALANCE in labels and not any("Создать заказ" in b for b in labels), labels
     finally:
         await world.close()
 
