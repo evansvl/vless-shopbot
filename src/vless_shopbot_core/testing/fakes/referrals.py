@@ -7,7 +7,7 @@ here are the screen, the details, the hold and the decisions, all by `money.refe
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ...errors import InvalidInput, NotFound
 from ...models import (
@@ -83,6 +83,10 @@ class ReferralPorts(Ledgers):
             raise InvalidInput("Этот способ вывода недоступен.", "withdrawal_method_disabled")
         hint = payout_hint(method, details)
         updated: datetime = self._now
+        before = shop.payout.get((customer_id, method))
+        if before is not None and updated <= before[2]:
+            # Each save gets its own time, as in Postgres: a request checks it (row 3.11).
+            updated = before[2] + timedelta(microseconds=1)
         shop.payout[(customer_id, method)] = (details, hint, updated)
         return PayoutDetailsHint(method=method, hint=hint, updated_at=updated)
 

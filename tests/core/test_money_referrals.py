@@ -64,6 +64,8 @@ def _hold(**overrides):
         settings=WITHDRAWAL,
         has_details=True,
         has_pending=False,
+        details_updated_at=NOW,
+        details_seen=NOW,
     )
     args.update(overrides)
     return withdrawal_hold(**args)
@@ -609,6 +611,22 @@ def test_request_needs_a_method_still_enabled():
     assert _hold(settings=only_sbp, method="sbp").kind == "hold"
 
 
+def test_a_hold_cannot_skip_the_check_of_the_details_shown():
+    """`details_seen` has no default: leaving it out must not switch the check off (row 3.11)."""
+    with pytest.raises(TypeError):
+        withdrawal_hold(
+            customer_id="u1",
+            withdrawal_id="w1",
+            method="card",
+            amount_kop=20_000,
+            balance_kop=50_000,
+            settings=WITHDRAWAL,
+            has_details=True,
+            has_pending=False,
+            details_updated_at=NOW,
+        )
+
+
 def test_a_hold_needs_the_details_the_customer_was_shown():
     """Row 3.11: details saved again after the confirm screen refuse the request."""
     shown = NOW - timedelta(minutes=5)
@@ -1081,6 +1099,8 @@ class ReferralMachine(RuleBasedStateMachine):
                 settings=WITHDRAWAL,
                 has_details=has_details,
                 has_pending=pending,
+                details_updated_at=NOW if has_details else None,
+                details_seen=NOW,
             )
         except Conflict as error:
             if isinstance(error, InsufficientFunds):

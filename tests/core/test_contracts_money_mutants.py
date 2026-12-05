@@ -521,6 +521,34 @@ class SilentCancel(MemoryPlatform):
             super()._tell_owner(shop, kind, request)
 
 
+class DetailsSecondsOnly(MemoryPlatform):
+    """Compares the details' time cut to seconds."""
+
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
+        saved = self._shop(s).payout.get((customer_id, method))
+        if saved is not None and saved[2].replace(microsecond=0) == details_seen.replace(
+            microsecond=0
+        ):
+            details_seen = saved[2]
+        return await super().request_withdrawal(
+            s, customer_id, method, amount_kop, details_seen, request_key
+        )
+
+
+class ChecksDetailsBeforeKey(MemoryPlatform):
+    async def request_withdrawal(
+        self, s, customer_id, method, amount_kop, details_seen, request_key
+    ):
+        saved = self._shop(s).payout.get((customer_id, method))
+        if saved is not None and saved[2] != details_seen:
+            raise Conflict("Счёт изменился.", "payout_details_changed")
+        return await super().request_withdrawal(
+            s, customer_id, method, amount_kop, details_seen, request_key
+        )
+
+
 class IgnoresDetailsSeen(MemoryPlatform):
     async def request_withdrawal(
         self, s, customer_id, method, amount_kop, details_seen, request_key
@@ -656,6 +684,16 @@ BROKEN = [
         IgnoresDetailsSeen,
         R + "withdrawal_refuses_details_changed_since_confirm",
         "raises(Conflict) as refused",
+    ),
+    (
+        DetailsSecondsOnly,
+        R + "withdrawal_refuses_details_changed_since_confirm",
+        "raises(Conflict) as refused",
+    ),
+    (
+        ChecksDetailsBeforeKey,
+        R + "a_repeated_request_gives_the_first_after_new_details",
+        "the repeat was checked again",
     ),
     (PayoutIgnoresSwitch, R + "leftovers_stay_withdrawable_with_withdrawal_off", "payout =="),
     (StarsOrderUncapped, P + "a_stars_order_fits_one_telegram_invoice", "raises(Conflict)"),

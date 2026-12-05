@@ -31,10 +31,10 @@ stored in clear; details are never logged.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from sunrise_infrastructure.db import (
@@ -437,22 +437,28 @@ class StandaloneReferrals:
             with self.ctx.transaction() as session:
                 account = self.payments._account(session, customer_id)
                 sealed = sealer.seal(details.strip(), account.id, method)
-                session.execute(
-                    insert(PayoutDetail)
-                    .values(
-                        id=uid(),
-                        account_id=account.id,
-                        method=method,
-                        details_enc=sealed,
-                        details_hint=hint,
-                        updated_at=now,
-                    )
-                    .on_conflict_do_update(
-                        index_elements=[PayoutDetail.account_id, PayoutDetail.method],
-                        set_={"details_enc": sealed, "details_hint": hint, "updated_at": now},
-                    )
+                upsert = insert(PayoutDetail).values(
+                    id=uid(),
+                    account_id=account.id,
+                    method=method,
+                    details_enc=sealed,
+                    details_hint=hint,
+                    updated_at=now,
                 )
-            return PayoutDetailsHint(method=method, hint=hint, updated_at=now)
+                # Each save gets its own time even within one clock tick: a withdrawal request
+                # compares it with the details the customer confirmed (row 3.11).
+                later = PayoutDetail.updated_at + timedelta(microseconds=1)
+                updated = session.scalar(
+                    upsert.on_conflict_do_update(
+                        index_elements=[PayoutDetail.account_id, PayoutDetail.method],
+                        set_={
+                            "details_enc": sealed,
+                            "details_hint": hint,
+                            "updated_at": func.greatest(upsert.excluded.updated_at, later),
+                        },
+                    ).returning(PayoutDetail.updated_at)
+                )
+            return PayoutDetailsHint(method=method, hint=hint, updated_at=updated)
 
         return await self.payments._run(work)
 

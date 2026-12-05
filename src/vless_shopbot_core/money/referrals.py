@@ -461,16 +461,17 @@ def withdrawal_hold(
     settings: WithdrawalSettings,
     has_details: bool,
     has_pending: bool,
-    details_updated_at: datetime | None = None,
-    details_seen: datetime | None = None,
+    details_updated_at: datetime | None,
+    details_seen: datetime,
 ) -> JournalEntry:
     """The `hold` of a new request → pending, or the refusal the user sees (spec 4.14).
 
     `balance_kop` is read under the customer's row lock. `withdrawal.enabled` is not checked:
     with withdrawal off the referral balance left stays withdrawable. The method must still be
-    in `withdrawal.methods` (owner's decision of 30.11.2026). With `details_seen` (the
-    `updated_at` of the details the customer confirmed) details saved since then refuse the
-    request with `payout_details_changed`: money goes only to the account shown (row 3.11).
+    in `withdrawal.methods` (owner's decision of 30.11.2026). `details_updated_at` is the time
+    the saved details were written (None without them), `details_seen` the `updated_at` of the
+    details the customer confirmed; details saved since then refuse the request with
+    `payout_details_changed`: money goes only to the account shown (row 3.11).
     """
     amount = _kop(amount_kop, "amount_kop")
     balance = _kop(balance_kop, "balance_kop")
@@ -480,7 +481,7 @@ def withdrawal_hold(
         raise InvalidInput("Этот способ вывода сейчас недоступен.", "withdrawal_method_disabled")
     if not has_details:
         raise InvalidInput("Сначала привяжите реквизиты.", "payout_details_missing")
-    if details_seen is not None and details_updated_at != details_seen:
+    if details_updated_at != details_seen:
         raise Conflict("Счёт для вывода изменился.", "payout_details_changed")
     if amount < settings.min_kop.for_method(method):
         raise InvalidInput("Сумма меньше минимальной для этого способа.", "withdrawal_below_min")

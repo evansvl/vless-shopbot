@@ -42,6 +42,7 @@ from .harness import Harness
 
 CARD = "4111 1111 1111 1111"
 OTHER_CARD = "5555 5555 5555 4444"  # another Luhn-valid test number
+SAME_END_CARD = "5555 5555 0000 1111"  # a Luhn-valid test number ending as CARD
 LEFT_KOP = 100_000  # what stays on a balance after paying an order, whatever the order costs
 
 
@@ -412,16 +413,38 @@ async def withdrawal_refuses_details_changed_since_confirm(h: Harness) -> None:
     """The request goes only to the account the customer was shown (row 3.11, spec 4.14)."""
     s, b, referrals, c = await _withdrawal_ready(h, 50_000)
     [shown] = await referrals.payout_details(s, c.id)
-    await h.advance(timedelta(seconds=1))
-    await referrals.save_payout_details(s, c.id, "card", OTHER_CARD)
+    # Another card with the same last digits, saved within the same second: neither the hint
+    # nor a time cut to seconds tells the two apart, only the exact `updated_at`.
+    await referrals.save_payout_details(s, c.id, "card", SAME_END_CARD)
+    [now] = await referrals.payout_details(s, c.id)
+    assert now.hint == shown.hint and now.updated_at != shown.updated_at
     with raises(Conflict) as refused:
         await referrals.request_withdrawal(s, c.id, "card", 20_000, shown.updated_at, key(s))
     assert refused.value.code == "payout_details_changed"
     assert await referrals.withdrawal(s, c.id) is None
     assert await _referral(b, s, c) == 50_000
-    [now] = await referrals.payout_details(s, c.id)
     request = await referrals.request_withdrawal(s, c.id, "card", 20_000, now.updated_at, key(s))
-    assert request.details_hint == now.hint and now.hint.endswith("4444")
+    assert request.details_hint == now.hint
+
+
+@contract("Referrals")
+async def a_repeated_request_gives_the_first_after_new_details(h: Harness) -> None:
+    """A repeat by key returns the first request before any check, new details included."""
+    s, b, referrals, c = await _withdrawal_ready(h, 50_000)
+    [shown] = await referrals.payout_details(s, c.id)
+    request_key = key(s)
+    first = await referrals.request_withdrawal(
+        s, c.id, "card", 20_000, shown.updated_at, request_key
+    )
+    await referrals.save_payout_details(s, c.id, "card", OTHER_CARD)
+    try:
+        again = await referrals.request_withdrawal(
+            s, c.id, "card", 20_000, shown.updated_at, request_key
+        )
+    except Conflict as error:
+        raise AssertionError(f"the repeat was checked again: {error.code}") from error
+    assert again.id == first.id, "the repeat made another request"
+    assert await _referral(b, s, c) == 30_000
 
 
 @contract("Referrals")
