@@ -31,6 +31,9 @@ SNAPSHOTS = Path(__file__).resolve().parents[2] / "snapshots"
 DEVIATIONS = Path(__file__).with_name("deviations.toml")
 CALLBACK = "<callback>"
 MISSING = "<missing>"
+PAYMENT = "<payment>"
+"""In a pinned `now`: the payment id, `pay-N` on memory and a uuid on standalone. Everything
+around it is compared exactly, and every `<payment>` of one value is the same id."""
 _PATH = re.compile(r"steps\[\d+\](\.[a-z_]+|\[\d+\])*")
 _FIELDS = {"path", "row", "reason", "now", "backend"}
 BACKENDS = {"memory", "standalone"}
@@ -45,7 +48,8 @@ class Deviation:
     row: str
     reason: str
     now: Any = None
-    """The accepted new value at `path` (normalised); None accepts any value there."""
+    """The accepted new value at `path` (normalised, `PAYMENT` for the payment id); None
+    accepts any value there."""
     backend: str | None = None
     """Only on this backend (`memory` or `standalone`); None on every backend."""
 
@@ -164,6 +168,22 @@ def _at(value: Any, path: str) -> Any:
     return value
 
 
+def pinned(now: Any, value: Any) -> bool:
+    """`value` is `now`, with each `PAYMENT` standing for one and the same payment id."""
+    if now == value:
+        return True
+    wanted = json.dumps(now, ensure_ascii=False, sort_keys=True)
+    got = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    if PAYMENT not in wanted:
+        return False
+    first, *rest = (re.escape(part) for part in wanted.split(PAYMENT))
+    pattern = first + "".join(
+        ("(?P<id>[A-Za-z0-9-]+)" if index == 0 else "(?P=id)") + part
+        for index, part in enumerate(rest)
+    )
+    return re.fullmatch(pattern, got) is not None
+
+
 def compare(
     name: str,
     actual: dict,
@@ -190,7 +210,7 @@ def compare(
         if deviation not in used:
             problems.append(f"stale deviation, nothing differs there: {deviation.describe()}")
             continue
-        if deviation.now is not None and _at(got, deviation.path) != deviation.now:
+        if deviation.now is not None and not pinned(deviation.now, _at(got, deviation.path)):
             problems.append(
                 f"deviation pins another value: {deviation.describe()}\n    core: "
                 + json.dumps(_at(got, deviation.path), ensure_ascii=False)

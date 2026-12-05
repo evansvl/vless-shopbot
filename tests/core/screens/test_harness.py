@@ -338,3 +338,20 @@ def test_normalised_reference_keeps_texts_and_labels():
     normal = normalise(reference(EXAMPLE))
     text = json.dumps(normal, ensure_ascii=False)
     assert "Меню Example VPN" in text and "<token" not in text and '"data"' not in text
+
+
+def _pinned(now, text):
+    actual = copy.deepcopy(reference(EXAMPLE))
+    actual["steps"][0]["calls"][0]["text"] = text
+    pin = Deviation(EXAMPLE, "steps[0].calls[0].text", "3.5", "example", now=now)
+    return compare(EXAMPLE, actual, backend="memory", deviations=[pin])
+
+
+def test_a_pinned_payment_id_matches_any_id_but_the_same_one_everywhere():
+    """`<payment>` in `now` stands for the payment id, which differs between backends."""
+    now = "Заказ <payment>, итого 99 ₽. Счёт <payment>."
+    assert _pinned(now, "Заказ pay-3, итого 99 ₽. Счёт pay-3.").ok
+    uuid = "1b3c3db9-31e9-4d93-9c14-e4a98bdd5370"
+    assert _pinned(now, f"Заказ {uuid}, итого 99 ₽. Счёт {uuid}.").ok
+    assert not _pinned(now, "Заказ pay-3, итого 98 ₽. Счёт pay-3.").ok, "amounts stay exact"
+    assert not _pinned(now, "Заказ pay-3, итого 99 ₽. Счёт pay-4.").ok, "one id throughout"
