@@ -82,6 +82,24 @@ def _follow_the_shop_clock() -> None:
             module.now = _engine_now
 
 
+def on_the_shop_clock(clock: Callable[[], datetime], fn: Callable[..., Any]) -> Callable[[], Any]:
+    """`fn` for a worker thread with the engine's `now()` on `clock` (`_follow_the_shop_clock`).
+
+    Every path into the engine runs this way: the ports stamp quotes on the shop's clock, so
+    the engine checks them on it too (in production both are the system clock).
+    """
+    _follow_the_shop_clock()
+
+    def run() -> Any:
+        token = _ENGINE_CLOCK.set(clock)
+        try:
+            return fn()
+        finally:
+            _ENGINE_CLOCK.reset(token)
+
+    return run
+
+
 class StoreNotConfigured(RuntimeError):
     """The installation did not give the store ports its runtime `Commerce`."""
 
@@ -155,17 +173,9 @@ class Store:
         A lost connection, a deadlock or a serialization failure is `TemporaryFailure`: the
         transaction is rolled back, so the repeat of the update finds nothing written.
         """
-        clock = self.ctx.clock.now
-
-        def on_the_shop_clock() -> Any:
-            token = _ENGINE_CLOCK.set(clock)
-            try:
-                return fn(*args, **kwargs)
-            finally:
-                _ENGINE_CLOCK.reset(token)
-
+        work = on_the_shop_clock(self.ctx.clock.now, lambda: fn(*args, **kwargs))
         try:
-            return await self.ctx.run(on_the_shop_clock)
+            return await self.ctx.run(work)
         except DomainError:
             raise
         except OperationalError as error:

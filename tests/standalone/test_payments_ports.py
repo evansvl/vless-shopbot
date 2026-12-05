@@ -6,6 +6,8 @@ provider HTTP side is `hooks.payments.FakeProviders`. Nothing here reaches a rea
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from helpers import signed_payment
 from sqlalchemy import func, select
@@ -27,6 +29,7 @@ from vless_shopbot_core.testing.contracts._support import (
     open_payment,
 )
 
+from .harness import ManualClock, StandaloneHarness
 from .hooks import payments as hooks
 
 NOTICE = MessageRef(chat_id=1, message_id=1)
@@ -241,3 +244,23 @@ async def test_orders_of_the_ports_keep_terms_and_quote_inputs(shop):
     context = build(telegram_stars.Config, hooks.KEYS).context()
     stars = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
     assert checkout(raw, stars.id).context == context
+
+
+@pytest.mark.parametrize("method", ["merchant", "stars"])
+async def test_payments_follow_the_shop_clock(standalone_postgres, method):
+    """The engine order of `Payments.open` is checked on the shop's clock, as quotes are made.
+
+    On the system clock a quote made two days back on the shop's clock was already stale.
+    """
+    h = StandaloneHarness(standalone_postgres, ManualClock(datetime.now(UTC) - timedelta(days=2)))
+    try:
+        s = await h.new_shop()
+        b = h.backends(s)
+        c = await customer(h, s)
+        quote = await new_quote(b, s, c.id, method=method)
+        payment = await open_payment(b, s, c, quote, method)
+        assert payment.status == "pending" and payment.quote_id == quote.id
+        settled = await b.payments.settle(s, payment.id, fact(payment, b.clock.now()))
+        assert settled.state == "applied" and settled.subscription_id is not None
+    finally:
+        h.close()

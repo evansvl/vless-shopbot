@@ -105,6 +105,7 @@ from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.operations import OperationRecord
 
 from .context import StandaloneContext
+from .store.common import on_the_shop_clock
 
 __all__ = [
     "BalanceOpening",
@@ -1264,7 +1265,8 @@ class StandalonePayments:
         Provider errors are re-raised without their cause: a key model's error holds the keys.
         """
         try:
-            return await self.ctx.run(fn, *args)
+            # The engine checks quotes on the shop's clock, as the catalog stamped them.
+            return await self.ctx.run(on_the_shop_clock(self.ctx.clock.now, lambda: fn(*args)))
         except OperationalError:
             raise TemporaryFailure("База данных временно недоступна.") from None
         except DBAPIError as error:
