@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from ...errors import DomainError, InvalidInput, LimitReached, NotFound, TemporaryFailure
-from ...models import TICKET_BODY_LIMIT, JobRequest, Outgoing, OwnerEvent
+from ...models import TICKET_BODY_LIMIT, JobRequest, Outgoing, OwnerEvent, PaymentFact
 from ...operations import OperationFilter, OperationRecord, Resolution
 from ._support import NotApplicable, contract, customer, key, new_quote, open_payment, raises
 from .harness import Harness, Sent
@@ -78,6 +78,44 @@ async def schedule_is_idempotent(h: Harness) -> None:
     await b.jobs.schedule(s, job)
     await b.jobs.schedule(s, job)
     assert (await h.jobs(s)).count(job) == max(before, 1)
+
+
+@contract("Jobs")
+async def a_kept_fact_and_its_payer_survive_one_job_per_charge(h: Harness) -> None:
+    """A job with `fact` is the only record of a Telegram charge (spec 4.5): kept whole, one
+    job per kind, payment and charge whatever its time, also for a payment the shop lost."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    now = b.clock.now()
+    for payment_id in ("pay-kept-example", "payment-the-shop-does-not-know"):
+
+        def kept(charge: str, kind: str = "stars_scan", later: int = 0) -> JobRequest:
+            fact = PaymentFact(
+                source="stars",
+                paid_at=now - timedelta(seconds=7),
+                amount_stars=50,
+                tg_charge_id=charge,
+            )
+            return JobRequest(
+                kind=kind,
+                payment_id=payment_id,
+                run_at=now + timedelta(minutes=later),
+                fact=fact,
+                payer=500_000_001,
+            )
+
+        first = kept("stxExampleA")
+        for job in (first, kept("stxExampleA", later=5), kept("stxExampleB")):
+            await b.jobs.schedule(s, job)
+        await b.jobs.schedule(s, kept("stxExampleA", kind="stars_refund"))
+        mine = [job for job in await h.jobs(s) if job.payment_id == payment_id]
+        assert first in mine, "the fact and the payer come back as they were scheduled"
+        assert sorted((job.kind, job.fact.tg_charge_id) for job in mine if job.fact) == [
+            ("stars_refund", "stxExampleA"),
+            ("stars_scan", "stxExampleA"),
+            ("stars_scan", "stxExampleB"),
+        ]
+        assert all(job.payer == 500_000_001 for job in mine)
 
 
 # SupportDesk

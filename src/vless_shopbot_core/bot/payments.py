@@ -213,7 +213,12 @@ async def on_pre_checkout(query: PreCheckoutQuery, ctx: UpdateContext) -> None:
         )
         return
     # The reconciliation is in place before Telegram may charge (spec 4.5).
-    job = JobRequest(kind="stars_scan", payment_id=payment.id, run_at=ctx.now() + SCAN_DELAY)
+    job = JobRequest(
+        kind="stars_scan",
+        payment_id=payment.id,
+        run_at=ctx.now() + SCAN_DELAY,
+        payer=query.from_user.id,
+    )
     await ctx.backends.jobs.schedule(s, job)
     await ctx.bot.answer_pre_checkout_query(pre_checkout_query_id=query.id, ok=True)
 

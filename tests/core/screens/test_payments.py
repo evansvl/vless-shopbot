@@ -242,7 +242,7 @@ async def stars_payment_flow(backend) -> None:
         [answer] = answers(world)
         assert answer.ok and answer.error_message is None
         scans = [job for job in await world.harness.jobs(world.scope) if job.kind == "stars_scan"]
-        assert [job.payment_id for job in scans] == [payment.id]
+        assert [(job.payment_id, job.payer) for job in scans] == [(payment.id, UID)]
         assert scans[0].run_at == ports(world).clock.now() + timedelta(minutes=10)
         paid = paid_update(world, payment.id, payment.amount_stars)
         await world.app.feed(world.bot, paid)
@@ -590,9 +590,10 @@ async def test_a_refused_stars_refund_is_kept_and_alerted(memory_screens, monkey
         )
         kept = [job for job in await world.harness.jobs(world.scope) if job.kind == "stars_refund"]
         assert [(job.payment_id, job.fact.tg_charge_id) for job in kept] == [
-            (payment.id, "stxExample1")
+            ("pay-unknown", "stxRefund1"),
+            (payment.id, "stxExample1"),
         ]
-        await run_job(b, world.scope, kept[0])
+        await run_job(b, world.scope, kept[1])
         assert (await latest_payment(world)).status == "refunded"
         assert len(owner_alerts(await world.harness.sent(world.scope))) == 2
     finally:

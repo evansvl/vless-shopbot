@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 
-from ...errors import InvalidInput, LimitReached, NotFound
+from ...errors import InvalidInput, LimitReached
 from ...models import TICKET_BODY_LIMIT, JobRequest, Outgoing, OwnerEvent, ShopScope, Ticket
 from .state import Base, Sent, TicketRow
 
@@ -42,10 +42,9 @@ class DeliveryPorts(Base):
     # Jobs
 
     async def schedule(self, s: ShopScope, job: JobRequest) -> None:
-        """The same job twice is one job (spec 4.5)."""
+        """The same job twice is one job; the payment is not looked up, as in standalone: a kept
+        fact of a payment the shop cannot find is the one record of the charge (spec 4.5)."""
         shop = self._shop(s, "schedule")
-        if job.payment_id not in shop.payments:
-            raise NotFound("Платёж не найден.")
         if job.fact is not None and any(_same_fact(job, kept) for kept in shop.jobs):
             return
         if job not in shop.jobs:
