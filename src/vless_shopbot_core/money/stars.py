@@ -12,11 +12,21 @@ from typing import Literal
 from ..consent import checkout_allowed
 from ..models import LegalEdition, Payment, SalesStatus
 
-__all__ = ["CURRENCY", "SCAN_DELAY", "Refusal", "checkout_refusal", "invoice_amount"]
+__all__ = [
+    "CURRENCY",
+    "INVOICE_CLAIM_TTL",
+    "SCAN_DELAY",
+    "Refusal",
+    "checkout_refusal",
+    "invoice_amount",
+]
 
 CURRENCY = "XTR"
 SCAN_DELAY = timedelta(minutes=10)
 """`stars.scan` runs this long after the ok to `pre_checkout_query` (spec 4.5, 8.10)."""
+INVOICE_CLAIM_TTL = timedelta(seconds=60)
+"""A claim of a stars invoice not made final this long (a crash before `sendInvoice`) is taken
+again by the next «Создать заказ» (`Payments.claim_stars_invoice`, spec 4.5)."""
 
 Refusal = Literal[
     "not_found", "not_stars", "not_pending", "expired", "currency", "amount", "terms", "closed"

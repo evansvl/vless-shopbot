@@ -55,6 +55,24 @@ async def a_stars_invoice_is_claimed_once(h: Harness) -> None:
 
 
 @contract("Payments")
+async def a_stale_invoice_claim_is_taken_again_a_sent_one_never(h: Harness) -> None:
+    """A crash between the claim and `sendInvoice` leaves a claim: after a minute it is taken
+    again, so the order gets its invoice; once `stars_invoice_sent` marks it, never (spec 4.5)."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    payment = await open_payment(b, s, c, await new_quote(b, s, c.id, method="stars"), "stars")
+    assert await b.payments.claim_stars_invoice(s, payment.id) is True
+    await h.advance(timedelta(seconds=59))
+    assert await b.payments.claim_stars_invoice(s, payment.id) is False
+    await h.advance(timedelta(seconds=2))
+    assert await b.payments.claim_stars_invoice(s, payment.id) is True, "the claim is stale"
+    await b.payments.stars_invoice_sent(s, payment.id)
+    await h.advance(timedelta(minutes=10))
+    assert await b.payments.claim_stars_invoice(s, payment.id) is False
+
+
+@contract("Payments")
 async def open_repeats_by_request_key(h: Harness) -> None:
     s = await h.new_shop()
     b = h.backends(s)

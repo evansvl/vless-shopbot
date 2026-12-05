@@ -181,7 +181,9 @@ async def send_invoice(ctx: UpdateContext, payment: Payment, legal: LegalSet | N
 
 async def _invoice_once(ctx: UpdateContext, payment: Payment, legal: LegalSet | None) -> None:
     """One invoice per payment: a repeated update, a double tap or the same order given again
-    by `Payments.open` sends none. The mark is taken back if Telegram did not take the invoice."""
+    by `Payments.open` sends none. The mark is taken back if Telegram did not take the invoice,
+    made final once it did; a claim left by a crash in between is taken again after
+    `INVOICE_CLAIM_TTL`."""
     if not await ctx.backends.payments.claim_stars_invoice(ctx.scope, payment.id):
         log.info("operation=stars_invoice result=already_sent payment=%s", payment.id)
         return
@@ -190,6 +192,11 @@ async def _invoice_once(ctx: UpdateContext, payment: Payment, legal: LegalSet | 
     except BaseException:
         await ctx.backends.payments.release_stars_invoice(ctx.scope, payment.id)
         raise
+    try:
+        # Final: without it a claim is taken again after `INVOICE_CLAIM_TTL`.
+        await ctx.backends.payments.stars_invoice_sent(ctx.scope, payment.id)
+    except Exception as error:  # the invoice is out; the claim only stays shorter
+        log.error("operation=stars_invoice_sent result=failed error_type=%s", type(error).__name__)
 
 
 async def on_pre_checkout(query: PreCheckoutQuery, ctx: UpdateContext) -> None:

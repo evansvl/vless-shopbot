@@ -104,6 +104,7 @@ from vless_shopbot_core.models import (
 )
 from vless_shopbot_core.money.balance import stars_for_kop
 from vless_shopbot_core.money.review import ManualReview
+from vless_shopbot_core.money.stars import INVOICE_CLAIM_TTL
 from vless_shopbot_core.operations import OperationRecord
 
 from .context import StandaloneContext
@@ -123,8 +124,10 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 
 STARS = "telegram_stars"
+INVOICE_CLAIMED = "stars_invoice_claimed"
+"""`shop_checkout_events` status of a stars invoice being sent; `received_at` is the claim."""
 INVOICE_SENT = "stars_invoice_sent"
-"""`shop_checkout_events` status of a claimed stars invoice (`claim_stars_invoice`)."""
+"""`shop_checkout_events` status of a stars invoice Telegram took: never claimed again."""
 MERCHANT_PROVIDERS = tuple(name for name in CHECKOUT_PROVIDERS if name != STARS)
 """Providers of a link payment, in the order `methods` lists them; a method id is a provider."""
 
@@ -518,9 +521,14 @@ class StandalonePayments:
         return await self._run(self._mark_refunded, payment_id, tg_charge_id)
 
     async def claim_stars_invoice(self, s: ShopScope, payment_id: str) -> bool:
-        """The first claim of the stars invoice wins: a `shop_checkout_events` row (spec 4.5)."""
+        """The first claim of the stars invoice wins, a stale one is taken again (spec 4.5)."""
         self._own(s)
         return await self._run(self._claim_invoice, payment_id)
+
+    async def stars_invoice_sent(self, s: ShopScope, payment_id: str) -> None:
+        """Telegram took the invoice: the claim is final (spec 4.5)."""
+        self._own(s)
+        await self._run(self._invoice_sent, payment_id)
 
     async def release_stars_invoice(self, s: ShopScope, payment_id: str) -> None:
         """The invoice did not go out: the claim is removed, so a repeat sends it (spec 4.5)."""
@@ -530,20 +538,51 @@ class StandalonePayments:
     def _claim_invoice(self, payment_id: str) -> bool:
         with self.ctx.transaction() as session:
             self._order_in(session, payment_id)
-            claimed = session.scalar(
+            self._locked_checkout(session, payment_id)  # claims of one payment in turn
+            events = {
+                event.status: event
+                for event in session.scalars(
+                    select(CheckoutEvent).where(
+                        CheckoutEvent.checkout_id == payment_id,
+                        CheckoutEvent.status.in_([INVOICE_CLAIMED, INVOICE_SENT]),
+                    )
+                )
+            }
+            moment = self.ctx.clock.now()
+            claim = events.get(INVOICE_CLAIMED)
+            if INVOICE_SENT in events or (
+                claim is not None and moment - claim.received_at < INVOICE_CLAIM_TTL
+            ):
+                return False
+            if claim is not None:
+                claim.received_at = moment
+            else:
+                session.add(
+                    CheckoutEvent(
+                        id=_uid(),
+                        checkout_id=payment_id,
+                        status=INVOICE_CLAIMED,
+                        received_at=moment,
+                    )
+                )
+            return True
+
+    def _invoice_sent(self, payment_id: str) -> None:
+        with self.ctx.transaction() as session:
+            self._order_in(session, payment_id)
+            session.execute(
                 insert(CheckoutEvent)
                 .values(id=_uid(), checkout_id=payment_id, status=INVOICE_SENT)
                 .on_conflict_do_nothing(index_elements=["checkout_id", "status"])
-                .returning(CheckoutEvent.id)
             )
-            return claimed is not None
 
     def _release_invoice(self, payment_id: str) -> None:
         with self.ctx.transaction() as session:
             self._order_in(session, payment_id)
             session.execute(
                 delete(CheckoutEvent).where(
-                    CheckoutEvent.checkout_id == payment_id, CheckoutEvent.status == INVOICE_SENT
+                    CheckoutEvent.checkout_id == payment_id,
+                    CheckoutEvent.status == INVOICE_CLAIMED,
                 )
             )
 

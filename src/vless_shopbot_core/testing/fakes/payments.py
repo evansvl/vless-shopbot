@@ -60,6 +60,7 @@ from ...money.referrals import (
     reverse,
 )
 from ...money.review import ManualReview
+from ...money.stars import INVOICE_CLAIM_TTL
 from ...operations import OperationRecord
 from ..data import MERCHANT_METHODS, MERCHANT_MIN_KOP, PAY_URL
 from .shop import ORDER_KINDS
@@ -69,6 +70,7 @@ from .subscriptions import SubscriptionPorts
 STARS_TTL = timedelta(minutes=60)
 INVOICE_TTL = timedelta(hours=1)
 REUSE_WINDOW = timedelta(minutes=15)
+
 KINDS = ORDER_KINDS
 ProviderEvent = Literal["refund", "dispute", "dispute_won"]
 
@@ -579,16 +581,23 @@ class PaymentPorts(SubscriptionPorts):
         return row.payment
 
     async def claim_stars_invoice(self, s: ShopScope, payment_id: str) -> bool:
-        """True only for the first claim of the payment's stars invoice (spec 4.5)."""
+        """True for the first claim, and for one older than `INVOICE_CLAIM_TTL` unless the
+        invoice was marked sent (spec 4.5)."""
         row = self._payment(self._shop(s, "claim_stars_invoice"), payment_id)
-        if row.invoice_claimed:
+        claimed = row.invoice_claimed_at
+        if row.invoice_sent or (claimed is not None and self._now - claimed < INVOICE_CLAIM_TTL):
             return False
-        row.invoice_claimed = True
+        row.invoice_claimed_at = self._now
         return True
 
     async def release_stars_invoice(self, s: ShopScope, payment_id: str) -> None:
         """The invoice did not go out: the next claim sends it (spec 4.5)."""
-        self._payment(self._shop(s, "release_stars_invoice"), payment_id).invoice_claimed = False
+        row = self._payment(self._shop(s, "release_stars_invoice"), payment_id)
+        row.invoice_claimed_at = None
+
+    async def stars_invoice_sent(self, s: ShopScope, payment_id: str) -> None:
+        """The invoice went out: the claim is final (spec 4.5)."""
+        self._payment(self._shop(s, "stars_invoice_sent"), payment_id).invoice_sent = True
 
     # MerchantGateway
 

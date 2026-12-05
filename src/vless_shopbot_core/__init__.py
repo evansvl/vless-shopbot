@@ -8,5 +8,5 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 # Version of the port contract (plan 9.1): the major number grows with an incompatible change
 # of a port, the minor one with a compatible addition. botgate pins the exact tag.
 # 2.1 (row 3.5): `JobRequest.fact` and `payer` that `Jobs` must keep, the job kind
-# `stars_refund`, `Payments.claim_stars_invoice` and `release_stars_invoice`.
+# `stars_refund`, `Payments.claim_stars_invoice`, `release_stars_invoice` and `stars_invoice_sent`.
 PORTS_VERSION = "2.1"

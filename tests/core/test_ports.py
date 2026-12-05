@@ -197,6 +197,9 @@ class FakeShop:
     async def release_stars_invoice(self, s, payment_id):
         return None
 
+    async def stars_invoice_sent(self, s, payment_id):
+        return None
+
     async def methods(self, s):
         return []
 
