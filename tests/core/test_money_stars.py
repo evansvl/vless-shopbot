@@ -109,3 +109,53 @@ def test_the_bot_must_still_sell_or_renew_for_stars(kind, new, renew, stars_ok):
     open_for_it = (new if kind == "purchase" else renew) and stars_ok
     expected = None if open_for_it else "closed"
     assert refusal(payment(kind=kind), sales=sales) == expected
+
+
+# The terms rule of the check (spec 8.6), as properties over editions
+
+versions = st.integers(min_value=1, max_value=1_000)
+hashes = st.sampled_from(["h1", "h2", "h3"])
+templates = st.sampled_from([None, 1, 2])
+
+
+def edition(version: int, conditions: str, template: int | None = 1, kind: str = "terms"):
+    return LegalEdition(
+        id=f"{kind}-{version}",
+        kind=kind,
+        version=version,
+        template_version=template,
+        conditions_hash=conditions,
+    )
+
+
+@given(versions, versions, hashes, templates)
+def test_the_same_conditions_pass_whatever_the_edition_number(accepted, invoiced, h, template):
+    """A new edition with the same conditions (a brand change) needs no new consent."""
+    p = payment(terms=edition(invoiced, h, template))
+    assert refusal(p, accepted=edition(accepted, h, template)) is None
+
+
+@given(versions, hashes, hashes)
+def test_other_conditions_in_the_same_or_an_older_edition_are_refused(invoiced, h, other):
+    p = payment(terms=edition(invoiced, h))
+    for version in {invoiced, max(1, invoiced - 1)}:
+        expected = None if h == other else "terms"
+        assert refusal(p, accepted=edition(version, other)) == expected
+
+
+@given(versions, st.integers(min_value=1, max_value=50), hashes, hashes)
+def test_a_newer_accepted_edition_passes(invoiced, newer_by, h, other):
+    p = payment(terms=edition(invoiced, h))
+    assert refusal(p, accepted=edition(invoiced + newer_by, other)) is None
+
+
+@given(versions, st.integers(min_value=0, max_value=50), hashes)
+def test_an_accepted_policy_never_counts_as_the_terms(invoiced, newer_by, h):
+    p = payment(terms=edition(invoiced, h))
+    assert refusal(p, accepted=edition(invoiced + newer_by, h, kind="policy")) == "terms"
+
+
+@pytest.mark.parametrize("amount", [0, -1])
+def test_an_invoice_for_no_stars_is_refused(amount):
+    with pytest.raises(ValueError):
+        invoice_amount(payment(amount))
