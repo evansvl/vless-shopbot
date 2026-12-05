@@ -103,6 +103,26 @@ async def test_two_requests_at_once_hold_once(shop):
     assert rows(raw, ReferralLedger, account_id=int(c.id), kind="hold") == 1
 
 
+async def test_two_sends_of_one_confirm_screen_at_once_make_one_request(shop):
+    """A double tap of «Отправить заявку» (row 3.11): one key and one shown account."""
+    h, s, raw = shop
+    b, c = await ready(h, s, 50_000)
+    [shown] = await b.referrals.payout_details(s, c.id)
+    send = key(s)
+    outcomes = await race(
+        *(
+            lambda: b.referrals.request_withdrawal(s, c.id, "card", 20_000, shown.updated_at, send)
+            for _ in range(2)
+        )
+    )
+    assert all(outcome.ok for outcome in outcomes), outcomes
+    assert len({outcome.value.id for outcome in outcomes}) == 1
+    assert referral(raw, c.id) == 30_000
+    assert rows(raw, ReferralLedger, account_id=int(c.id), kind="hold") == 1
+    owner = [m for m in await h.sent(s) if m.to == "owner" and m.text == "withdrawal_requested"]
+    assert len(owner) == 1
+
+
 async def test_a_refund_event_twice_at_once_reverses_each_level_once(shop):
     h, s, raw = shop
     top, referrer, payer = await chain(h, s, 3)

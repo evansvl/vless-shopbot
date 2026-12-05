@@ -39,7 +39,16 @@ from .purchase import PAY_BALANCE, PAY_METHOD, TOPUP_PAY, Draft, forward
 from .start import pending_consent, show_consent
 from .ui import card, label, moment, nav_row
 
-__all__ = ["AMOUNT", "HISTORY", "SECTION", "TOPUP", "TOPUP_CREATE", "parse_rubles", "register"]
+__all__ = [
+    "AMOUNT",
+    "HISTORY",
+    "SECTION",
+    "TOPUP",
+    "TOPUP_CREATE",
+    "parse_kopecks",
+    "parse_rubles",
+    "register",
+]
 
 SECTION = "balance"
 """Menu action of «Баланс»."""
@@ -252,15 +261,23 @@ async def _prompt(
     return card("balance_heading", texts("balance_title"), "\n\n".join(parts)), rows
 
 
-def parse_rubles(text: str) -> int | None:
-    """Kopecks of «500», «500,50» or «1 000 ₽»; None when it is not a positive amount."""
+def parse_kopecks(text: str) -> int | None:
+    """Kopecks of «500», «500,50» or «1 000 ₽»; None when it is not a positive amount.
+
+    No upper limit: a withdrawal compares the amount with the balance (row 3.11)."""
     cleaned = re.sub(r"[\s\u00a0]", "", text).removesuffix("₽").removesuffix("руб.")
     cleaned = cleaned.removesuffix("руб").removesuffix("р.").removesuffix("р")
     found = _RUBLES.fullmatch(cleaned)
     if found is None:
         return None
     kopecks = int(found.group(1)) * 100 + int((found.group(2) or "0").ljust(2, "0"))
-    return kopecks if 0 < kopecks <= MAX_TOPUP_KOP else None
+    return kopecks if kopecks > 0 else None
+
+
+def parse_rubles(text: str) -> int | None:
+    """A top-up amount: `parse_kopecks` up to `MAX_TOPUP_KOP`, else None."""
+    kopecks = parse_kopecks(text)
+    return kopecks if kopecks is not None and kopecks <= MAX_TOPUP_KOP else None
 
 
 async def on_amount(message: Message, ctx: UpdateContext) -> None:

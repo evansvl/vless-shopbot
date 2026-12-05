@@ -15,23 +15,30 @@
   method; the bot saves the details, then deletes the message with them. A refused message is
   deleted too (`DELETE_REFUSED`, owner question Q6); a temporary failure deletes nothing, the
   update is repeated. The details never reach logs, the conversation state, replies or keys.
+- «Вывести» (`withdraw`): a method with saved details and its minimum within the balance, the
+  amount (`withdraw_amount`, «Вывести всё»), the confirm screen (`withdraw_confirm`, owner
+  question Q3, `CONFIRM_FIRST`) with the account shown, then «Отправить заявку» (`withdraw_send`).
+  The send carries a request key minted with the confirm screen and the `updated_at` of the
+  account shown: the port refuses the request when the details were saved again since.
 """
 
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Any
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 
-from ..errors import DomainError, InvalidInput, NotFound
+from ..errors import Conflict, DomainError, InsufficientFunds, InvalidInput, NotFound
 from ..look import EXTRA_ICONS
-from ..models import Button, PayoutMethod, ReferralInfo, WithdrawalRequest
+from ..models import Button, PayoutDetailsHint, PayoutMethod, ReferralInfo, WithdrawalRequest
 from ..ports import Referrals
 from ..texts import Html, html_escape
 from . import Action, Expecting, OnAction, OnStable, ScreenDeps, UpdateContext, support
+from .balance import parse_kopecks
 from .info import (
     LEFTOVERS_OPEN_SECTION,
     REFERRAL,
@@ -45,12 +52,18 @@ from .info import (
 from .ui import card, label, nav_row
 
 __all__ = [
+    "AMOUNT",
+    "CONFIRM_FIRST",
     "DELETE_REFUSED",
     "DETAILS",
     "PAYOUT_ASK",
     "PAYOUT_METHODS",
     "SECTION",
     "SHOW_WELCOME",
+    "WITHDRAW",
+    "WITHDRAW_CONFIRM",
+    "WITHDRAW_METHOD",
+    "WITHDRAW_SEND",
     "register",
     "show_section",
 ]
@@ -67,6 +80,19 @@ DETAILS = "payout_details"
 """Name of the awaited details; the conversation keeps only `m` and `origin`."""
 DELETE_REFUSED = True
 """Owner question Q6 of row 3.11: refused details are deleted from the chat as well."""
+WITHDRAW = "withdraw"
+"""«Вывести»: data `origin`."""
+WITHDRAW_METHOD = "withdraw_method"
+"""A method of «Вывести»: data `m` and `origin`."""
+AMOUNT = "withdraw_amount"
+"""Name of the awaited amount; the conversation keeps `m` and `origin`."""
+WITHDRAW_CONFIRM = "withdraw_confirm"
+"""The confirm screen of an amount (also «Вывести всё»): data `m`, `a` and `origin`."""
+WITHDRAW_SEND = "withdraw_send"
+"""«Отправить заявку»: data `m`, `a`, `seen` (ISO time of the account shown), `key`, `origin`."""
+CONFIRM_FIRST = True
+"""Owner question Q3 of row 3.11: a confirm screen with the amount and the account before the
+request; without it the amount sends the request at once."""
 
 # Where «Назад» leads, by the data `origin` of the entry button.
 _BACK: dict[str, tuple[str, dict[str, Any]]] = {
@@ -85,6 +111,11 @@ def register(router: Router, deps: ScreenDeps) -> None:
     screens.callback_query.register(on_payout_methods, OnAction(PAYOUT_METHODS))
     screens.callback_query.register(on_payout_ask, OnAction(PAYOUT_ASK))
     screens.message.register(on_details, Expecting(DETAILS), F.text, ~F.text.startswith("/"))
+    screens.callback_query.register(on_withdraw, OnAction(WITHDRAW))
+    screens.callback_query.register(on_withdraw_method, OnAction(WITHDRAW_METHOD))
+    screens.callback_query.register(on_withdraw_confirm, OnAction(WITHDRAW_CONFIRM))
+    screens.callback_query.register(on_withdraw_send, OnAction(WITHDRAW_SEND))
+    screens.message.register(on_amount, Expecting(AMOUNT), F.text, ~F.text.startswith("/"))
     router.include_router(screens)
 
 
@@ -129,6 +160,9 @@ async def show_section(ctx: UpdateContext, back: str = "", notice: str | None = 
             parts.append(texts("referral_welcome", percent=percent_text(found.welcome_percent)))
     if found.payout == "withdrawal" or leftovers:
         parts += await _withdrawal_block(ctx, port, found, pending, rows)
+        if _can_withdraw(ctx, found.referral_balance_kop, pending):
+            withdraw = label("withdraw", texts("button_withdraw"))
+            rows.append([ctx.button(withdraw, WITHDRAW, origin=back)])
         if ctx.settings.referrals.withdrawal.methods:
             payout = label("payout", texts("button_payout_details"))
             rows.append([ctx.button(payout, PAYOUT_METHODS, origin=back)])
@@ -352,3 +386,229 @@ async def _delete(ctx: UpdateContext, message: Message) -> bool:
     except TelegramAPIError:
         return False
     return True
+
+
+# «Вывести»
+
+
+def _minimum(ctx: UpdateContext, method: str) -> int:
+    return ctx.settings.referrals.withdrawal.min_kop.for_method(method)  # type: ignore[arg-type]
+
+
+def _can_withdraw(ctx: UpdateContext, balance: int, pending: WithdrawalRequest | None) -> bool:
+    """«Вывести» is offered: no request in work and the balance reaches a method's minimum."""
+    methods = list(ctx.settings.referrals.withdrawal.methods)
+    return (
+        pending is None
+        and bool(methods)
+        and balance >= min(map(lambda m: _minimum(ctx, m), methods))
+    )
+
+
+async def _accounts(ctx: UpdateContext) -> dict[str, PayoutDetailsHint]:
+    """Saved details of the methods the owner offers now, in the settings order."""
+    methods = list(ctx.settings.referrals.withdrawal.methods)
+    saved = {h.method: h for h in await _port(ctx).payout_details(ctx.scope, _customer_id(ctx))}
+    return {m: saved[m] for m in methods if m in saved}
+
+
+async def _balance(ctx: UpdateContext) -> int:
+    return (await _port(ctx).info(ctx.scope, _customer_id(ctx))).referral_balance_kop
+
+
+def _screen(ctx: UpdateContext, *parts: str | None) -> str:
+    body = "\n\n".join(part for part in parts if part)
+    return card("referral_heading", ctx.texts("referral_title"), body)
+
+
+async def _no_details(ctx: UpdateContext, back: str) -> None:
+    payout = label("payout", ctx.texts("button_payout_details"))
+    rows = [[ctx.button(payout, PAYOUT_METHODS, origin=back)], nav_row(ctx, SECTION, origin=back)]
+    await ctx.show(_screen(ctx, ctx.texts("withdraw_no_details")), rows)
+
+
+async def on_withdraw(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
+    """The method to withdraw by: straight to the amount when only one fits."""
+    back = str(action.data.get("origin", ""))
+    port = _port(ctx)
+    if await pending_withdrawal(ctx, port, _customer_id(ctx)) is not None:
+        await show_section(ctx, back)
+        return
+    accounts = await _accounts(ctx)
+    if not accounts:
+        await _no_details(ctx, back)
+        return
+    balance = await _balance(ctx)
+    offered = [m for m in accounts if _minimum(ctx, m) <= balance]
+    if not offered:
+        smallest = min(accounts, key=lambda m: _minimum(ctx, m))
+        notice = ctx.texts(
+            "withdraw_min", min=rub(_minimum(ctx, smallest)), method=method_title(ctx, smallest)
+        )
+        await show_section(ctx, back, notice)
+        return
+    if len(offered) == 1:
+        await _ask_amount(ctx, offered[0], back, balance)
+        return
+    rows = [
+        [ctx.button(_method_label(ctx, m, accounts[m].hint), WITHDRAW_METHOD, m=m, origin=back)]
+        for m in offered
+    ]
+    rows.append(nav_row(ctx, SECTION, origin=back))
+    await ctx.show(_screen(ctx, ctx.texts("payout_choose_method")), rows)
+
+
+async def on_withdraw_method(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
+    back = str(action.data.get("origin", ""))
+    method = _method(ctx, action.data.get("m"))
+    if method is None:
+        await show_section(ctx, back, ctx.texts("withdraw_method_off"))
+        return
+    await _ask_amount(ctx, method, back, await _balance(ctx))
+
+
+async def _ask_amount(
+    ctx: UpdateContext, method: str, back: str, balance: int, notice: str | None = None
+) -> None:
+    """The amount request with «Вывести всё»; the bot waits for the amount."""
+    texts = ctx.texts
+    prompt = texts("withdraw_amount_prompt", amount=rub(balance), min=rub(_minimum(ctx, method)))
+    rows: list[list[Button]] = []
+    if balance >= _minimum(ctx, method):
+        everything = texts("button_withdraw_all", amount=rub(balance))
+        rows.append([ctx.button(everything, WITHDRAW_CONFIRM, m=method, a=balance, origin=back)])
+    rows.append(nav_row(ctx, SECTION, origin=back))
+    ctx.conversation.expect(AMOUNT, m=method, origin=back)
+    await ctx.show(_screen(ctx, notice, prompt), rows)
+
+
+def _amount_refusal(ctx: UpdateContext, method: str, amount: int, balance: int) -> str | None:
+    """Why the amount cannot be withdrawn now, or None (spec 4.14)."""
+    minimum = _minimum(ctx, method)
+    if amount < minimum:
+        return ctx.texts("withdraw_amount_low", min=rub(minimum))
+    if amount > balance:
+        return ctx.texts("withdraw_amount_high", amount=rub(balance))
+    return None
+
+
+async def on_amount(message: Message, ctx: UpdateContext) -> None:
+    draft = ctx.conversation.draft
+    back = str(draft.get("origin", ""))
+    method = _method(ctx, draft.get("m"))
+    if method is None:
+        ctx.conversation.finish()
+        await show_section(ctx, back, ctx.texts("withdraw_method_off"))
+        return
+    balance = await _balance(ctx)
+    amount = parse_kopecks(message.text or "")
+    if amount is None:
+        await _ask_amount(ctx, method, back, balance, ctx.texts("withdraw_amount_invalid"))
+        return
+    refusal = _amount_refusal(ctx, method, amount, balance)
+    if refusal is not None:
+        await _ask_amount(ctx, method, back, balance, refusal)
+        return
+    ctx.conversation.finish()
+    await _confirm(ctx, method, amount, back)
+
+
+async def on_withdraw_confirm(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
+    """«Вывести всё»: the confirm screen of the amount on the button, checked again."""
+    back = str(action.data.get("origin", ""))
+    method = _method(ctx, action.data.get("m"))
+    amount = action.data.get("a")
+    if method is None or not isinstance(amount, int):
+        await show_section(ctx, back, ctx.texts("withdraw_method_off"))
+        return
+    balance = await _balance(ctx)
+    refusal = _amount_refusal(ctx, method, amount, balance)
+    if refusal is not None:
+        await _ask_amount(ctx, method, back, balance, refusal)
+        return
+    ctx.conversation.finish()
+    await _confirm(ctx, method, amount, back)
+
+
+async def _confirm(
+    ctx: UpdateContext, method: str, amount: int, back: str, notice: str | None = None
+) -> None:
+    """The amount and the account it goes to; the send button keeps what was shown (Q3)."""
+    hint = (await _accounts(ctx)).get(method)
+    if hint is None:
+        await _no_details(ctx, back)
+        return
+    key = ctx.request_key("withdraw")
+    seen = hint.updated_at.isoformat()
+    if not CONFIRM_FIRST:
+        await _send(ctx, method, amount, hint.updated_at, key, back)
+        return
+    texts = ctx.texts
+    title = method_title(ctx, method)
+    body = texts("withdraw_confirm", amount=rub(amount), method=title, details=hint.hint)
+    send = texts("button_withdraw_confirm")
+    rows = [
+        [ctx.button(send, WITHDRAW_SEND, m=method, a=amount, seen=seen, key=key, origin=back)],
+        nav_row(ctx, SECTION, origin=back),
+    ]
+    await ctx.show(_screen(ctx, notice, body), rows)
+
+
+async def on_withdraw_send(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
+    data = action.data
+    back = str(data.get("origin", ""))
+    method = _method(ctx, data.get("m"))
+    amount, seen, key = data.get("a"), data.get("seen"), data.get("key")
+    if method is None:
+        await show_section(ctx, back, ctx.texts("withdraw_method_off"))
+        return
+    if not (isinstance(amount, int) and isinstance(seen, str) and isinstance(key, str)):
+        raise NotFound()
+    await _send(ctx, method, amount, datetime.fromisoformat(seen), key, back)
+
+
+async def _send(
+    ctx: UpdateContext, method: str, amount: int, seen: datetime, key: str, back: str
+) -> None:
+    """The request; each refusal leads to the screen where it can be put right (spec 4.14)."""
+    texts = ctx.texts
+    port = _port(ctx)
+    try:
+        request = await port.request_withdrawal(
+            ctx.scope,
+            _customer_id(ctx),
+            method,
+            amount,
+            seen,
+            key,  # type: ignore[arg-type]
+        )
+    except InsufficientFunds:
+        await _ask_fresh_amount(ctx, method, amount, back)
+        return
+    except Conflict as error:
+        if error.code == "payout_details_changed":
+            await _confirm(ctx, method, amount, back, texts("withdraw_details_changed"))
+            return
+        await show_section(ctx, back, texts("withdraw_one_at_a_time"))
+        return
+    except InvalidInput as error:
+        if error.code == "withdrawal_below_min":
+            await _ask_fresh_amount(ctx, method, amount, back)
+        elif error.code == "payout_details_missing":
+            await _no_details(ctx, back)
+        else:
+            await show_section(ctx, back, texts("withdraw_method_off"))
+        return
+    if request.status != "pending":
+        await show_section(ctx, back)
+        return
+    created = texts(
+        "withdraw_created", amount=rub(request.amount_kop), method=method_title(ctx, request.method)
+    )
+    await show_section(ctx, back, created)
+
+
+async def _ask_fresh_amount(ctx: UpdateContext, method: str, amount: int, back: str) -> None:
+    """The balance or the minimum changed after the amount: the request with fresh numbers."""
+    balance = await _balance(ctx)
+    await _ask_amount(ctx, method, back, balance, _amount_refusal(ctx, method, amount, balance))

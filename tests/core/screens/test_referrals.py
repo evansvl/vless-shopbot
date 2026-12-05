@@ -8,6 +8,7 @@ what only the memory backend can arrange: a negative balance, a bot without a us
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 import pytest
 from aiogram.fsm.storage.base import StorageKey
@@ -79,6 +80,29 @@ async def details_prompt(world: World, method: str = "Банковская ка�
 async def saved(world: World) -> dict[str, str]:
     hints = await ports(world).referrals.payout_details(world.scope, world.seeded.customer_id)
     return {hint.method: hint.hint for hint in hints}
+
+
+async def balance(world: World) -> int:
+    info = await ports(world).referrals.info(world.scope, world.seeded.customer_id)
+    return info.referral_balance_kop
+
+
+async def requested(world: World) -> list[str]:
+    """Keys of the owner's notices of new withdrawal requests."""
+    sent = await world.harness.sent(world.scope)
+    return [m.request_key for m in sent if m.to == "owner" and m.text == "withdrawal_requested"]
+
+
+async def ready_to_withdraw(world: World, amount_kop: int = 50_000) -> None:
+    """Withdrawal on, money on the referral balance and a saved card."""
+    await withdrawal_on(world)
+    await credit(world, amount_kop)
+    customer = world.seeded.customer_id
+    await ports(world).referrals.save_payout_details(world.scope, customer, "card", CARD)
+
+
+def confirm_text(amount: str, method: str = "Банковская карта", hint: str = "•••• 1111") -> str:
+    return render("withdraw_confirm", {"amount": amount, "method": method, "details": hint})
 
 
 # Flows for every backend
@@ -262,6 +286,143 @@ async def a_method_switched_off_meanwhile_saves_nothing_flow(backend) -> None:
         assert await saved(world) == {}
         await send(world, CARD)
         assert await saved(world) == {}, "the bot no longer waits for details"
+    finally:
+        await world.close()
+
+
+async def withdraw_by_one_method_flow(backend) -> None:
+    """One account: the amount, its errors, the confirm screen, the request and one notice."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        _, labels = await open_section(world)
+        assert labels.index("💸 Вывести") < labels.index("🏦 Привязать счёт")
+        await press(world, "Вывести")
+        text, labels = screen(world)
+        prompt = render("withdraw_amount_prompt", {"amount": "500,00 ₽", "min": "100,00 ₽"})
+        assert prompt in text
+        assert "Вывести всё: 500,00 ₽" in labels
+        await send(world, "пятьсот")
+        assert render("withdraw_amount_invalid") in screen(world)[0]
+        await send(world, "99,99")
+        assert render("withdraw_amount_low", {"min": "100,00 ₽"}) in screen(world)[0]
+        await send(world, "2 000 000")
+        assert render("withdraw_amount_high", {"amount": "500,00 ₽"}) in screen(world)[0]
+        await send(world, "200,5")
+        text, labels = screen(world)
+        assert confirm_text("200,50 ₽") in text
+        assert "Отправить заявку" in labels
+        assert await balance(world) == 50_000, "nothing is held before the send"
+        tap = await press(world, "Отправить заявку")
+        text = screen(world)[0]
+        created = render("withdraw_created", {"amount": "200,50 ₽", "method": "Банковская карта"})
+        assert text.startswith(f"<b>🤲 Реферальная система</b>\n\n{created}")
+        assert "💸 Вывести" not in screen(world)[1]
+        await world.app.feed(world.bot, tap)  # Telegram repeats the update
+        await press(world, "Отправить заявку", last_screen=False)  # a second tap
+        assert await balance(world) == 50_000 - 20_050
+        assert len(await requested(world)) == 1
+    finally:
+        await world.close()
+
+
+async def withdraw_everything_flow(backend) -> None:
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world, 12_345)
+        await open_section(world)
+        await press(world, "Вывести")
+        await press(world, "Вывести всё")
+        assert confirm_text("123,45 ₽") in screen(world)[0]
+        await press(world, "Отправить заявку")
+        assert await balance(world) == 0
+    finally:
+        await world.close()
+
+
+async def withdraw_chooses_among_saved_accounts_flow(backend) -> None:
+    """Only methods with saved details and a minimum within the balance are offered."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world, 40_000)
+        customer = world.seeded.customer_id
+        referrals = ports(world).referrals
+        await referrals.save_payout_details(
+            world.scope, customer, "sbp", "+79000000001 Пример Банк"
+        )
+        await open_section(world)
+        await press(world, "Вывести")
+        text, labels = screen(world)
+        assert render("payout_choose_method") in text
+        assert labels[:2] == ["Банковская карта · •••• 1111", "СБП · Пример Банк, •••• 0001"]
+        await setting(world, "referrals.withdrawal.min_kop.card", 50_000)
+        await open_section(world)
+        await press(world, "Вывести")
+        assert "Вывести всё: 400,00 ₽" in screen(world)[1], (
+            "one method left: straight to the amount"
+        )
+        await send(world, "300")
+        assert confirm_text("300,00 ₽", "СБП", "Пример Банк, •••• 0001") in screen(world)[0]
+    finally:
+        await world.close()
+
+
+async def withdraw_without_details_flow(backend) -> None:
+    world = await open_world(backend, Fixture())
+    try:
+        await withdrawal_on(world)
+        await credit(world, 50_000)
+        await open_section(world)
+        await press(world, "Вывести")
+        text, labels = screen(world)
+        assert render("withdraw_no_details") in text
+        assert "🏦 Привязать счёт" in labels
+    finally:
+        await world.close()
+
+
+async def details_changed_before_the_send_flow(backend) -> None:
+    """Details saved again after the confirm screen: the request asks to check once more."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        await open_section(world)
+        await press(world, "Вывести")
+        await send(world, "200")
+        await world.harness.advance(timedelta(seconds=1))
+        customer = world.seeded.customer_id
+        other = "5555 5555 5555 4444"  # another Luhn-valid test number
+        await ports(world).referrals.save_payout_details(world.scope, customer, "card", other)
+        await press(world, "Отправить заявку")
+        text = screen(world)[0]
+        assert render("withdraw_details_changed") in text
+        assert confirm_text("200,00 ₽", hint="•••• 4444") in text
+        assert await balance(world) == 50_000 and await requested(world) == []
+        await press(world, "Отправить заявку")
+        assert await balance(world) == 30_000
+        request = await ports(world).referrals.withdrawal(world.scope, customer)
+        assert request is not None and request.details_hint == "•••• 4444"
+    finally:
+        await world.close()
+
+
+async def one_request_at_a_time_flow(backend) -> None:
+    """Two confirm screens: the second send is refused while the first request is pending."""
+    world = await open_world(backend, Fixture())
+    try:
+        await ready_to_withdraw(world)
+        await open_section(world)
+        await press(world, "Вывести")
+        await send(world, "100")
+        first = world.session.find("Отправить заявку")
+        await press(world, "💸 Вывести", last_screen=False)
+        await send(world, "150")
+        await press(world, "Отправить заявку")
+        await world.app.feed(world.bot, callback_update(world, *first))
+        text = screen(world)[0]
+        assert render("withdraw_one_at_a_time") in text
+        assert await balance(world) == 35_000
+        assert len(await requested(world)) == 1
     finally:
         await world.close()
 
@@ -453,5 +614,44 @@ async def test_a_long_bank_name_fits_the_button():
         await press(world, "Привязать счёт")
         label = next(label for label in screen(world)[1] if label.startswith("СБП"))
         assert len(label) <= 64 and label.endswith("•••• 0001")
+    finally:
+        await world.close()
+
+
+async def test_withdraw_by_one_method():
+    await withdraw_by_one_method_flow(MemoryScreens())
+
+
+async def test_withdraw_everything():
+    await withdraw_everything_flow(MemoryScreens())
+
+
+async def test_withdraw_chooses_among_saved_accounts():
+    await withdraw_chooses_among_saved_accounts_flow(MemoryScreens())
+
+
+async def test_withdraw_without_details():
+    await withdraw_without_details_flow(MemoryScreens())
+
+
+async def test_details_changed_before_the_send():
+    await details_changed_before_the_send_flow(MemoryScreens())
+
+
+async def test_one_request_at_a_time():
+    await one_request_at_a_time_flow(MemoryScreens())
+
+
+async def test_no_withdraw_button_below_the_minimum_or_with_a_request():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await ready_to_withdraw(world, 9_999)
+        assert "💸 Вывести" not in (await open_section(world))[1]
+        await credit(world, 1)
+        assert "💸 Вывести" in (await open_section(world))[1]
+        await withdraw(
+            ports(world).referrals, world.scope, world.seeded.customer_id, "card", 10_000, "tg:x:1"
+        )
+        assert "💸 Вывести" not in (await open_section(world))[1]
     finally:
         await world.close()

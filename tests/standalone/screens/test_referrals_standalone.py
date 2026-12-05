@@ -5,12 +5,18 @@ from __future__ import annotations
 from core.screens.test_referrals import (
     a_method_switched_off_meanwhile_saves_nothing_flow,
     bind_details_flow,
+    details_changed_before_the_send_flow,
     entries_come_back_where_they_came_from_flow,
     leftovers_with_withdrawal_off_flow,
+    one_request_at_a_time_flow,
     program_off_keeps_only_the_money_flow,
     refused_details_are_deleted_too_flow,
     section_like_the_old_bot_flow,
     three_levels_flow,
+    withdraw_by_one_method_flow,
+    withdraw_chooses_among_saved_accounts_flow,
+    withdraw_everything_flow,
+    withdraw_without_details_flow,
     withdrawal_block_flow,
 )
 
@@ -49,3 +55,27 @@ async def test_refused_details_are_deleted_too_on_standalone(standalone_screens)
 
 async def test_a_method_switched_off_meanwhile_saves_nothing_on_standalone(standalone_screens):
     await a_method_switched_off_meanwhile_saves_nothing_flow(standalone_screens)
+
+
+async def test_withdraw_by_one_method_on_standalone(standalone_screens):
+    await withdraw_by_one_method_flow(standalone_screens)
+
+
+async def test_withdraw_everything_on_standalone(standalone_screens):
+    await withdraw_everything_flow(standalone_screens)
+
+
+async def test_withdraw_chooses_among_saved_accounts_on_standalone(standalone_screens):
+    await withdraw_chooses_among_saved_accounts_flow(standalone_screens)
+
+
+async def test_withdraw_without_details_on_standalone(standalone_screens):
+    await withdraw_without_details_flow(standalone_screens)
+
+
+async def test_details_changed_before_the_send_on_standalone(standalone_screens):
+    await details_changed_before_the_send_flow(standalone_screens)
+
+
+async def test_one_request_at_a_time_on_standalone(standalone_screens):
+    await one_request_at_a_time_flow(standalone_screens)
