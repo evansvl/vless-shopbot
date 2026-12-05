@@ -749,3 +749,29 @@ async def test_a_failure_before_the_record_still_says_not_recorded(memory_screen
         assert "не записана" in dict(event.details)["Что случилось"]
     finally:
         await world.close()
+
+
+def _shop_with_monthly_price(price_kop: int):
+    """The memory shop where «Стандартный» costs `price_kop` a month."""
+    standard, universal = TARIFFS
+    options = tuple(replace(o, price_kop=price_kop * o.months) for o in standard.options)
+    return memory_backend(tariffs=(replace(standard, options=options), universal))
+
+
+@pytest.mark.parametrize(
+    "price_kop, offered",
+    [(100_000 * 150, True), (100_000 * 150 + 1, False)],
+    ids=["exactly_one_invoice", "one_star_over"],
+)
+async def test_top_up_and_pay_offers_stars_up_to_one_invoice(price_kop, offered):
+    """Review of 035fed4: a shortfall of exactly 100 000 stars (1.5 ₽ a star) fits one Telegram
+    invoice; one kopeck more needs a 100 001st star, so stars are not offered."""
+    world = await open_world(_shop_with_monthly_price(price_kop), Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        _, labels = screen(world)
+        assert ("⭐ Звёзды Telegram" in labels) is offered, labels
+        assert await merchant(world) in labels, labels
+    finally:
+        await world.close()
