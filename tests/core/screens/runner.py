@@ -28,11 +28,13 @@ from typing import Any
 
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods import (
     AnswerCallbackQuery,
     AnswerPreCheckoutQuery,
+    DeleteMessage,
     EditMessageText,
     GetMe,
     SendInvoice,
@@ -67,6 +69,8 @@ class RecordingSession(BaseSession):
         self.calls: list[TelegramMethod[Any]] = []
         self.message_ids: list[int | None] = []
         self._ids = count(1001)
+        self.fail_delete: str | None = None
+        """When set, `deleteMessage` fails with this Bot API description (row 3.11)."""
 
     async def close(self) -> None:
         pass
@@ -80,6 +84,11 @@ class RecordingSession(BaseSession):
         if isinstance(method, GetMe):
             self.message_ids.append(None)
             return User(id=self.bot_id, is_bot=True, first_name=BRAND, username=BOT_USERNAME)
+        if isinstance(method, DeleteMessage):
+            self.message_ids.append(None)
+            if self.fail_delete is not None:
+                raise TelegramBadRequest(method=method, message=self.fail_delete)
+            return True
         if isinstance(method, (AnswerCallbackQuery, AnswerPreCheckoutQuery)):
             self.message_ids.append(None)
             return True

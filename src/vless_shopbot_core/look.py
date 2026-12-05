@@ -85,6 +85,7 @@ ICONS: Mapping[str, str] = MappingProxyType(
         # referral program and withdrawal (row 3.11)
         "referral_balance": "💰",
         "referral_accounts": "🏦",
+        "payout": "🏦",
         # headings
         "menu_heading": "🌐",
         "legal_heading": "⚖️",

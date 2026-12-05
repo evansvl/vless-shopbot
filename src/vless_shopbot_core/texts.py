@@ -1112,6 +1112,19 @@ _CATALOG = (
         "details",
     ),
     _html(
+        "payout_details_saved_kept",
+        "withdrawal",
+        "Реквизиты сохранены, сообщение не удалось удалить",
+        "Реквизиты сохранены: {details}. Удалите сообщение с ними из чата.",
+        "details",
+    ),
+    _html(
+        "payout_details_delete_self",
+        "withdrawal",
+        "Просьба удалить сообщение с реквизитами",
+        "Удалите сообщение с реквизитами из чата.",
+    ),
+    _html(
         "payout_details_invalid",
         "withdrawal",
         "Реквизиты не подошли",
@@ -1157,6 +1170,12 @@ _CATALOG = (
         "Куда: {method}, {details}.",
         "method",
         "details",
+    ),
+    _html(
+        "withdraw_method_off",
+        "withdrawal",
+        "Способ вывода выключен",
+        "Этот способ вывода сейчас недоступен. Выберите другой.",
     ),
     _html(
         "withdraw_unavailable",

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from core.screens.test_referrals import (
+    a_method_switched_off_meanwhile_saves_nothing_flow,
+    bind_details_flow,
     entries_come_back_where_they_came_from_flow,
     leftovers_with_withdrawal_off_flow,
     program_off_keeps_only_the_money_flow,
+    refused_details_are_deleted_too_flow,
     section_like_the_old_bot_flow,
     three_levels_flow,
     withdrawal_block_flow,
@@ -34,3 +37,15 @@ async def test_program_off_keeps_only_the_money_on_standalone(standalone_screens
 
 async def test_entries_come_back_where_they_came_from_on_standalone(standalone_screens):
     await entries_come_back_where_they_came_from_flow(standalone_screens)
+
+
+async def test_bind_details_on_standalone(standalone_screens):
+    await bind_details_flow(standalone_screens)
+
+
+async def test_refused_details_are_deleted_too_on_standalone(standalone_screens):
+    await refused_details_are_deleted_too_flow(standalone_screens)
+
+
+async def test_a_method_switched_off_meanwhile_saves_nothing_on_standalone(standalone_screens):
+    await a_method_switched_off_meanwhile_saves_nothing_flow(standalone_screens)

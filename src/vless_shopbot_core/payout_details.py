@@ -12,7 +12,10 @@ import re
 from .errors import InvalidInput
 from .models import PayoutMethod
 
-__all__ = ["payout_hint"]
+__all__ = ["BANK_HINT_LIMIT", "payout_hint"]
+
+BANK_HINT_LIMIT = 32
+"""Longest bank name in an SBP hint; a longer one is cut with «…» (the details stay whole)."""
 
 
 def _luhn(digits: str) -> bool:
@@ -39,7 +42,10 @@ def payout_hint(method: PayoutMethod, details: str) -> str:
         phone = re.sub(r"\D", "", match.group(1)) if match else ""
         if match is None or len(phone) != 11:
             raise InvalidInput("Укажите телефон в формате +7 и банк.")
-        return f"{match.group(2)}, •••• {phone[-4:]}"
+        bank = match.group(2)
+        if len(bank) > BANK_HINT_LIMIT:
+            bank = bank[: BANK_HINT_LIMIT - 1] + "…"
+        return f"{bank}, •••• {phone[-4:]}"
     if method == "usdt_trc20":
         if not re.fullmatch(r"T[1-9A-HJ-NP-Za-km-z]{33}", text):
             raise InvalidInput("Адрес USDT TRC20 указан неверно.")

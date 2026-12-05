@@ -13,7 +13,7 @@ Screens:
 - «Бонусы» (`bonuses`, with `bonuses` or `referrals`): bonus balance with `bonuses` and the code
   waiting for the next payment.
   The referral screen is row 3.11 (`bot.referrals`): buttons here lead to its `referral` action
-  with the screen to come back to in `back`.
+  with the screen to come back to in `origin`.
 
 The menu entries «Профиль», «Бонусы» and «FAQ» are added to `ScreenDeps.menu` in `register`.
 """
@@ -199,7 +199,7 @@ async def topic_screen(ctx: UpdateContext, topic: str) -> tuple[str, list[list[B
         title = texts("faq_referrals_title")
         body = texts("faq_referrals", referral_terms=_referral_terms(ctx))
         invites = label("referral", texts("button_my_invites"))
-        rows.append([ctx.button(invites, REFERRAL, back="faq")])
+        rows.append([ctx.button(invites, REFERRAL, origin="faq")])
     elif topic == "about":
         title, body = texts("about_title"), texts("about").strip()
         rows += await _about_links(ctx)
@@ -271,7 +271,7 @@ async def profile_screen(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
     rows: list[list[Button]] = []
     if await referral_entry(ctx, caps, customer.id):
         referral = label("referral", texts("button_referral"))
-        rows.append([ctx.button(referral, REFERRAL, back="profile")])
+        rows.append([ctx.button(referral, REFERRAL, origin="profile")])
     devices = label("subscriptions", texts("button_devices"))
     rows.append([ctx.button(devices, SUBSCRIPTIONS)])
     rows.append(nav_row(ctx))
@@ -307,7 +307,7 @@ async def bonuses_screen(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
     rows: list[list[Button]] = []
     if await referral_entry(ctx, caps, customer.id):
         referral = label("referral", texts("button_referral"))
-        rows.append([ctx.button(referral, REFERRAL, back="bonuses")])
+        rows.append([ctx.button(referral, REFERRAL, origin="bonuses")])
     rows.append(nav_row(ctx))
     return card("bonuses_heading", texts("bonuses_title"), body), rows
 

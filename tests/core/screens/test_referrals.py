@@ -7,15 +7,21 @@ what only the memory backend can arrange: a negative balance, a bot without a us
 
 from __future__ import annotations
 
+import logging
+
+import pytest
+from aiogram.fsm.storage.base import StorageKey
+from aiogram.methods import DeleteMessage
 from aiogram.types import User
 
 from vless_shopbot_core.callbacks import stable_callback
+from vless_shopbot_core.errors import TemporaryFailure
 from vless_shopbot_core.models import TgUser
 from vless_shopbot_core.money.referrals import JournalEntry
 from vless_shopbot_core.texts import render
 
-from .fixture import BOT_USERNAME, Fixture, MemoryScreens
-from .runner import World, callback_update, open_world
+from .fixture import BOT_USERNAME, UID, Fixture, MemoryScreens
+from .runner import World, callback_update, message_update, open_world
 from .test_info_promo import ports, press, screen, send
 
 CARD = "4111 1111 1111 1111"  # a test card number (Luhn-valid, not a real card)
@@ -55,6 +61,23 @@ async def withdrawal_on(world: World) -> None:
 
 async def credit(world: World, amount_kop: int) -> None:
     await world.harness.credit_referral(world.scope, world.seeded.customer_id, amount_kop)
+
+
+def deleted(world: World) -> list[int]:
+    """Message ids the bot deleted, in order."""
+    return [call.message_id for call in world.session.calls if isinstance(call, DeleteMessage)]
+
+
+async def details_prompt(world: World, method: str = "Банковская карта") -> None:
+    await withdrawal_on(world)
+    await open_section(world)
+    await press(world, "Привязать счёт")
+    await press(world, method)
+
+
+async def saved(world: World) -> dict[str, str]:
+    hints = await ports(world).referrals.payout_details(world.scope, world.seeded.customer_id)
+    return {hint.method: hint.hint for hint in hints}
 
 
 # Flows for every backend
@@ -182,6 +205,66 @@ async def entries_come_back_where_they_came_from_flow(backend) -> None:
         await world.close()
 
 
+async def bind_details_flow(backend) -> None:
+    """Method, details in one message, the message deleted after saving, the hint shown."""
+    world = await open_world(backend, Fixture())
+    try:
+        await withdrawal_on(world)
+        _, labels = await open_section(world)
+        assert "🏦 Привязать счёт" in labels
+        await press(world, "Привязать счёт")
+        text, labels = screen(world)
+        assert render("payout_choose_method") in text
+        assert labels[:2] == ["Банковская карта", "СБП"]
+        await press(world, "Банковская карта")
+        text = screen(world)[0]
+        assert render("payout_details_prompt", {"details": render("payout_hint_card")}) in text
+        update = message_update(world, CARD)
+        await world.app.feed(world.bot, update)
+        assert deleted(world) == [update["message"]["message_id"]]
+        text = screen(world)[0]
+        assert render("payout_details_saved", {"details": "•••• 1111"}) in text
+        assert GUIDE in text
+        assert await saved(world) == {"card": "•••• 1111"}
+        await press(world, "Привязать счёт")
+        assert "Банковская карта · •••• 1111" in screen(world)[1]
+    finally:
+        await world.close()
+
+
+async def refused_details_are_deleted_too_flow(backend) -> None:
+    """Q6: a refused number is deleted as well; the bot keeps waiting for the details."""
+    world = await open_world(backend, Fixture())
+    try:
+        await details_prompt(world)
+        wrong = message_update(world, "4111 1111 1111 1112")
+        await world.app.feed(world.bot, wrong)
+        assert deleted(world) == [wrong["message"]["message_id"]]
+        text = screen(world)[0]
+        assert render("payout_details_invalid", {"details": render("payout_hint_card")}) in text
+        assert await saved(world) == {}
+        await send(world, CARD)
+        assert await saved(world) == {"card": "•••• 1111"}
+    finally:
+        await world.close()
+
+
+async def a_method_switched_off_meanwhile_saves_nothing_flow(backend) -> None:
+    world = await open_world(backend, Fixture())
+    try:
+        await details_prompt(world)
+        await setting(world, "referrals.withdrawal.methods", "sbp")
+        update = message_update(world, CARD)
+        await world.app.feed(world.bot, update)
+        assert deleted(world) == [update["message"]["message_id"]]
+        assert render("withdraw_method_off") in screen(world)[0]
+        assert await saved(world) == {}
+        await send(world, CARD)
+        assert await saved(world) == {}, "the bot no longer waits for details"
+    finally:
+        await world.close()
+
+
 # Memory only
 
 
@@ -276,5 +359,98 @@ async def test_a_bot_without_a_username_has_no_link():
         world.bot._me = User(id=world.scope.tg_bot_id, is_bot=True, first_name="Example")
         text, labels = await open_section(world)
         assert render("referral_unavailable") in text and "Скопировать ссылку" not in labels
+    finally:
+        await world.close()
+
+
+async def test_bind_details():
+    await bind_details_flow(MemoryScreens())
+
+
+async def test_refused_details_are_deleted_too():
+    await refused_details_are_deleted_too_flow(MemoryScreens())
+
+
+async def test_a_method_switched_off_meanwhile_saves_nothing():
+    await a_method_switched_off_meanwhile_saves_nothing_flow(MemoryScreens())
+
+
+async def test_a_message_the_bot_cannot_delete_is_left_to_the_customer():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world)
+        world.session.fail_delete = "Bad Request: message can't be deleted"
+        await send(world, "4111 1111 1111 1112")
+        assert render("payout_details_delete_self") in screen(world)[0]
+        await send(world, CARD)
+        text = screen(world)[0]
+        assert render("payout_details_saved_kept", {"details": "•••• 1111"}) in text
+        assert await saved(world) == {"card": "•••• 1111"}
+    finally:
+        await world.close()
+
+
+async def test_a_message_already_deleted_counts_as_deleted():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world)
+        world.session.fail_delete = "Bad Request: message to delete not found"
+        await send(world, CARD)
+        assert render("payout_details_saved", {"details": "•••• 1111"}) in screen(world)[0]
+    finally:
+        await world.close()
+
+
+async def test_a_temporary_failure_keeps_the_message_until_the_repeat_saves(caplog):
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world)
+        await world.harness.fail_next(world.scope, "save_payout_details")
+        update = message_update(world, CARD)
+        with pytest.raises(TemporaryFailure):
+            await world.app.feed(world.bot, update)
+        assert deleted(world) == [] and await saved(world) == {}
+        await world.app.feed(world.bot, update)
+        assert deleted(world) == [update["message"]["message_id"]]
+        assert await saved(world) == {"card": "•••• 1111"}
+    finally:
+        await world.close()
+
+
+async def test_details_stay_out_of_logs_state_and_replies(caplog):
+    caplog.set_level(logging.DEBUG)
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world, "СБП")
+        details = "+7 900 000-00-01 Пример Банк"
+        await send(world, "+7 900 000-00-0")  # refused: one digit short
+        await send(world, details)
+        assert await saved(world) == {"sbp": "Пример Банк, •••• 0001"}
+        secrets = ("900 000-00-0", "9000000001", "900000000")
+        state = str(
+            await world.app.storage.get_data(
+                StorageKey(bot_id=world.bot.id, chat_id=UID, user_id=UID)
+            )
+        )
+        replies = " ".join(
+            str(getattr(call, "text", "")) + str(getattr(call, "reply_markup", ""))
+            for call in world.session.calls
+        )
+        for secret in secrets:
+            assert secret not in caplog.text
+            assert secret not in state
+            assert secret not in replies
+    finally:
+        await world.close()
+
+
+async def test_a_long_bank_name_fits_the_button():
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world, "СБП")
+        await send(world, "+79000000001 " + "Пример " * 20 + "Банк")
+        await press(world, "Привязать счёт")
+        label = next(label for label in screen(world)[1] if label.startswith("СБП"))
+        assert len(label) <= 64 and label.endswith("•••• 0001")
     finally:
         await world.close()
