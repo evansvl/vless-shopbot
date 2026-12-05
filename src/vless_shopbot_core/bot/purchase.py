@@ -436,26 +436,30 @@ async def _pay_method_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
     """«Способ оплаты»: the merchant's methods and «⭐ Звёзды Telegram» (spec 8.3)."""
     texts, scope = ctx.texts, ctx.scope
     status = await ctx.backends.storefront.status(scope)
-    option = None
-    if draft.purpose in ("new", "renew"):
+    if draft.purpose == "extra_devices":
+        tariff = await _devices_tariff(ctx, draft, await _subscription(ctx, draft))
+    else:
         tariff = await _tariff(ctx, draft)
+    # Spec 4.4: by link with a ruble price, for stars with a price in stars; a period has its
+    # own prices, a tariff change and extra devices follow the tariff's.
+    if draft.purpose in ("new", "renew"):
         option = _option(tariff, draft) if tariff is not None else None
-        if option is None:
-            await _unavailable(ctx, draft)
-            return None
+        prices = [option] if option is not None else []
+    else:
+        prices = list(tariff.options) if tariff is not None else []
+    if not prices:
+        await _unavailable(ctx, draft)
+        return None
+    by_link = any(price.price_kop is not None for price in prices)
+    by_stars = any(price.price_stars is not None for price in prices)
     trail = (*draft.trail, PAY_METHOD)
     rows: list[list[Button]] = []
-    if status.merchant_ok and (option is None or option.price_kop is not None):
+    if status.merchant_ok and by_link:
         for method in await ctx.backends.merchant.methods(scope):
             data = draft.data(method="merchant", merchant=method.id, trail=trail)
             rows.append([ctx.button(method.title, QUOTE, **data)])
     payments = ctx.settings.payments
-    if (
-        payments.stars_enabled
-        and payments.stars_rate is not None
-        and status.stars_ok
-        and (option is None or option.price_stars is not None)
-    ):
+    if payments.stars_enabled and payments.stars_rate is not None and status.stars_ok and by_stars:
         data = draft.data(method="stars", merchant=None, trail=trail)
         rows.append([ctx.button(label("stars", texts("pay_stars")), QUOTE, **data)])
     body = texts("payment_method_body")
@@ -532,7 +536,10 @@ async def show_quote(ctx: UpdateContext, draft: Draft, quote: Quote) -> None:
         method = await _method_title(ctx, draft)
         discount = sum(line.amount_kop for line in quote.lines if _method_discount(line))
         parts.append(texts("quote_payment_method", method=method, amount=rub(discount)))
-        parts.append(texts("checkout_legal"))
+        legal = await ctx.backends.legal.current(ctx.scope)
+        if legal is not None:
+            # Plan 10.13 item 2: without documents the shop sells without the consent line
+            parts.append(texts("checkout_legal"))
         checkout: dict[str, Any] = {"q": quote.id, "m": draft.method}
         if draft.merchant is not None:
             checkout["mm"] = draft.merchant
@@ -543,7 +550,6 @@ async def show_quote(ctx: UpdateContext, draft: Draft, quote: Quote) -> None:
             back = replace(draft, trail=draft.trail[:-1])
             change = label("without_bonus", texts("button_change_method"))
             rows.append([ctx.button(change, PAY_METHOD, **back.data())])
-        legal = await ctx.backends.legal.current(ctx.scope)
         if legal is not None:
             rows.append([ctx.link_button(label("terms", texts("button_terms")), legal.terms.url)])
             rows.append(
@@ -600,7 +606,10 @@ def _target(ctx: UpdateContext, subscription: Subscription | None) -> str:
 def _resulting_end(
     ctx: UpdateContext, quote: Quote, subscription: Subscription | None
 ) -> datetime | None:
-    """When the subscription ends after the order; a downgrade's end is the backend's."""
+    """When the subscription ends after the order: the backend's when it says (a downgrade
+    recomputes the rest of the term, spec 4.4), else counted from the subscription."""
+    if quote.resulting_expires_at is not None:
+        return quote.resulting_expires_at
     if quote.kind == "purchase":
         return ctx.now() + timedelta(days=quote.grants_days)
     if subscription is None or quote.kind == "downgrade":

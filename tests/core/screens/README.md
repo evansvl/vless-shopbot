@@ -169,3 +169,7 @@ git diff tests/snapshots/
 на `NOW` из фикстуры, который уже в прошлом: такой расчёт движок считает устаревшим. Потоки
 строки 3.4 на standalone (`tests/standalone/screens/test_purchase_standalone.py`) поэтому
 переводят часы на текущую секунду; сценариям `checkout*` строки 3.5 нужно то же решение.
+
+TODO 3.5: объявить в `deviations.toml` «Звёзды Telegram» вместо «Telegram Stars» и строку согласия
+«Оплачивая, вы принимаете пользовательское соглашение.» в сценариях `checkout*`; пока
+`stage0()` в `tests/core/test_texts.py` возвращает им старую формулировку.

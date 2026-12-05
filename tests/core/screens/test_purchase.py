@@ -11,8 +11,9 @@ the memory backend can switch: tariffs without extra devices, stars, bonuses, re
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from hypothesis import given
@@ -101,6 +102,11 @@ async def subscription(world: World, sid: str):
     found = await ports(world).subscriptions.get(world.scope, world.seeded.customer_id, sid)
     assert found is not None
     return found
+
+
+def when(value: datetime) -> str:
+    """A moment as the screens show it (the shop's zone is Moscow)."""
+    return f"{value.astimezone(ZoneInfo('Europe/Moscow')):%d.%m.%Y %H:%M} МСК"
 
 
 def no_error(world: World) -> str:
@@ -205,7 +211,10 @@ async def upgrade_and_downgrade_flow(backend) -> None:
         assert "🧾 Проверьте заказ" in text and "Итого: </b>0,00 ₽" in text, text
         assert render("checkout_legal") not in text and "✔️ Создать заказ" not in labels
         confirm = await press(world, "Подтвердить")
-        assert (await subscription(world, sid)).tariff_id == "standard"
+        after = await subscription(world, sid)
+        assert after.tariff_id == "standard"
+        # spec 4.4: the new end of the term is shown before the confirmation
+        assert f"Срок после операции: </b>{when(after.expires_at)}" in text
         assert "Стандартный" in no_error(world)
         # Telegram repeats the update: the same request key, nothing happens twice.
         await world.app.feed(world.bot, confirm)
@@ -567,6 +576,43 @@ async def test_an_expired_subscription_offers_no_tariff_change(memory_screens):
         await tap(world, f"a:upgrade:{sid}")
         text, labels = screen(world)
         assert render("catalog_empty") in text and "📦 Универсальный" not in labels
+    finally:
+        await world.close()
+
+
+async def test_a_tariff_without_a_ruble_price_is_not_sold_by_link():
+    """Spec 4.4: payment by link needs a ruble price of the tariff, also for extra devices."""
+    backend = memory_backend()
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        sid = await bought(world, "standard")
+        standard, universal = TARIFFS
+        stars_only = tuple(replace(o, price_kop=None, price_stars=70) for o in standard.options)
+        state = backend.platform.state(world.scope)
+        state.tariffs = [replace(standard, options=stars_only), universal]
+        await send(world, "/start")
+        await tap(world, f"a:extra_devices:{sid}")
+        await press(world, "Продолжить")
+        text, labels = screen(world)
+        assert "Способ оплаты" in text, text
+        assert await merchant(world) not in labels and "⭐ Звёзды Telegram" in labels
+    finally:
+        await world.close()
+
+
+async def test_without_documents_the_order_asks_no_consent(memory_screens):
+    """Plan 10.13 item 2: a shop without documents sells without the consent line."""
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await send(world, "/start")
+        for label in ("Каталог", "Стандартный", "1 месяц", "Продолжить"):
+            await press(world, label)
+        memory_screens.platform.state(world.scope).legal = None
+        await press(world, await merchant(world))
+        text, labels = screen(world)
+        assert "🧾 Проверьте заказ" in text, text
+        assert render("checkout_legal") not in text and "✔️ Создать заказ" in labels
+        assert "📄 Пользовательское соглашение" not in labels
     finally:
         await world.close()
 
