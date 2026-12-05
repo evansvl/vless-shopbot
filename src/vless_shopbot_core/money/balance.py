@@ -24,6 +24,7 @@ from fractions import Fraction
 from typing import Literal
 
 from ..errors import Conflict, InsufficientFunds, InvalidInput, Stale
+from ..look import stars as stars_text
 from ..models import (
     BalanceEntryKind,
     LedgerEntry,
@@ -173,7 +174,7 @@ def plan_topup(
     stars = max(1, math.ceil(request.amount_kop / rate))
     if stars > MAX_INVOICE_STARS:
         raise InvalidInput(
-            f"Звёздами можно пополнить не больше чем на {MAX_INVOICE_STARS} ⭐ за раз.",
+            f"Звёздами можно пополнить не больше, чем на {stars_text(MAX_INVOICE_STARS)} за раз.",
             "topup_stars_limit",
         )
     credit = int(stars * rate)  # floor: stars * rate >= amount, so credit >= amount

@@ -150,6 +150,8 @@ def test_a_stars_topup_fits_one_telegram_invoice():
             _req(at_limit + 1, "stars"), balance_enabled=True, min_payment_kop=MIN, stars_rate=rate
         )
     assert caught.value.code == "topup_stars_limit"
+    # The refusal reaches the customer: grouped digits as money elsewhere, and the comma.
+    assert caught.value.message == "Звёздами можно пополнить не больше, чем на 100 000 ⭐ за раз."
 
 
 def test_topup_by_an_unknown_method_is_refused():

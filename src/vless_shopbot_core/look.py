@@ -160,6 +160,11 @@ def rub(kop: int) -> str:
     return f"{sign}{whole:,}".replace(",", " ") + f",{cents:02d} ₽"
 
 
+def stars(count: int) -> str:
+    """`100 000 ⭐`: digits grouped as `rub` groups them."""
+    return f"{count:,}".replace(",", " ") + " ⭐"
+
+
 def moment_in(name: str, value: datetime) -> str:
     """Date and time in the time zone `name`: «04.12.2026 15:00 МСК»."""
     local = value.astimezone(ZoneInfo(name))
