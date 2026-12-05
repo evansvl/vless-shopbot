@@ -538,6 +538,19 @@ _CATALOG = (
         "Оплата получена. Подключение требует проверки. Повторно оплачивать не нужно; обратитесь "
         "в поддержку.",
     ),
+    # Order states as the current bot names them; «Оплата возвращена» is new (row 3.5).
+    _html("order_status_pending", "order", "Состояние: ждёт оплаты", "Ожидает оплаты"),
+    _html("order_status_expired", "order", "Состояние: срок оплаты истёк", "Срок истёк"),
+    _html("order_status_cancelled", "order", "Состояние: отменён", "Отменено"),
+    _html("order_status_failed", "order", "Состояние: не удался", "Не удалось выполнить"),
+    _html("order_status_refunded", "order", "Состояние: возвращён", "Оплата возвращена"),
+    # Bot API answerPreCheckoutQuery: plain text the payer sees when the charge is refused.
+    _plain(
+        "stars_checkout_refused",
+        "order",
+        "Оплата звёздами отклонена",
+        "Заказ устарел или сумма изменилась. Создайте новый заказ.",
+    ),
     _button("button_pay", "order", "Кнопка оплаты", "Оплатить"),
     _button("button_check_payment", "order", "Кнопка проверки оплаты", "Проверить оплату"),
     _button("button_order_support", "order", "Кнопка поддержки по заказу", "Поддержка по заказу"),

@@ -18,7 +18,7 @@ from ..models import Button
 if TYPE_CHECKING:
     from ..middleware import ButtonStyle, UpdateContext
 
-__all__ = ["ICONS", "card", "days_left", "label", "moment", "nav_row", "plural"]
+__all__ = ["ICONS", "card", "days_left", "label", "moment", "moment_in", "nav_row", "plural"]
 
 ICONS: Mapping[str, str] = MappingProxyType(
     {
@@ -69,6 +69,9 @@ ICONS: Mapping[str, str] = MappingProxyType(
         "bonus_max": "🪙",
         "stars": "⭐",
         "checkout": "✔️",
+        # order and payment (row 3.5)
+        "check_payment": "🔄",
+        "order_heading": "📑",
         # headings
         "menu_heading": "🌐",
         "legal_heading": "⚖️",
@@ -129,7 +132,11 @@ def nav_row(ctx: UpdateContext, back: str = "main", **back_data: Any) -> list[Bu
 
 def moment(ctx: UpdateContext, value: datetime) -> str:
     """Date and time in the shop's time zone: «04.12.2026 15:00 МСК»."""
-    name = ctx.settings.appearance.timezone
+    return moment_in(ctx.settings.appearance.timezone, value)
+
+
+def moment_in(name: str, value: datetime) -> str:
+    """`moment` in the time zone `name`, for messages rendered outside an update."""
     local = value.astimezone(ZoneInfo(name))
     zone = "МСК" if name == _MOSCOW else local.strftime("%Z")
     return f"{local:%d.%m.%Y %H:%M} {zone}"
