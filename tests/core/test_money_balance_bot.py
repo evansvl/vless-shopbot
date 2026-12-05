@@ -15,7 +15,7 @@ import asyncio
 import math
 from decimal import Decimal
 
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from vless_shopbot_core.testing.data import MERCHANT_MIN_KOP
@@ -36,7 +36,7 @@ from .screens.test_payments import latest_payment, paid_update, pre_checkout_upd
 from .screens.test_purchase import merchant, no_error
 from .test_money_rubles_bot import rubles_world
 
-prices = st.integers(min_value=100, max_value=10_000_000)
+prices = st.integers(min_value=1, max_value=10_000_000)  # a tariff costs at least 1 kopeck
 STARS_RATE_KOP = 150  # the memory shop: 1.5 ₽ a star (`testing.data`)
 
 
@@ -64,6 +64,8 @@ async def pay_from_balance(price_kop: int, extra_kop: int, taps: int) -> tuple[i
 
 
 @given(prices, st.integers(min_value=0, max_value=10_000_000), st.integers(0, 3))
+@example(price_kop=1, extra_kop=0, taps=1)
+@example(price_kop=9_900, extra_kop=0, taps=2)  # the balance is exactly the total
 def test_paying_from_the_balance_debits_the_total_once(price_kop, extra_kop, taps):
     total, left, funded = asyncio.run(pay_from_balance(price_kop, extra_kop, taps))
     assert total == price_kop
@@ -106,6 +108,8 @@ async def topup_and_pay(price_kop: int, start_kop: int, stars: bool) -> dict:
 
 
 @given(prices, st.integers(min_value=0, max_value=10_000_000))
+@example(price_kop=9_900, start_kop=9_899)  # one kopeck short
+@example(price_kop=1, start_kop=0)
 def test_topup_and_pay_by_link_changes_the_balance_only_by_the_minimum(price_kop, start_kop):
     if start_kop >= price_kop:
         start_kop = price_kop - 1
@@ -118,6 +122,8 @@ def test_topup_and_pay_by_link_changes_the_balance_only_by_the_minimum(price_kop
 
 
 @given(prices, st.integers(min_value=0, max_value=10_000_000))
+@example(price_kop=9_900, start_kop=9_899)  # one kopeck short: one star
+@example(price_kop=1, start_kop=0)
 def test_topup_and_pay_by_stars_changes_the_balance_only_by_the_whole_star(price_kop, start_kop):
     if start_kop >= price_kop:
         start_kop = price_kop - 1
@@ -157,6 +163,7 @@ async def refund_balance_payment(price_kop: int, part_kop: int) -> tuple[int, in
 
 
 @given(prices, st.integers(min_value=1, max_value=10_000_000))
+@example(price_kop=1, part_kop=1)
 def test_a_refund_of_a_balance_payment_returns_to_the_balance_once(price_kop, part_kop):
     before, once, part, over_refused = asyncio.run(refund_balance_payment(price_kop, part_kop))
     assert before == 0

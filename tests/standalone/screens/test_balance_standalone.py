@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 
 from core.screens.fixture import Fixture
-from core.screens.runner import callback_update, open_world
+from core.screens.runner import ERROR_TITLE, callback_update, open_world
 from core.screens.test_balance import (
     BALANCE,
     PAY_BALANCE,
@@ -31,7 +31,7 @@ from core.screens.test_balance import (
     topup_stars_flow,
 )
 from core.screens.test_info_promo import ports, press, send
-from core.screens.test_payments import latest_payment, subscriptions
+from core.screens.test_payments import PAID, latest_payment, subscriptions
 from core.screens.test_purchase import merchant, no_error
 
 
@@ -88,7 +88,55 @@ async def _quote_button(world) -> tuple[tuple[str, int], int]:
     return world.session.find(PAY_BALANCE), quote_total(text)
 
 
-async def _concurrent_round(backend) -> None:
+def _balance_rows(page) -> list:
+    """Main balance rows in the order they were written (ids grow on Postgres)."""
+    return sorted((e for e in page.entries if e.account == "balance"), key=lambda e: int(e.id))
+
+
+def _never_negative(rows) -> None:
+    running = 0
+    for row in rows:
+        running += row.amount_kop
+        assert running >= 0, rows
+
+
+async def _two_taps(world, *also) -> list[str]:
+    """Two «С баланса» of two quotes at once (and `also`); the texts the bot showed then."""
+    first, price = await _quote_button(world)
+    second, again = await _quote_button(world)
+    assert price == again == 9_900
+    mark = len(world.session.calls)
+    updates = [callback_update(world, *first), callback_update(world, *second)]
+    await asyncio.gather(*(world.app.feed(world.bot, update) for update in updates), *also)
+    return [t for call in world.session.calls[mark:] if (t := getattr(call, "text", None))]
+
+
+async def _race_without_topup(backend) -> None:
+    """15 000 on the balance, two orders of 9 900 at once: one is paid, the other tap shows
+    how to top up, with no error screen (spec 4.13 «UPDATE … WHERE balance_kop >= x»)."""
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await fund(world, FUNDED_KOP)
+        await send(world, "/start")
+        await press(world, BALANCE)  # a screen with «Главное меню»
+        shown = await _two_taps(world)
+        page = await ports(world).balance.history(world.scope, world.seeded.customer_id, limit=50)
+        rows = _balance_rows(page)
+        assert [r.amount_kop for r in rows if r.kind == "charge"] == [-9_900], rows
+        assert await balance_kop(world) == FUNDED_KOP - 9_900 == 5_100
+        _never_negative(rows)
+        assert len(await subscriptions(world)) == 1
+        assert not any(ERROR_TITLE in text for text in shown), shown
+        assert sum(any(done in text for done in PAID) for text in shown) == 1, shown
+        assert any("На балансе: 51,00 ₽" in text for text in shown), shown
+    finally:
+        await world.close()
+
+
+async def _race_with_topup(backend) -> None:
+    """The same with a paid topup settled at the same moment: one or two orders, never below
+    zero, and a second charge only after the topup's credit."""
     world = await open_world(backend, Fixture(subscriptions=False))
     try:
         await balance_on(world)
@@ -101,30 +149,33 @@ async def _concurrent_round(backend) -> None:
         await press(world, await merchant(world))
         topup = await latest_payment(world)
         await world.harness.provider_paid(world.scope, topup.id)
-        first, price = await _quote_button(world)
-        second, again = await _quote_button(world)
-        assert price == again
-        updates = [callback_update(world, *first), callback_update(world, *second)]
-        await asyncio.gather(
-            *(world.app.feed(world.bot, update) for update in updates),
-            ports(world).merchant.request_check(world.scope, topup.id),
-        )
+        shown = await _two_taps(world, ports(world).merchant.request_check(world.scope, topup.id))
         page = await ports(world).balance.history(world.scope, world.seeded.customer_id, limit=50)
-        charges = [e.amount_kop for e in page.entries if e.kind == "charge"]
+        rows = _balance_rows(page)
+        charges = [r for r in rows if r.kind == "charge"]
+        assert [r.amount_kop for r in charges] in ([-9_900], [-9_900, -9_900]), rows
+        _never_negative(rows)
+        if len(charges) == 2:
+            [credit] = [r for r in rows if r.kind == "topup"]
+            assert int(credit.id) < int(charges[1].id), rows
         left = await balance_kop(world)
-        assert left >= 0
-        assert charges in ([-price], [-price, -price]), charges
-        assert left == FUNDED_KOP + TOPUP_KOP - price * len(charges)
-        assert left == sum(e.amount_kop for e in page.entries if e.account == "balance")
+        assert left == FUNDED_KOP + TOPUP_KOP - 9_900 * len(charges)
+        assert left == sum(r.amount_kop for r in rows)
         assert len(await subscriptions(world)) == len(charges)
+        assert not any(ERROR_TITLE in text for text in shown), shown
     finally:
         await world.close()
+
+
+async def test_concurrent_pays_charge_once_without_a_topup(standalone_screens):
+    for _ in range(3):
+        await _race_without_topup(standalone_screens)
 
 
 async def test_concurrent_pays_and_a_topup_never_overdraw(standalone_screens):
     """Spec 4.13: a conditional debit under the account lock; never negative, never twice."""
     for _ in range(3):
-        await _concurrent_round(standalone_screens)
+        await _race_with_topup(standalone_screens)
 
 
 async def test_kept_topup_then_another_order_on_standalone(standalone_screens):
