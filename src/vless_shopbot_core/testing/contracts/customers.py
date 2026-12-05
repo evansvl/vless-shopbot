@@ -234,6 +234,22 @@ async def a_tariff_change_says_when_the_subscription_ends(h: Harness) -> None:
 
 
 @contract("Catalog")
+async def a_new_subscription_warns_of_no_fewer_devices(h: Harness) -> None:
+    """A new separate subscription has no limit to lower: no «Лимит устройств уменьшится»,
+    with or without extra devices, before and after the customer's first subscription."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    extras = [0, 2] if "extra_devices" in await b.catalog.capabilities(s) else [0]
+    for bought in (False, True):
+        for extra in extras:
+            quote = await new_quote(b, s, c.id, extra_devices=extra)
+            assert quote.kind == "purchase" and quote.warnings == (), (bought, extra)
+        if not bought:
+            await buy(h, s, c)
+
+
+@contract("Catalog")
 async def a_subscription_without_a_limit_is_warned_of_one(h: Harness) -> None:
     """Onto a tariff with a device limit the limit appears: the quote warns (spec 3.3)."""
     s = await h.new_shop()

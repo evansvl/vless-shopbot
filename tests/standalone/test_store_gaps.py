@@ -582,13 +582,3 @@ async def test_a_renewal_without_a_number_keeps_the_extra_devices(standalone_har
     assert (kept.device_limit, kept.extra_devices, kept.warnings) == (5, 2, ())
     fewer = await b.catalog.quote(s, c.id, renew(sub_id, 0))
     assert fewer.device_limit == 3 and "device_limit_decreases" in fewer.warnings
-
-
-async def test_a_new_subscription_warns_of_no_fewer_devices(standalone_harness):
-    """A new separate subscription has no limit to lower: no «Лимит устройств уменьшится»."""
-    h = standalone_harness
-    s = await h.new_shop()
-    c = await customer(h, s)
-    for extra in (0, 2):
-        quote, _ = await pay(h, s, c, new(extra=extra))
-        assert quote.kind == "purchase" and quote.warnings == ()
