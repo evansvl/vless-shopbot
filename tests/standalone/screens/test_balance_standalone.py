@@ -2,6 +2,12 @@
 
 `test_concurrent_pays_and_a_topup_never_overdraw` is the Postgres half of the money properties
 of tests/core/test_money_balance_bot.py: two «С баланса» and the settlement of a topup at once.
+
+The bot handles one user's updates one at a time (`SimpleEventIsolation`), so two taps of one
+user never meet in the database here: the second charge starts after the first committed.
+These tests check what the losing tap shows. The database race itself (two charges, and a
+topup credit before or between them, inside Postgres at once) is in
+tests/standalone/test_balance_races.py.
 """
 
 from __future__ import annotations
@@ -102,7 +108,10 @@ def _never_negative(rows) -> None:
 
 
 async def _two_taps(world, *also) -> list[str]:
-    """Two «С баланса» of two quotes at once (and `also`); the texts the bot showed then."""
+    """Two «С баланса» of two quotes at once (and `also`); the texts the bot showed then.
+
+    The bot queues the two updates of one user, so the charges run one after another; only
+    `also` (a topup check outside the bot) may overlap them in the database."""
     first, price = await _quote_button(world)
     second, again = await _quote_button(world)
     assert price == again == 9_900
@@ -113,8 +122,9 @@ async def _two_taps(world, *also) -> list[str]:
 
 
 async def _race_without_topup(backend) -> None:
-    """15 000 on the balance, two orders of 9 900 at once: one is paid, the other tap shows
-    how to top up, with no error screen (spec 4.13 «UPDATE … WHERE balance_kop >= x»)."""
+    """15 000 on the balance, two orders of 9 900 tapped at once: one is paid, the other tap
+    shows how to top up, with no error screen (spec 4.13). The bot serializes the two taps;
+    `test_two_balance_payments_at_once_with_money_for_one` races the charges in Postgres."""
     world = await open_world(backend, Fixture(subscriptions=False))
     try:
         await balance_on(world)
@@ -137,7 +147,10 @@ async def _race_without_topup(backend) -> None:
 
 async def _race_with_topup(backend) -> None:
     """The same with a paid topup settled at the same moment: one or two orders, never below
-    zero, and a second charge only after the topup's credit."""
+    zero, and a second charge only after the topup's credit.
+
+    The order of the credit and the charges is not controlled here (in practice the credit
+    lands first); `test_two_charges_and_a_topup_credit_in_both_orders` fixes both orders."""
     world = await open_world(backend, Fixture(subscriptions=False))
     try:
         await balance_on(world)
@@ -174,7 +187,8 @@ async def test_concurrent_pays_charge_once_without_a_topup(standalone_screens):
 
 
 async def test_concurrent_pays_and_a_topup_never_overdraw(standalone_screens):
-    """Spec 4.13: a conditional debit under the account lock; never negative, never twice."""
+    """Spec 4.13: never negative, never twice, no error screen. The taps are serialized by the
+    bot; the database race is in tests/standalone/test_balance_races.py."""
     for _ in range(3):
         await _race_with_topup(standalone_screens)
 
