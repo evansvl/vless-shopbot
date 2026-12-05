@@ -127,6 +127,22 @@ async def pay_charges_once_and_applies_the_order(h: Harness) -> None:
 
 
 @contract("Balance")
+async def a_balance_payment_records_the_terms_edition(h: Harness) -> None:
+    """Spec 3.3 `payments.terms_document_id` is NOT NULL, 8.6: the edition the order was paid
+    under, for a payment from the balance as for an invoice."""
+    s, b, c = await _funded(h)
+    legal = await b.legal.current(s)
+    assert legal is not None
+    settled = await b.balance.pay(s, c.id, (await new_quote(b, s, c.id)).id, key(s))
+    assert settled.payment_id is not None
+    payment = await b.payments.for_payer(s, settled.payment_id, c.tg_user_id)
+    assert payment is not None and payment.method == "balance"
+    edition = (payment.terms.kind, payment.terms.id, payment.terms.version)
+    assert edition == (legal.terms.kind, legal.terms.id, legal.terms.version), payment.terms
+    assert payment.terms.conditions_hash == legal.terms.conditions_hash
+
+
+@contract("Balance")
 async def concurrent_pays_never_overdraw(h: Harness) -> None:
     s = await _balance_shop(h)
     b = h.backends(s)

@@ -249,6 +249,8 @@ class BalanceOpening:
     bonus_kop: int
     bonus_cap: Decimal
     paying_topup_id: str | None = None
+    # The current terms edition when the order is placed, as `open` keeps it (spec 3.3, 8.6).
+    terms: LegalEdition | None = None
     placing: str | None = None
     charged: bool = False
 
@@ -327,16 +329,7 @@ class PaymentsEngine(PortCommerce):
                 created_at=opening.at,
             )
         )
-        terms = opening.terms
-        saved = None
-        if terms is not None:
-            saved = {
-                "id": terms.id,
-                "version": terms.version,
-                "template_version": terms.template_version,
-                "conditions_hash": terms.conditions_hash,
-            }
-        quote.snapshot = quote.snapshot | {SNAPSHOT_KEY: {"terms": saved}}
+        save_terms(quote, opening.terms)
         session.flush()
 
     def _order_dto(self, o):
@@ -1530,6 +1523,19 @@ def _status(order: Order, checkout: Checkout | None, record: PaymentRecord | Non
     ):
         return "failed"
     return "pending"
+
+
+def save_terms(quote: Any, terms: LegalEdition | None) -> None:
+    """Keeps the terms edition of the order in its quote snapshot (`_terms` reads it back)."""
+    saved = None
+    if terms is not None:
+        saved = {
+            "id": terms.id,
+            "version": terms.version,
+            "template_version": terms.template_version,
+            "conditions_hash": terms.conditions_hash,
+        }
+    quote.snapshot = quote.snapshot | {SNAPSHOT_KEY: {"terms": saved}}
 
 
 def _terms(snapshot: Mapping[str, Any]) -> LegalEdition:

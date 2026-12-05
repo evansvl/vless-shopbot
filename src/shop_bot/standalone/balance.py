@@ -121,6 +121,7 @@ from .payments import (
     configured,
     opening_balance,
     provider_context,
+    save_terms,
 )
 from .store.catalog import quote_from_json, quote_to_json
 from .store.common import rubles
@@ -700,6 +701,7 @@ def charge_in(engine: Any, session: Session, order: Order, opening: BalanceOpeni
     keep_due_in(session, account.id, opening.paying_topup_id)
     order.pay_method = "balance"
     order.created_at = opening.at
+    save_terms(quote, opening.terms)
     engine._fulfill(session, account, order, quote)
     if order.fulfilled_at is None:
         raise Stale("Условия заказа изменились. Рассчитайте цену ещё раз.", "quote_stale")
@@ -1075,6 +1077,7 @@ class StandaloneBalance:
                 session, account, sales, new=action == "purchase"
             )
             account_id = account.id
+            documents = self.ctx.port("legal").current_in(session)
         opening = BalanceOpening(
             at=now,
             quote_id=quote_id,
@@ -1082,6 +1085,7 @@ class StandaloneBalance:
             bonus_kop=stored.quote.bonus_kop,
             bonus_cap=bonus_cap,
             paying_topup_id=paying_topup_id,
+            terms=documents.terms if documents is not None else None,
         )
         with opening_balance(opening):
             order_id = payments.engine().create_order(

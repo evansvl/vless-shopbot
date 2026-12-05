@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import pytest
 
+from vless_shopbot_core.consent import NO_DOCUMENTS
 from vless_shopbot_core.errors import TemporaryFailure
 from vless_shopbot_core.models import LedgerPage
 from vless_shopbot_core.money.balance import Requote
@@ -307,6 +308,14 @@ class ChargesBeforeFailing(MemoryPlatform):
         return await super().pay(s, customer_id, quote_id, request_key)
 
 
+class BalanceWithoutTerms(MemoryPlatform):
+    def _pay_from_balance(self, shop, customer_id, quote, paying_topup_id):
+        settled = super()._pay_from_balance(shop, customer_id, quote, paying_topup_id)
+        row = shop.payments[settled.payment_id]
+        row.payment = replace(row.payment, terms=NO_DOCUMENTS)
+        return settled
+
+
 class Overdraws(MemoryPlatform):
     @staticmethod
     def _balance(shop, customer_id):
@@ -455,6 +464,7 @@ BROKEN = [
     (Overdraws, B + "pay_without_funds_reports_the_shortfall", "raises(InsufficientFunds)"),
     (ChargesTwice, B + "pay_charges_once_and_applies_the_order", "again.payment_id"),
     (Overdraws, B + "concurrent_pays_never_overdraw", "len(refused) == 1"),
+    (BalanceWithoutTerms, B + "a_balance_payment_records_the_terms_edition", "edition =="),
     (OldestFirst, B + "history_pages_newest_first", '["charge", "topup"]'),
     (ChargesBeforeFailing, B + "pay_survives_a_temporary_failure", "== TOPUP_KOP"),
     (TopupAlways, B + "topup_is_refused_with_balance_off_but_leftovers_spend", "raises(Conflict)"),
