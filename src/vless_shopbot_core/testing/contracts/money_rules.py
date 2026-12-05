@@ -21,7 +21,8 @@ from ...errors import (
     NotFound,
     Stale,
 )
-from ...models import Customer, Payment, Promo, QuoteRequest, ShopScope, TopupRequest
+from ...models import Customer, Payment, Promo, Quote, QuoteRequest, ShopScope, TopupRequest
+from ...money.stars import MAX_INVOICE_STARS
 from ...operations import OperationFilter
 from ...ports import Backends
 from ._support import (
@@ -417,6 +418,77 @@ async def with_the_balance_on_no_order_gets_an_invoice(h: Harness) -> None:
         assert getattr(caught.value, "code", None) == "balance_only", request.purpose
 
 
+async def _priciest_stars_order(h: Harness, s: ShopScope, c: Customer) -> QuoteRequest:
+    """The new order with the most stars: each period with the most devices it sells."""
+    b = h.backends(s)
+    extras = "extra_devices" in await b.catalog.capabilities(s)
+    found: tuple[int, QuoteRequest] | None = None
+    for tariff in await b.catalog.tariffs(s, c.id, "new", None):
+        terms = tariff.devices
+        sells = extras and not terms.unlimited and terms.extra_price_kop is not None
+        top = min(terms.max_devices or 100, 100)  # no ceiling: the general limit of 100
+        extra = top - terms.included if sells else 0
+        for option in tariff.options:
+            request = QuoteRequest(
+                purpose="new",
+                option_id=option.id,
+                tariff_id=tariff.id,
+                extra_devices=extra,
+                method="stars",
+            )
+            stars = (await b.catalog.quote(s, c.id, request)).total_stars or 0
+            if found is None or stars > found[0]:
+                found = (stars, request)
+    assert found is not None, "the standard shop sells new subscriptions"
+    return found[1]
+
+
+async def _quote_at_rate(h: Harness, s: ShopScope, c: Customer, request, micro: int) -> Quote:
+    """The quote with the stars rate set to `micro` millionths of a ruble a star."""
+    await h.store_raw_setting(s, "payments.stars_rate", str(Decimal(micro) / 1_000_000))
+    return await h.backends(s).catalog.quote(s, c.id, request)
+
+
+@contract("Payments")
+async def a_stars_order_fits_one_telegram_invoice(h: Harness) -> None:
+    """Telegram takes at most `MAX_INVOICE_STARS` stars in one invoice: `open` refuses a larger
+    order before creating anything (`Conflict` stars_invoice_limit); up to the cap it opens.
+
+    The rate is searched so the order lands next to the cap: the smallest rate step that
+    brings it to the cap or below, and the step before it that leaves it above."""
+    s, b = await _shop(h)
+    c = await customer(h, s)
+    await h.store_raw_setting(s, "payments.stars_rate", "0.01")  # the lowest rate allowed
+    request = await _priciest_stars_order(h, s, c)
+
+    async def stars_at(micro: int) -> int:
+        stars = (await _quote_at_rate(h, s, c, request, micro)).total_stars
+        assert stars is not None, "a stars quote prices the order in stars"
+        return stars
+
+    above, below = 10_000, 20_000  # in millionths of a ruble: 0.01 and 0.02 ₽ a star
+    assert await stars_at(above) > MAX_INVOICE_STARS, "the standard shop has an order of 1 000 ₽"
+    while await stars_at(below) > MAX_INVOICE_STARS:
+        above, below = below, below * 2
+    while below - above > 1:
+        middle = (above + below) // 2
+        if await stars_at(middle) > MAX_INVOICE_STARS:
+            above = middle
+        else:
+            below = middle
+    over = await _quote_at_rate(h, s, c, request, above)
+    with raises(Conflict) as caught:
+        await open_payment(b, s, c, over, "stars")
+    assert getattr(caught.value, "code", None) == "stars_invoice_limit", caught.value
+    fits = await _quote_at_rate(h, s, c, request, below)
+    assert fits.total_stars is not None and fits.total_stars <= MAX_INVOICE_STARS
+    try:
+        payment = await open_payment(b, s, c, fits, "stars")
+    except DomainError as error:
+        raise AssertionError(f"an order up to the cap was refused: {error!r}") from error
+    assert payment.amount_stars == fits.total_stars, "an order up to the cap gets its invoice"
+
+
 # Balance: «top up and pay» (spec 4.13)
 
 
@@ -585,6 +657,27 @@ async def topup_minimum_by_link_and_one_star(h: Harness) -> None:
     assert stars.amount_stars is not None and stars.amount_stars >= 1
     await b.payments.settle(s, stars.id, fact(stars, b.clock.now()))
     assert (await b.balance.account(s, c.id)).balance_kop >= 100
+
+
+@contract("Balance")
+async def a_stars_topup_fits_one_telegram_invoice(h: Harness) -> None:
+    """One Telegram invoice asks at most `MAX_INVOICE_STARS` stars: a larger stars topup is
+    refused (`InvalidInput` topup_stars_limit), a topup of exactly the cap is opened."""
+    s, b = await _shop(h, balance=True)
+    c = await customer(h, s)
+    await h.store_raw_setting(s, "payments.stars_rate", "1")  # 100 kopecks a star
+    cap_kop = MAX_INVOICE_STARS * 100
+    with raises(InvalidInput) as caught:
+        await b.balance.topup(
+            s, c.id, TopupRequest(request_key=key(s), amount_kop=cap_kop + 1, method="stars")
+        )
+    assert getattr(caught.value, "code", None) == "topup_stars_limit", caught.value
+    request = TopupRequest(request_key=key(s), amount_kop=cap_kop, method="stars")
+    try:
+        payment = await b.balance.topup(s, c.id, request)
+    except DomainError as error:
+        raise AssertionError(f"a topup of the cap was refused: {error!r}") from error
+    assert payment.amount_stars == MAX_INVOICE_STARS, "a topup of the cap gets its invoice"
 
 
 @contract("Balance")

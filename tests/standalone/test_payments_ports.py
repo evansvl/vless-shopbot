@@ -325,3 +325,19 @@ async def test_a_refused_kept_fact_stays_for_a_retry(shop):
     port = raw.ctx.port("jobs")
     assert await port.run_due(lambda due: run_job(b, s, due)) == 0
     assert await h.jobs(s) == [job], "the job is scheduled again, not dropped"
+
+
+async def test_a_stars_order_above_one_invoice_creates_nothing(shop):
+    """Telegram takes at most 100 000 stars in one invoice: `open` refuses before an order or
+    a checkout exists, so no pending order waits for an invoice that never comes."""
+    h, s, raw = shop
+    b = h.backends(s)
+    c = await customer(h, s)
+    await h.store_raw_setting(s, "payments.stars_rate", "0.01")
+    quote = await new_quote(b, s, c.id, method="stars", extra_devices=97)
+    assert quote.total_stars is not None and quote.total_stars > 100_000
+    orders, checkouts = count(raw, Order), count(raw, Checkout)
+    with pytest.raises(Conflict) as caught:
+        await open_payment(b, s, c, quote, "stars")
+    assert caught.value.code == "stars_invoice_limit"
+    assert (count(raw, Order), count(raw, Checkout)) == (orders, checkouts)

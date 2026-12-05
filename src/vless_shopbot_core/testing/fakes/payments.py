@@ -60,7 +60,7 @@ from ...money.referrals import (
     reverse,
 )
 from ...money.review import ManualReview
-from ...money.stars import INVOICE_CLAIM_TTL
+from ...money.stars import INVOICE_CLAIM_TTL, check_invoice_stars
 from ...operations import OperationRecord
 from ..data import MERCHANT_METHODS, MERCHANT_MIN_KOP, PAY_URL
 from .shop import ORDER_KINDS
@@ -497,6 +497,8 @@ class PaymentPorts(SubscriptionPorts):
             stars = request.method == "stars"
             if stars and (quote.total_stars is None or not self._sales(shop).stars_ok):
                 raise InvalidInput("Звёздами этот заказ не оплатить.")
+            if stars and quote.total_stars is not None:
+                check_invoice_stars(quote.total_stars)
             reused = self._recent_invoice(shop, customer_id, request.method, quote)
             if reused is not None:
                 return reused

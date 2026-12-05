@@ -12,6 +12,8 @@ The standard shop that `new_shop` creates, «Example VPN»:
 - at least two tariffs with different `tier_level`, each with a period priced in kopecks and in
   stars; the tariff of the lowest level has a device limit and sells extra devices;
 - every period costs more than 100 ₽; the lowest tariff's first period costs less than 1 000 ₽;
+- some new order (a period with the most extra devices its tariff sells) costs more than
+  1 000 ₽, so at the lowest stars rate it needs more stars than one Telegram invoice takes;
 - at least one merchant method; the main balance is off (spec 4.13: with it on, orders are paid
   only from the balance); switched on, it takes merchant topups from 100 ₽;
 - referrals are on with withdrawal by `card` and `sbp`, the minimum for `card` above 50 ₽ and

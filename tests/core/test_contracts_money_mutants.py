@@ -7,17 +7,21 @@ fake by luck or fail it for an unrelated reason.
 
 import copy
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
 from vless_shopbot_core.consent import NO_DOCUMENTS
-from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_core.errors import Conflict, TemporaryFailure
 from vless_shopbot_core.models import LedgerPage
+from vless_shopbot_core.money import balance as money_balance
 from vless_shopbot_core.money.balance import Requote
 from vless_shopbot_core.money.bonuses import release
 from vless_shopbot_core.money.referrals import JournalEntry, annul
+from vless_shopbot_core.money.stars import MAX_INVOICE_STARS
 from vless_shopbot_core.testing.contracts import CONTRACTS, failure_line, money, money_rules
 from vless_shopbot_core.testing.fakes import MemoryHarness, MemoryPlatform
+from vless_shopbot_core.testing.fakes import payments as fake_payments
 from vless_shopbot_core.testing.fakes.state import PaymentRow
 
 CONTRACT = {item.id: item for item in CONTRACTS}
@@ -432,6 +436,41 @@ class NoFlags(MemoryPlatform):
         return ()
 
 
+def _invoice_cap(limit):
+    """`check_invoice_stars` with another cap."""
+
+    def check(amount_stars):
+        if amount_stars > limit:
+            raise Conflict("Example refusal.", "stars_invoice_limit")
+
+    return check
+
+
+class StarsOrderUncapped(MemoryPlatform):
+    async def open(self, s, customer_id, request):
+        with patch.object(fake_payments, "check_invoice_stars", _invoice_cap(10**12)):
+            return await super().open(s, customer_id, request)
+
+
+class StarsOrderCapTooLow(MemoryPlatform):
+    async def open(self, s, customer_id, request):
+        cap = _invoice_cap(MAX_INVOICE_STARS - 100)
+        with patch.object(fake_payments, "check_invoice_stars", cap):
+            return await super().open(s, customer_id, request)
+
+
+class StarsTopupUncapped(MemoryPlatform):
+    async def topup(self, s, customer_id, request):
+        with patch.object(money_balance, "MAX_INVOICE_STARS", 10**12):
+            return await super().topup(s, customer_id, request)
+
+
+class StarsTopupCapOffByOne(MemoryPlatform):
+    async def topup(self, s, customer_id, request):
+        with patch.object(money_balance, "MAX_INVOICE_STARS", MAX_INVOICE_STARS - 1):
+            return await super().topup(s, customer_id, request)
+
+
 R, B, P = "Referrals.", "Balance.", "Payments."
 BROKEN = [
     # money_rules
@@ -504,6 +543,10 @@ BROKEN = [
     (NoMinimum, R + "withdrawal_needs_saved_details_and_the_minimum", "raises(InvalidInput)"),
     (AnyMethod, R + "only_enabled_methods_take_details", "raises(InvalidInput)"),
     (PayoutIgnoresSwitch, R + "leftovers_stay_withdrawable_with_withdrawal_off", "payout =="),
+    (StarsOrderUncapped, P + "a_stars_order_fits_one_telegram_invoice", "raises(Conflict)"),
+    (StarsOrderCapTooLow, P + "a_stars_order_fits_one_telegram_invoice", "was refused"),
+    (StarsTopupUncapped, B + "a_stars_topup_fits_one_telegram_invoice", "raises(InvalidInput)"),
+    (StarsTopupCapOffByOne, B + "a_stars_topup_fits_one_telegram_invoice", "was refused"),
 ]
 
 

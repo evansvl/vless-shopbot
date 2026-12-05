@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from ..consent import checkout_allowed
+from ..errors import Conflict
+from ..look import stars
 from ..models import LegalEdition, Payment, SalesStatus
 
 MAX_INVOICE_STARS = 100_000
@@ -20,7 +22,9 @@ __all__ = [
     "CURRENCY",
     "INVOICE_CLAIM_TTL",
     "SCAN_DELAY",
+    "MAX_INVOICE_STARS",
     "Refusal",
+    "check_invoice_stars",
     "checkout_refusal",
     "invoice_amount",
 ]
@@ -35,6 +39,17 @@ again by the next «Создать заказ» (`Payments.claim_stars_invoice`,
 Refusal = Literal[
     "not_found", "not_stars", "not_pending", "expired", "currency", "amount", "terms", "closed"
 ]
+
+
+def check_invoice_stars(amount_stars: int) -> None:
+    """An order paid in stars fits one Telegram invoice: above `MAX_INVOICE_STARS` Telegram
+    refuses `sendInvoice`, so `Payments.open` refuses first (`Conflict` stars_invoice_limit)."""
+    if amount_stars > MAX_INVOICE_STARS:
+        raise Conflict(
+            f"Звёздами можно оплатить не больше {stars(MAX_INVOICE_STARS)} за раз. "
+            "Выберите другой способ оплаты.",
+            "stars_invoice_limit",
+        )
 
 
 def invoice_amount(payment: Payment) -> int:

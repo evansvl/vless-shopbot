@@ -8,8 +8,15 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from vless_shopbot_core.consent import NO_DOCUMENTS
+from vless_shopbot_core.errors import Conflict
 from vless_shopbot_core.models import LegalEdition, Payment, SalesStatus
-from vless_shopbot_core.money.stars import CURRENCY, checkout_refusal, invoice_amount
+from vless_shopbot_core.money.stars import (
+    CURRENCY,
+    MAX_INVOICE_STARS,
+    check_invoice_stars,
+    checkout_refusal,
+    invoice_amount,
+)
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 TERMS = LegalEdition(id="t1", kind="terms", version=1, template_version=1, conditions_hash="h1")
@@ -169,3 +176,15 @@ def test_another_template_in_the_same_or_an_older_edition_is_refused(
     p = payment(terms=edition(invoiced, h, template))
     accepted = edition(max(1, invoiced - older_by), h, other)
     assert refusal(p, accepted=accepted) == (None if template == other else "terms")
+
+
+def test_an_order_of_exactly_one_invoice_of_stars_fits():
+    """Telegram takes at most 100 000 stars in one invoice (review B5): the cap itself fits."""
+    check_invoice_stars(1)
+    check_invoice_stars(MAX_INVOICE_STARS)
+    with pytest.raises(Conflict) as caught:
+        check_invoice_stars(MAX_INVOICE_STARS + 1)
+    assert caught.value.code == "stars_invoice_limit"
+    assert caught.value.message == (
+        "Звёздами можно оплатить не больше 100 000 ⭐ за раз. Выберите другой способ оплаты."
+    )

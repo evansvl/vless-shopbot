@@ -104,7 +104,7 @@ from vless_shopbot_core.models import (
 )
 from vless_shopbot_core.money.balance import stars_for_kop
 from vless_shopbot_core.money.review import ManualReview
-from vless_shopbot_core.money.stars import INVOICE_CLAIM_TTL
+from vless_shopbot_core.money.stars import INVOICE_CLAIM_TTL, check_invoice_stars
 from vless_shopbot_core.operations import OperationRecord
 
 from .context import StandaloneContext
@@ -307,6 +307,8 @@ class PaymentsEngine(PortCommerce):
             if order.currency != "RUB" or opening.stars_rate is None:
                 raise InvalidInput("Звёздами этот заказ не оплатить.", "stars_unavailable")
             provider_amount = stars_for_kop(amount, opening.stars_rate)
+            # Telegram refuses a larger invoice; raised here, the new order is rolled back.
+            check_invoice_stars(provider_amount)
         # Under the account lock of `create_order`; the new order's reserve is already counted.
         account = session.get(Account, order.account_id)
         available = _available(account) + _money(quote.snapshot, "bonus_amount")
