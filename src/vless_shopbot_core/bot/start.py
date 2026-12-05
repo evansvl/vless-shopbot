@@ -222,7 +222,13 @@ async def _facts(ctx: UpdateContext) -> MenuFacts:
     trial = (
         await backends.catalog.trial(scope, customer_id) if ctx.settings.trial.days > 0 else None
     )
-    return MenuFacts(capabilities=capabilities, subscriptions=subscriptions, trial=trial)
+    account = await backends.balance.account(scope, customer_id)
+    return MenuFacts(
+        capabilities=capabilities,
+        subscriptions=subscriptions,
+        trial=trial,
+        balance_kop=account.balance_kop,
+    )
 
 
 # Built-in entries of the main menu: the sections of the current bot (snapshot main_menu).

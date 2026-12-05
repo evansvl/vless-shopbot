@@ -69,6 +69,8 @@ class MenuFacts:
     subscriptions: tuple[Subscription, ...]
     trial: TrialOffer | None
     """The trial the customer can start now; None when the trial is off or used."""
+    balance_kop: int = 0
+    """The customer's main balance (spec 4.13): its section stays while money is left."""
 
 
 MenuButton = Callable[["UpdateContext", MenuFacts], Button | None]

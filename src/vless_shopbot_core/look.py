@@ -79,6 +79,9 @@ ICONS: Mapping[str, str] = MappingProxyType(
         # order and payment (row 3.5)
         "check_payment": "🔄",
         "order_heading": "📑",
+        # main balance (row 3.10)
+        "balance": "👛",
+        "topup": "➕",
         # headings
         "menu_heading": "🌐",
         "legal_heading": "⚖️",
@@ -100,6 +103,8 @@ ICONS: Mapping[str, str] = MappingProxyType(
         "payment_sources_heading": "💸",
         "payment_method_heading": "🗃",
         "quote_heading": "🧾",
+        "balance_heading": "👛",
+        "history_heading": "📊",
         # lines of a quote (row 3.4)
         "quote_target": "🎯",
         "quote_period": "⌛️",
@@ -111,6 +116,7 @@ ICONS: Mapping[str, str] = MappingProxyType(
         "quote_expiry": "🕒",
         "quote_validity": "⏱",
         "quote_warning": "⚠️",
+        "quote_balance": "👛",
     }
 )
 
