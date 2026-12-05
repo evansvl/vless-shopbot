@@ -1,5 +1,6 @@
 """Граница ядра: `vless_shopbot_core` импортируется без веба, БД, Redis, HTTP и standalone (план 3.1, 5.3)."""
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -92,8 +93,12 @@ def probe(blocked, modules=(), skip=()):
     args = [sys.executable, "-c", PROBE, ",".join(blocked), ",".join(modules)]
     if skip:
         args.append(",".join(skip))
+    # Only PYTHONPATH from the parent, plus what Windows needs: without SYSTEMROOT asyncio cannot
+    # load its socket provider (WinError 10106), and pipes would use the ANSI code page.
+    env = {"PYTHONPATH": str(SRC), "PYTHONIOENCODING": "utf-8"}
+    env.update({name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ})
     return subprocess.run(
-        args, capture_output=True, text=True, env={"PYTHONPATH": str(SRC)}, timeout=60, check=False
+        args, capture_output=True, encoding="utf-8", env=env, timeout=60, check=False
     )
 
 
