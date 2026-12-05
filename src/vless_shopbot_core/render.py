@@ -70,8 +70,8 @@ def order_message(
         parts = [_summary(texts, payment, expired)]
     if legal is not None:
         parts += [
-            f'<a href="{html_escape(legal.terms.url)}">{texts("button_terms")}</a>',
-            f'<a href="{html_escape(legal.policy.url)}">{texts("button_policy")}</a>',
+            f'<a href="{html_escape(legal.terms.url)}">{html_escape(texts("button_terms"))}</a>',
+            f'<a href="{html_escape(legal.policy.url)}">{html_escape(texts("button_policy"))}</a>',
         ]
     rows: list[list[Button]] = []
     if url is not None:

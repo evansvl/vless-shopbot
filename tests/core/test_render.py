@@ -160,3 +160,15 @@ def test_purchase_success_names_the_subscription_its_end_and_the_link():
         n=2, expires_at="31.12.2026 12:00 МСК", link="https://sub.example/s?x=1&amp;y=2"
     )
     assert callbacks(message) == ["a:subscriptions"]
+
+
+def test_document_labels_are_escaped_inside_the_links():
+    """A shop may name the buttons with & or <: plain button texts, escaped in the HTML."""
+    settings = ShopSettings.model_validate(
+        {
+            "brand": {"name": "Example VPN"},
+            "texts": {"overrides": {"button_terms": "Условия & <правила>"}},
+        }
+    )
+    message = order_message(shop_texts(settings), ZONE, LINK, LEGAL, now=NOW)
+    assert '">Условия &amp; &lt;правила&gt;</a>' in message.text
