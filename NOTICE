@@ -45,3 +45,7 @@ row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
 - texts.py: admin words from admin_flow.py and copy.py (admin_brand, the audit
   reason), emoji from theme.py (ICONS, ADMIN_ICON_ALIASES).
 - host.py: AdminFlow.call and AdminFlow.show over the core's UpdateContext.
+- calendar.py: admin_calendar.py (CalendarState, transition, render_calendar),
+  with the state carried in menu button data instead of a process-memory draft.
+- flow.py: the admin menu, statistics, the period calendar, top referrers and
+  the products list from AdminFlow.execute, statistics and action_capability.

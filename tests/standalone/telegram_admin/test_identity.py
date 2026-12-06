@@ -407,8 +407,8 @@ async def test_a_customer_text_or_edit_reaches_no_admin_text_handler(
 
     reached, real = [], router_module.admin_router
 
-    def with_text_input(console, read):
-        router = real(console, read)
+    def with_text_input(*args):
+        router = real(*args)
 
         async def draft_text(message):
             reached.append((message.from_user.id, "edit" if message.edit_date else "text"))

@@ -205,7 +205,8 @@ def standalone_app(ctx: StandaloneContext, runtime: Any = None) -> AppParts:
 
     read = admin_ids(ctx)
     console = getattr(runtime, "console", None)
-    routers = (admin_router(console, read),) if console is not None else ()
+    web = getattr(getattr(runtime, "settings", None), "webhook_base_url", None)
+    routers = (admin_router(console, read, web),) if console is not None else ()
     if runtime is not None:
         routers = (cabinet_router(getattr(runtime, "accounts", None)), *routers)
     return AppParts(
