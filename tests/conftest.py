@@ -3,6 +3,8 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from aiogram.client.session.base import BaseSession
+from bot_api_limits import check as check_bot_api_limits
 
 # Markers and levels (fast, commit, full, money): see tests/levels.py.
 from levels import (  # noqa: F401
@@ -30,6 +32,17 @@ from shop_bot.db.repositories import register_user_if_not_exists, set_terms_agre
 from shop_bot.db.settings import ENV_KEYS, update_setting
 from shop_bot.integrations.remnawave.client import RemnawaveClient
 from shop_bot.services.subscriptions import runtime
+
+_session_call = BaseSession.__call__
+
+
+async def _limited_call(self, bot, method, timeout=None):
+    """Every fake Telegram session refuses what real Telegram refuses (`bot_api_limits`)."""
+    check_bot_api_limits(method)
+    return await _session_call(self, bot, method, timeout)
+
+
+BaseSession.__call__ = _limited_call
 
 
 @pytest.fixture(autouse=True)
