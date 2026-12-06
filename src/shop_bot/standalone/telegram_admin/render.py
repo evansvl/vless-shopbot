@@ -77,10 +77,26 @@ def money(value: object, currency: str = "RUB") -> str:
     """`1 234,50 RUB`, or «неизвестно» for a missing or broken amount (plain text)."""
     if value is None:
         return UNKNOWN_MONEY
-    try:
-        number = Decimal(str(value))
-        if not number.is_finite():
-            return UNKNOWN_MONEY
-        return f"{number:,.2f}".replace(",", " ").replace(".", ",") + " " + str(currency)
-    except InvalidOperation:
+    number = bounded(value)
+    if number is None:
         return UNKNOWN_MONEY
+    return f"{number:,.2f}".replace(",", " ").replace(".", ",") + " " + str(currency)
+
+
+def bounded(value: object) -> Decimal | None:
+    """A shown amount as `Decimal`, or None when it is missing, broken or out of any sane range.
+
+    The range keeps formatting short: `format()` of `1e-999999999` or `1e999999999` would build
+    a string of a gigabyte (review of 20dc7ff)."""
+    if value is None or isinstance(value, bool):
+        return None
+    text = str(value)
+    if len(text) > 40:
+        return None
+    try:
+        number = Decimal(text)
+    except InvalidOperation:
+        return None
+    if not number.is_finite() or number and not -12 <= number.adjusted() <= 15:
+        return None
+    return number

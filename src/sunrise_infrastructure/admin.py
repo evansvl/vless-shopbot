@@ -134,6 +134,56 @@ class Admin:
             self.audit(session, account.id, "bot_promo_delete", code, reason, old, value)
             return {"code": code, "deleted": True}
 
+    PROMO_EXISTS = "Промокод с таким кодом уже есть. Создайте промокод с другим кодом."
+
+    def create_bot_promo(self, actor, values, reason, request_key):
+        """A new promo code from the Telegram admin (row 3.7): never replaces an existing code.
+
+        One transaction under a lock that serializes promo writes (an advisory lock, then the
+        `discounts` row): a code that exists is refused, otherwise it is added. `request_key`
+        of the reviewed draft makes a repeated press return the first result.
+        """
+        import hashlib
+
+        from .promos import validate_promo
+
+        promo = validate_promo(values)
+        if not isinstance(reason, str) or not 5 <= len(reason.strip()) <= 500:
+            raise DomainError("reason_required", "Укажите причину изменения.", 400)
+        if not isinstance(request_key, str) or not 1 <= len(request_key) <= 100:
+            raise DomainError("promo_request_invalid", "Откройте форму промокода заново.", 400)
+        with self.db.transaction() as session:
+            account = self._bot_actor(session, actor)
+            session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('promo_write', 0))"))
+            digest = hashlib.sha256(f"{account.id}:{request_key}".encode()).hexdigest()[:40]
+            marker = session.get(Setting, "promo_request:" + digest)
+            if marker is not None:
+                if marker.value.get("code") != promo["code"]:
+                    raise DomainError("promo_request_conflict", self.PROMO_EXISTS, 409)
+                return marker.value["promo"]
+            if promo["reward_type"] == "free_days":
+                product = session.get(Product, promo["product_id"])
+                if not product or not product.available:
+                    raise DomainError("promo_product_unavailable", "Выберите доступный тариф подарка.", 400)
+            row = session.scalar(select(Setting).where(Setting.key == "discounts").with_for_update())
+            old = row.value if row else {}
+            archived = session.get(Setting, "promo_archive")
+            if archived and promo["code"] in archived.value:
+                raise DomainError("promo_archived", "Удалённый код нельзя использовать повторно.", 409)
+            promos = old.get("promos", [])
+            if any(existing["code"] == promo["code"] for existing in promos):
+                raise DomainError("promo_exists", self.PROMO_EXISTS, 409)
+            if len(promos) + 1 > 100:
+                raise DomainError("promo_limit", "Достигнут лимит промокодов.", 400)
+            value = old | {"promos": [*promos, promo]}
+            if row:
+                row.value = value
+            else:
+                session.add(Setting(key="discounts", value=value))
+            session.add(Setting(key="promo_request:" + digest, value={"code": promo["code"], "promo": promo}))
+            self.audit(session, account.id, "bot_promo_save", promo["code"], reason, old, value)
+            return promo
+
     def save_bot_promo(self, actor, values, reason):
         from .promos import validate_promo
 

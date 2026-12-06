@@ -10,14 +10,16 @@ Redis state. The backend (`Admin.bot_promos`, `save_bot_promo`, `delete_bot_prom
 only that the actor is an admin, so every call is preceded by `authorize_admin(actor,
 "promos_write")` on the server (`AdminHost.call_checked`).
 
-Unlike the old bot, a new code that already exists with other terms is refused instead of
-silently replacing them: saving twice the same reviewed draft is still one promo.
+Unlike the old bot, the admin only creates: `Admin.create_bot_promo` refuses a code that exists
+in one transaction under the promo write lock, so neither another admin nor the web panel loses
+its terms; the reviewed draft's key makes a second press return the first result.
 """
 
 from __future__ import annotations
 
 import re
-from decimal import Decimal, InvalidOperation
+import secrets
+from decimal import Decimal
 from typing import Any
 
 from aiogram import F, Router
@@ -28,7 +30,7 @@ from vless_shopbot_core.middleware import UpdateContext
 
 from . import texts
 from .host import AdminHost
-from .render import esc, field
+from .render import bounded, esc, field
 
 PROMOS, DETAIL, DELETE, DELETE_CONFIRM = (
     "adm.promos",
@@ -58,6 +60,9 @@ AUDIENCES = {
     "renewal": ("При продлении", "Продление"),
 }
 CODE = re.compile(r"[A-Z0-9_-]{1,40}")
+NUMBER = re.compile(r"[0-9]{1,8}(?:[.,][0-9]{1,2})?", re.ASCII)
+"""An owner's amount: ASCII digits, one separator, at most two decimals, no exponent."""
+LIMIT = re.compile(r"[0-9]{1,10}", re.ASCII)
 MAX_AMOUNT = Decimal("99999999.99")
 MAX_DAYS = 3650
 MAX_LIMIT = 2_147_483_647
@@ -65,19 +70,17 @@ VALUE_ERROR = "Проверьте значение: положительная �
 
 
 def percent(value: object) -> str:
-    if value is None:
+    number = bounded(value)
+    if number is None:
         return "Не настроено"
-    try:
-        return format(Decimal(str(value)).normalize(), "f").replace(".", ",") + "%"
-    except InvalidOperation:
-        return "Не настроено"
+    return format(number.normalize(), "f").replace(".", ",") + "%"
 
 
 def rub(value: object) -> str:
-    try:
-        return f"{Decimal(str(value)):,.2f}".replace(",", " ").replace(".", ",") + " ₽"
-    except InvalidOperation:
+    number = bounded(value)
+    if number is None:
         return "Неизвестно"
+    return f"{number:,.2f}".replace(",", " ").replace(".", ",") + " ₽"
 
 
 def promo_reward(promo: dict[str, Any]) -> str:
@@ -102,11 +105,11 @@ def parse_reward(kind: str, text: str) -> dict[str, Any]:
     Never negative, zero, NaN or infinite; a percent at most 100, rubles at most 99 999 999,99
     with kopecks, days a whole number up to 3650 (the limits of `promos.validate_promo`).
     """
-    try:
-        value = Decimal(text.strip().replace(",", "."))
-    except InvalidOperation:
-        raise ValueError(VALUE_ERROR) from None
-    if not value.is_finite() or value <= 0:
+    text = text.strip()
+    if not NUMBER.fullmatch(text):  # before `Decimal`: no exponent, no huge strings
+        raise ValueError(VALUE_ERROR)
+    value = Decimal(text.replace(",", "."))
+    if value <= 0:
         raise ValueError(VALUE_ERROR)
     if kind == "percent" and value <= 100:
         return {"percent": format(value, "f")}
@@ -119,7 +122,7 @@ def parse_reward(kind: str, text: str) -> dict[str, Any]:
 
 def parse_limit(text: str) -> int:
     text = text.strip()
-    if not text.isascii() or not text.isdecimal() or not 1 <= int(text) <= MAX_LIMIT:
+    if not LIMIT.fullmatch(text) or not 1 <= int(text) <= MAX_LIMIT:
         raise ValueError("Введите положительное целое число активаций или выберите «Без лимита».")
     return int(text)
 
@@ -412,6 +415,7 @@ def register(router: Router, console: Any, admin: Any) -> None:
             icon="admin_promo_confirm",
             style="success",
             values=values,
+            key=secrets.token_urlsafe(16),
         )
         body = [
             field("Код", values["code"]),
@@ -452,28 +456,25 @@ def register(router: Router, console: Any, admin: Any) -> None:
 
     async def save(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
         host = AdminHost(ctx, console)
-        values = values_of(action.data)
+        values, key = values_of(action.data), action.data.get("key")
         if not await allowed(host):
             return
-        if values is None or "audience" not in values or "total_limit" not in values:
+        if (
+            values is None
+            or "audience" not in values
+            or "total_limit" not in values
+            or not isinstance(key, str)
+        ):
             await stale(host)
             return
-        existing = next(
-            (item for item in await call(host, "bot_promos") if item.get("code") == values["code"]),
-            None,
-        )
-        if existing is not None and any(existing.get(k) != v for k, v in values.items()):
-            await host.show(
-                "admin_promos",
-                "Промокоды",
-                [esc("Промокод с таким кодом уже есть. Создайте промокод с другим кодом.")],
-            )
-            return
+        # Create-only and atomic on the server: an existing code, even with the same terms and
+        # other dates set in the web panel, is refused; the same press again is the first result.
         await call(
             host,
-            "save_bot_promo",
+            "create_bot_promo",
             values,
             "Создание промокода " + values["code"] + " через Telegram",
+            "telegram:" + key,
         )
         await host.show(
             "admin_promos",

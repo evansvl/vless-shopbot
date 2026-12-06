@@ -212,3 +212,9 @@ async def test_two_grants_with_one_key_overlapping_in_postgres_grant_once(admin,
         outcomes = race_sync(*(lambda r=racer(n): asyncio.run(r()) for n in "ab"))
     first, second = (outcome.unwrap() for outcome in outcomes)
     assert first == second and grants(admin, target)[:2] == (1, 1)
+
+
+@pytest.mark.parametrize("text", ["1e3", "1E3", "00030", "0" * 4095 + "1", "1_000"])
+def test_days_with_an_exponent_or_too_many_digits_fail(text):
+    with pytest.raises(ValueError):
+        parse_days(text)

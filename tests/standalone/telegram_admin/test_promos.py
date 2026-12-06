@@ -8,23 +8,28 @@ is never negative, zero, NaN or over its limit.
 
 from __future__ import annotations
 
+import asyncio
 from decimal import Decimal
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
+from sqlalchemy import select
 
 from shop_bot.standalone.telegram_admin.promos import (
     MAX_AMOUNT,
     parse_code,
     parse_limit,
     parse_reward,
+    percent,
+    rub,
 )
+from shop_bot.standalone.telegram_admin.render import money
 from sunrise_core.errors import DomainError
-from sunrise_infrastructure.db import Product
+from sunrise_infrastructure.db import Account, Product
 
 from .drafts import refused_after_losing, stale_for_second_admin
-from .test_identity import OWNER, Admin, message, press
+from .test_identity import OWNER, SECOND, Admin, message, press
 
 pytestmark = pytest.mark.money
 
@@ -34,7 +39,7 @@ async def admin(running_installation, monkeypatch):
     world = Admin(running_installation, monkeypatch)
     world.admin_calls = []
     backend = running_installation.admin
-    for name in ("bot_promos", "save_bot_promo", "delete_bot_promo"):
+    for name in ("bot_promos", "save_bot_promo", "create_bot_promo", "delete_bot_promo"):
         real = getattr(backend, name)
 
         def recorded(*args, _real=real, _name=name, **kwargs):
@@ -113,7 +118,7 @@ async def test_a_percent_promo_is_created_once_even_when_saved_twice(admin):
     saved = promos(admin)
     assert list(saved) == ["SPRING"]
     assert (saved["SPRING"]["percent"], saved["SPRING"]["total_limit"]) == ("15.5", 100)
-    assert admin.admin_calls.count("save_bot_promo") == 2
+    assert admin.admin_calls.count("create_bot_promo") == 2
 
 
 async def test_free_days_and_fixed_rubles(admin):
@@ -297,3 +302,91 @@ async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_promo(admin)
     calls = len(admin.admin_calls)
     await stale_for_second_admin(admin, admin.button("Сохранить промокод"))
     assert admin.admin_calls[calls:] == []
+
+
+async def test_a_stale_save_never_touches_terms_set_in_the_web_panel(admin):
+    """The bot only creates: a web promo with the draft's code and dates stays as it is."""
+    await create(admin, "WEB", "Скидка в процентах", "10")
+    token = admin.button("Сохранить промокод")
+    web = {
+        "code": "WEB",
+        "percent": "10",
+        "audience": "all",
+        "ends_at": "2027-01-31T00:00:00+00:00",
+    }
+    admin.runtime.admin.save_bot_promo(owner_account(admin), web, "Пример причины")
+    before = promos(admin)["WEB"]
+    await admin.feed(press(token, OWNER))
+    assert "уже есть" in last(admin).text
+    assert promos(admin)["WEB"] == before and before["ends_at"] == web["ends_at"]
+
+
+async def test_two_creates_of_one_code_overlapping_in_postgres_make_one_promo(admin, monkeypatch):
+    """Two admins create X with other terms at once: one promo, the other refused «уже есть».
+
+    «a» holds inside its transaction after writing (at the audit), «b» waits on the promo
+    write lock in Postgres (`Overlap`)."""
+    from sunrise_infrastructure.admin import Admin as Backend
+
+    from ..races import Overlap, race_sync
+
+    await admin.feed(message("/start", OWNER))
+    await admin.feed(message("/start", SECOND))
+    backend = admin.runtime.admin
+    with admin.runtime.db.transaction() as session:
+        ids = {
+            uid: session.scalar(select(Account.id).where(Account.telegram_id == uid))
+            for uid in (OWNER, SECOND)
+        }
+    with Overlap(admin.runtime.db.engine, {"a": ("b",)}) as overlap:
+        monkeypatch.setattr(Backend, "audit", overlap.after(Backend.audit))
+
+        def racer(name, uid, percent):
+            async def call():
+                return backend.create_bot_promo(
+                    ids[uid], {"code": "X", "percent": percent}, "Пример причины", "k-" + name
+                )
+
+            return overlap.racer(name, call, after="a" if name == "b" else None)
+
+        outcomes = race_sync(
+            *(
+                lambda r=racer(*args): asyncio.run(r())
+                for args in (("a", OWNER, "10"), ("b", SECOND, "20"))
+            )
+        )
+    first, second = outcomes
+    assert first.ok and first.value["percent"] == "10"
+    assert isinstance(second.error, DomainError) and "уже есть" in second.error.message
+    assert promos(admin)["X"]["percent"] == "10"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["1e-999999999", "1E2", "1e+2", "10e0", "0x10", "1_0", "١٠", "1.5.5", "12.345", "1" * 9, " "],
+)
+@pytest.mark.parametrize("kind", ["percent", "fixed_rub", "free_days"])
+def test_exponents_and_long_or_odd_numbers_are_refused(kind, text):
+    with pytest.raises(ValueError):
+        parse_reward(kind, text)
+
+
+@settings(max_examples=500, deadline=200)
+@given(KIND, st.text(max_size=4096))
+def test_any_text_is_parsed_quickly_into_a_short_value(kind, text):
+    try:
+        reward = parse_reward(kind, text)
+    except ValueError:
+        return
+    assert all(len(str(value)) <= 12 for value in reward.values())
+
+
+@settings(max_examples=500, deadline=200)
+@given(
+    st.one_of(
+        st.decimals(allow_nan=True, allow_infinity=True).map(str),
+        st.from_regex(r"-?[0-9]{1,3}[eE][+-]?[0-9]{1,10}", fullmatch=True),
+    )
+)
+def test_shown_amounts_stay_short_whatever_the_server_stores(value):
+    assert len(percent(value)) <= 40 and len(rub(value)) <= 40 and len(money(value)) <= 40

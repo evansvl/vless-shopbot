@@ -10,6 +10,7 @@ lock, `_prior`) grants once. Owner only: `subscriptions_manage`.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from aiogram import F, Router
@@ -30,9 +31,13 @@ MAX_DAYS = 3660
 DAYS_ERROR = f"Введите число дней: от 1 до {MAX_DAYS}."
 
 
+DAYS = re.compile(r"[0-9]{1,4}", re.ASCII)
+"""Days as the owner types them: ASCII digits only, short (no exponent, no huge strings)."""
+
+
 def parse_days(text: str) -> int:
     """Days of a gift: ASCII digits only, 1 to 3660 (`parse_value("days")`); else `ValueError`."""
-    if not text.isascii() or not text.isdigit() or not 1 <= int(text) <= MAX_DAYS:
+    if not DAYS.fullmatch(text) or not 1 <= int(text) <= MAX_DAYS:
         raise ValueError(DAYS_ERROR)
     return int(text)
 
