@@ -12,7 +12,7 @@ from shop_bot.integrations.payments import CHECKOUT_PROVIDERS
 from shop_bot.port.commerce import Commerce
 from shop_bot.port.importer import initialize
 from shop_bot.port.payments import Payments
-from shop_bot.port.settings import ApplicationPolicy, website_settings
+from shop_bot.port.settings import ApplicationPolicy, startup_reason, website_settings
 from shop_bot.port.stores import StoreSettings
 from sunrise_bot.adapter import BotApplication
 from sunrise_bot.safety import ProductionBotSafety
@@ -61,7 +61,11 @@ class Runtime:
             try:
                 self.configure()
             except Exception as error:
-                log.error("operation=customer_configuration error_type=%s", type(error).__name__)
+                log.error(
+                    "operation=customer_configuration error_type=%s reason=%s",
+                    type(error).__name__,
+                    startup_reason(error),
+                )
                 self.commerce = None
 
     def configure(self):

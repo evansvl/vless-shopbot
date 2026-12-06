@@ -260,7 +260,8 @@ def _telegram_id(value: int) -> int:
 
 TelegramId = Annotated[int, AfterValidator(_telegram_id)]
 
-_TELEGRAM_ID = re.compile(r"[1-9][0-9]{0,18}")
+_TELEGRAM_ID = re.compile(r"0*[1-9][0-9]{0,18}")
+"""A positive number; leading zeros are accepted, as the old start did, and dropped by int()."""
 ADMIN_IDS_MESSAGE = (
     "Укажите Telegram ID администраторов числами больше нуля через запятую, "
     "например 123456789, 987654321."

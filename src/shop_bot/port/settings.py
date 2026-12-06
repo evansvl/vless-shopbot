@@ -114,6 +114,15 @@ class ApplicationPolicy:
         self.require(capability)
 
 
+class StartupSettingsError(ValueError):
+    """A setting the bot cannot start with; the message names the setting, never its value."""
+
+
+def startup_reason(error: BaseException) -> str:
+    """What a log may say about a failed start: the fixed message of `StartupSettingsError`."""
+    return str(error) if isinstance(error, StartupSettingsError) else "-"
+
+
 def website_settings(instance_id, stores=None):
     core, stores = get_settings(), stores or StoreSettings()
     valid, bad = admin_id_items(get_setting("admin_telegram_id") or "")
@@ -121,12 +130,12 @@ def website_settings(instance_id, stores=None):
     token = get_setting("telegram_bot_token") or ""
     if bad:
         # The rule of the settings screen (row 3.7); the value itself is not logged.
-        raise ValueError(
+        raise StartupSettingsError(
             "Invalid Telegram administrator IDs (ADMIN_TELEGRAM_ID or the website setting): "
             "use positive numeric IDs separated by commas"
         )
     if not admins or not token:
-        raise ValueError("Configure Telegram token and administrator IDs in the website")
+        raise StartupSettingsError("Configure Telegram token and administrator IDs in the website")
     username = (get_setting("telegram_bot_username") or "").lstrip("@")
     channel = get_setting("channel_url") or ""
     # The same rule as the core's channel gate and the session guard (row 3.7).

@@ -202,8 +202,12 @@ class BotController:
                 try:
                     await run_sync(runtime.configure)
                 except Exception as error:
+                    from shop_bot.port.settings import startup_reason
+
                     log.error(
-                        "operation=configure_customer_runtime error_type=%s", type(error).__name__
+                        "operation=configure_customer_runtime error_type=%s reason=%s",
+                        type(error).__name__,
+                        startup_reason(error),
                     )
                     return {
                         "status": "error",

@@ -626,3 +626,13 @@ def test_admin_id_items_keep_the_valid_ones_and_count_the_rest():
     assert admin_id_items("101, abc, -5, 0, 102, 101, 1 2") == ((101, 102), 4)
     assert admin_id_items("") == ((), 0)
     assert admin_id_items(f"{2**63}") == ((), 1)
+
+
+def test_admin_ids_with_leading_zeros_are_the_same_numbers():
+    """Review of c251d61: the old start accepted `0101`; one rule keeps accepting it."""
+    from vless_shopbot_core.settings.validators import admin_id_items
+
+    assert admin_id_items("0101, 00102, 101") == ((101, 102), 0)
+    assert admin_id_items("0, 00") == ((), 2)
+    install = InstallSettings.model_validate({"telegram": {"admin_ids": "0101, 102"}})
+    assert install.telegram.admin_ids == [101, 102]

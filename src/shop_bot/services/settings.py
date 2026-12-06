@@ -141,9 +141,12 @@ def save_settings(form):
     for key in BOOLEAN_KEYS:
         if key in form:
             values[key] = "true" if form.getlist(key)[-1] == "true" else "false"
-    if values.get("admin_telegram_id") and admin_id_items(values["admin_telegram_id"])[1]:
-        # The rule of the bot's start and of the settings schema (row 3.7).
-        raise ServiceError(ADMIN_IDS_MESSAGE)
+    if values.get("admin_telegram_id"):
+        # The rule of the bot's start and of the settings schema (row 3.7): stored as numbers.
+        admins, bad = admin_id_items(values["admin_telegram_id"])
+        if bad:
+            raise ServiceError(ADMIN_IDS_MESSAGE)
+        values["admin_telegram_id"] = ",".join(str(admin) for admin in admins)
     try:
         if "remnawave_subscription_hosts" in values:
             hosts = [

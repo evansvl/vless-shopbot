@@ -853,6 +853,58 @@ def test_the_start_refuses_admin_ids_without_commas(monkeypatch):
         port_settings.website_settings("example-instance", SimpleNamespace())
 
 
+async def test_a_bad_admin_list_is_logged_with_the_startup_reason(
+    running_installation, monkeypatch, caplog
+):
+    """Review of c251d61: the log says why the start failed, without the value."""
+    import asyncio
+
+    from shop_bot.bot_controller import BotController
+    from shop_bot.db.settings import update_setting
+    from shop_bot.port.context import install
+    from shop_bot.port.runtime import Runtime
+
+    update_setting("admin_telegram_id", "101, -5")
+    caplog.set_level("ERROR")
+    controller = BotController()
+    controller.set_loop(asyncio.get_running_loop())
+    try:
+        result = await controller.start("shop")
+    finally:
+        await controller.close()
+    assert result["status"] == "error"
+    second = Runtime(running_installation.stores)
+    try:
+        assert second.commerce is None
+    finally:
+        second.close()
+        install(running_installation)
+    lines = [r.getMessage() for r in caplog.records if "configur" in r.getMessage()]
+    assert len(lines) == 2
+    for line in lines:
+        assert "reason=Invalid Telegram administrator IDs" in line and "-5" not in line
+
+
+def test_only_the_fixed_startup_messages_reach_the_log():
+    """Any other error may carry a value (a token in a URL): only its type is logged."""
+    from shop_bot.port.settings import StartupSettingsError, startup_reason
+
+    assert startup_reason(RuntimeError("redis://:example-secret@example.test")) == "-"
+    assert startup_reason(ValueError("example-secret")) == "-"
+    assert startup_reason(StartupSettingsError("Configure X")) == "Configure X"
+
+
+def test_the_start_accepts_leading_zeros_as_the_old_check_did(running_installation):
+    """Review of c251d61: `0101` is 101, in the schema, the form and the start alike."""
+    from shop_bot.db.settings import update_setting
+    from shop_bot.port.settings import website_settings
+
+    update_setting("admin_telegram_id", "0101, 102")
+    runtime = running_installation
+    settings = website_settings(runtime.instance_id, runtime.stores)
+    assert (settings.owner_id, list(settings.admin_telegram_allowlist)) == ("101", ["101", "102"])
+
+
 # --- review of 632d26d: the round shares its budget, alerts are not starved -----------------
 
 
