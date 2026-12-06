@@ -12,7 +12,7 @@ import asyncio
 from decimal import Decimal
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from sqlalchemy import select
 
@@ -388,5 +388,13 @@ def test_any_text_is_parsed_quickly_into_a_short_value(kind, text):
         st.from_regex(r"-?[0-9]{1,3}[eE][+-]?[0-9]{1,10}", fullmatch=True),
     )
 )
+@example("8.00000003760641623504810916E-12")  # 41 characters before the two decimals
 def test_shown_amounts_stay_short_whatever_the_server_stores(value):
     assert len(percent(value)) <= 40 and len(rub(value)) <= 40 and len(money(value)) <= 40
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"), [("15.5", "15,5%"), ("10", "10%"), ("100", "100%"), ("12.345", "12,35%")]
+)
+def test_a_percent_is_shown_with_at_most_two_decimals(value, shown):
+    assert percent(value) == shown

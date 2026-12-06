@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from aiogram import F, Router
@@ -73,7 +73,11 @@ def percent(value: object) -> str:
     number = bounded(value)
     if number is None:
         return "Не настроено"
-    return format(number.normalize(), "f").replace(".", ",") + "%"
+    # Two decimals at most, as the owner types them: a long stored value stays short.
+    return (
+        format(number.quantize(Decimal("0.01"), ROUND_HALF_UP).normalize(), "f").replace(".", ",")
+        + "%"
+    )
 
 
 def rub(value: object) -> str:
