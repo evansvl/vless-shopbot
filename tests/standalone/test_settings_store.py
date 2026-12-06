@@ -354,3 +354,25 @@ async def test_invalid_env_value_points_to_env_and_does_not_block_its_group(ctx)
     await editor.save({"install.panel.subscription_hosts": "sub.example.com"}, "owner")
     install, _ = await source.install()
     assert install.panel.subscription_hosts == ["sub.example.com"]
+
+
+@pytest.mark.parametrize(
+    ("stored", "env", "expected"),
+    [
+        ("101", {}, ("101",)),
+        ("101, 102 101", {}, ("101", "102")),
+        ("101", {"ADMIN_TELEGRAM_ID": "103 104"}, ("103", "104")),
+        ("101,102", {"ADMIN_TELEGRAM_ID": "not-an-id"}, ()),
+        ("not-an-id", {}, ()),
+        (None, {}, ()),
+    ],
+)
+async def test_the_sync_admin_list_is_the_install_reading(ctx, stored, env, expected) -> None:
+    """`current_admin_ids` reads `install.telegram.admin_ids` as `install()` does (row 3.7)."""
+    if stored is not None:
+        _put(ctx, {"site:admin_telegram_id": {"value": stored}})
+    ctx = replace(ctx, env=env)
+    source, _ = standalone.make(ctx)
+    install, _ = await source.install()
+    assert standalone.current_admin_ids(ctx.db, env) == expected
+    assert tuple(str(value) for value in install.telegram.admin_ids) == expected

@@ -164,6 +164,7 @@ def context_for(runtime: Any, bot: Bot, env: Mapping[str, str] | None = None) ->
     The ports share the runtime's engine `Commerce` (panel, runtime policy, scope) as
     `ctx.extra["store.commerce"]`, as the store, payments and panel modules expect.
     """
+    from .outbox import OWNER_KEY
     from .panel import bot_code_in
     from .store import COMMERCE_KEY
 
@@ -178,7 +179,10 @@ def context_for(runtime: Any, bot: Bot, env: Mapping[str, str] | None = None) ->
         redis=runtime.redis,
         env=os.environ if env is None else env,
         bot=bot,
-        extra={COMMERCE_KEY: runtime.commerce},
+        extra={
+            COMMERCE_KEY: runtime.commerce,
+            OWNER_KEY: getattr(getattr(runtime, "settings", None), "owner_id", None),
+        },
     )
 
 

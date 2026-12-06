@@ -389,3 +389,26 @@ async def test_no_bot_sends_nothing(shop):
     ctx.bot = None
     assert await port.deliver_due() == 0
     assert [r.state for r in rows(ctx)] == ["queued"]
+
+
+async def test_owner_events_go_to_the_owner_while_the_owner_is_an_admin(shop):
+    """L5 (row 3.7): the owner of the running process, not whoever is first in the list now."""
+    ctx, port = shop
+    ctx.extra[outbox.OWNER_KEY] = "7000000002"
+    await port.to_owner(SCOPE, EVENT, "example-owner-1")
+    assert await port.deliver_due() == 1
+    assert [chat for chat, _, _ in ctx.bot.sent] == [7_000_000_002]
+
+    # The owner was removed from the list without a restart: the first admin gets the events.
+    telegram = TelegramInstall(token=TOKEN, admin_ids=[OWNER_CHAT, 7_000_000_003])
+    ctx.ports["settings"] = InstallSource(InstallSettings(telegram=telegram))
+    await port.to_owner(SCOPE, EVENT, "example-owner-2")
+    assert await port.deliver_due() == 1
+    assert [chat for chat, _, _ in ctx.bot.sent] == [7_000_000_002, OWNER_CHAT]
+
+
+async def test_without_an_owner_of_the_process_owner_events_go_to_the_first_admin(shop):
+    ctx, port = shop
+    await port.to_owner(SCOPE, EVENT, "example-owner-3")
+    assert await port.deliver_due() == 1
+    assert [chat for chat, _, _ in ctx.bot.sent] == [OWNER_CHAT]

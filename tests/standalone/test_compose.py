@@ -22,6 +22,7 @@ from shop_bot.standalone.compose import (
     conversation_storage,
     core_app_enabled,
 )
+from shop_bot.standalone.outbox import OWNER_KEY
 from shop_bot.standalone.store import COMMERCE_KEY
 from sunrise_bot.safety import GuardedSession
 from vless_shopbot_core.app import ShopApp
@@ -281,6 +282,8 @@ async def test_controller_uses_the_core_app_with_the_flag(running_installation, 
         assert controller.dispatchers["shop"] is application.app.dispatcher
         assert application.ctx.scope.shop_id == str(running_installation.instance_id)
         assert application.ctx.scope.tg_bot_id == 700001
+        # Owner events go to the owner this process started with (row 3.7, L5).
+        assert application.ctx.extra[OWNER_KEY] == "101"
 
         # An update goes through the core middleware: the customer is touched in Postgres.
         await controller._feed_update("shop", message("/start", uid=777001))
@@ -562,3 +565,38 @@ async def test_without_the_flag_a_changed_channel_shows_the_failed_check_screen(
         assert "Не удалось проверить подписку на канал. Попробуйте позже" in screen.text
     finally:
         await controller.close()
+
+
+# --- one reader of the admin list (row 3.7, commit 1) -----------------------------------------
+
+
+def test_the_admin_list_is_read_live_with_its_env_override(running_installation, monkeypatch):
+    """`IsAdmin`-style reads and `authorize_admin` see an env override and a removal at once."""
+    from shop_bot.db.settings import update_setting
+    from sunrise_infrastructure.db import Account
+    from sunrise_infrastructure.staff_permissions import telegram_admin_ids
+
+    runtime = running_installation
+    with runtime.db.transaction() as session:
+        accounts = {}
+        for telegram_id in (101, 103):
+            accounts[telegram_id] = Account(telegram_id=telegram_id)
+            session.add(accounts[telegram_id])
+        session.flush()
+        ids = {telegram_id: account.id for telegram_id, account in accounts.items()}
+
+    update_setting("admin_telegram_id", "101, 103")  # no restart
+    assert telegram_admin_ids(runtime.settings) == {101, 103}
+    assert runtime.console.authorize_admin(ids[103])
+
+    update_setting("admin_telegram_id", "101")  # 103 removed, still no restart
+    assert telegram_admin_ids(runtime.settings) == {101}
+    with pytest.raises(Exception, match="."):
+        runtime.console.authorize_admin(ids[103])
+
+    # The env variable wins over the stored list, as in the settings screen.
+    monkeypatch.setenv("ADMIN_TELEGRAM_ID", "103")
+    assert telegram_admin_ids(runtime.settings) == {103}
+    assert runtime.console.authorize_admin(ids[103])
+    with pytest.raises(Exception, match="."):
+        runtime.console.authorize_admin(ids[101])

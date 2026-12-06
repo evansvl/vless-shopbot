@@ -24,11 +24,14 @@ class RuntimeSettings(CustomerSettings):
     force_channel: bool = False
 
     def current_admin_ids(self):
-        return tuple(
-            value.strip()
-            for value in (get_setting("admin_telegram_id") or "").split(",")
-            if value.strip()
-        )
+        """The admin list read now, env included, as the settings screen reads it (row 3.7)."""
+        from shop_bot.port.context import current
+        from shop_bot.standalone.settings import current_admin_ids
+
+        database = getattr(getattr(self, "_runtime_policy", None), "_database", None)
+        if database is None and (runtime := current()) is not None:
+            database = runtime.db
+        return current_admin_ids(database) if database is not None else ()
 
     @model_validator(mode="after")
     def safe_environment(self):

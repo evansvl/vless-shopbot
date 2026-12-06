@@ -32,6 +32,7 @@ import hashlib
 import html
 import json
 import logging
+import os
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
@@ -606,6 +607,25 @@ def live_channel(db: Any) -> Callable[[], Awaitable[str | None]]:
         return f"@{name}" if name else None
 
     return channel
+
+
+def current_admin_ids(db: Any, env: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """`install.telegram.admin_ids` read now, synchronously, as `StandaloneSettings.install()`
+    reads it: `ADMIN_TELEGRAM_ID` wins, the schema splits, checks and dedupes (row 3.7).
+
+    The old bot's admin checks (`telegram_admin_ids`, `authorize_admin`) read this, so a removed
+    ID loses access on its next update and env means the same as on the settings screen.
+    """
+    from sunrise_infrastructure.db import active_transaction
+
+    current = active_transaction.get()
+    if current is not None and current[0] is db:
+        snapshot = _snapshot_in(current[1], db)
+    else:
+        with db.transaction() as session:
+            snapshot = _snapshot_in(session, db)
+    install = _install_state(os.environ if env is None else env, snapshot)[0]
+    return tuple(str(value) for value in install.telegram.admin_ids)
 
 
 def stored_install_settings(ctx: StandaloneContext) -> InstallSettings:

@@ -25,7 +25,8 @@ message may arrive twice and is never lost. Telegram answers:
 - Every message that fails, and an owner event the owner's chat refused, is a `delivery` record
   of the operations queue, so a lost payment link is visible to the owner.
 
-Owner events go to the first Telegram ID of `install.telegram.admin_ids`.
+Owner events go to the owner of the running process (`OWNER_KEY`) while that ID is still in
+`install.telegram.admin_ids`, otherwise to the first ID of the list (row 3.7, L5).
 """
 
 from __future__ import annotations
@@ -150,6 +151,20 @@ def _account_id(customer_id: str) -> int:
     return int(customer_id)
 
 
+OWNER_KEY = "outbox.owner"
+"""`ctx.extra` key of the owner's Telegram ID as the running process took it at its start."""
+
+
+def owner_chat(owner: object, admin_ids: list[int]) -> int | None:
+    """The chat of owner events: the process's owner while still an admin, else the first admin.
+
+    A reorder of the list without a restart then never moves owner events away from the owner.
+    """
+    if owner is not None and str(owner).isdecimal() and int(str(owner)) in admin_ids:
+        return int(str(owner))
+    return admin_ids[0] if admin_ids else None
+
+
 class StandaloneOutbox:
     """`Outbox` of the installation over `v5_jobs`."""
 
@@ -249,7 +264,7 @@ class StandaloneOutbox:
         if bot is None:
             return 0
         install, _ = await self.ctx.port("settings").install()
-        owner = install.telegram.admin_ids[0] if install.telegram.admin_ids else None
+        owner = owner_chat(self.ctx.extra.get(OWNER_KEY), install.telegram.admin_ids)
         # The pause belongs to the token the bot sends with, not to the saved setting: a new
         # token in the settings reaches `ctx.bot` only after a restart.
         token_digest = digest(str(getattr(bot, "token", "")))
