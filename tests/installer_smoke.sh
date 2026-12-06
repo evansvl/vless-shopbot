@@ -132,10 +132,9 @@ assert log.index('compose build')<log.index('compose stop')<log.index('initializ
 print('Installer fresh-install and repeated-update harness passed')
 PY
 
-# Exercise real legacy SQL, partial .env, interrupted import and repeated upgrades.
+# A 2.x (3x-ui) folder is refused and left as it was (owner decision 7.12.2026, plan 10.15).
 export PROJECT_DIR="$test_root/legacy-shop"
 mkdir -p "$PROJECT_DIR/.git"
-printf 'APPLICATION_URL=https://legacy.example.com\nBOT_AUTOSTART=false\n' >"$PROJECT_DIR/.env"
 python - <<'PY'
 import os,pathlib,sqlite3
 root=pathlib.Path(os.environ['PROJECT_DIR'])
@@ -147,44 +146,24 @@ with sqlite3.connect(root/'users.db') as conn:
     conn.execute("INSERT INTO bot_settings VALUES ('panel_password','admin')")
     conn.execute("INSERT INTO support_threads VALUES (999,42)")
 PY
-cp "$INSTALL_TEST_LOG" "$test_root/log-before-native-upgrade"
-if bash /source/install.sh >"$test_root/native-upgrade-refused.log" 2>&1; then exit 1; fi
-python - <<'PYREFUSE'
-import os,pathlib
-root=pathlib.Path(os.environ['PROJECT_DIR'])
-log=pathlib.Path(os.environ['INSTALL_TEST_LOG']).read_text()
-before=(root.parent/'log-before-native-upgrade').read_text()
-assert 'compose stop' not in log[len(before):]
-assert not (root/'data/users.db').exists()
-print('Unreviewed commerce migration refused before downtime')
-PYREFUSE
-# Exercise the retained archive/rollback migration independently of commerce activation.
-printf 'CUSTOMER_RUNTIME=false\n' >>"$PROJECT_DIR/.env"
-# Remove a generated key so the failure hook covers an actual atomic environment update.
+legacy_hashes() { (cd "$PROJECT_DIR" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -c '%n %a %s %Y' && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum); }
+legacy_hashes >"$test_root/legacy-before"
+cp "$INSTALL_TEST_LOG" "$test_root/log-before-legacy"
+if bash /source/install.sh >"$test_root/legacy-refused.log" 2>&1; then exit 1; fi
+grep -Fxq 'v3.0.0 — новая версия на Remnawave, обновление с 2.x (3x-ui) не поддерживается. Поставьте 3.0.0 в новую папку с новой базой. 2.x продолжит работать как есть.' "$test_root/legacy-refused.log"
+legacy_hashes | cmp - "$test_root/legacy-before"
+cmp "$INSTALL_TEST_LOG" "$test_root/log-before-legacy"
+[[ ! -e "$PROJECT_DIR/.env" && ! -e "$PROJECT_DIR/data" ]]
+echo '2.x folder refused with no command run and no file changed'
+# The rest runs on the 3.0.0 install from the first scenario.
+export PROJECT_DIR="$test_root/shop"
+# An interrupted environment update leaves .env as it was.
+cp "$PROJECT_DIR/.env" "$test_root/shop-env-full"
 sed -i '/^SESSION_SECRET=/d' "$PROJECT_DIR/.env"
-cp "$PROJECT_DIR/.env" "$test_root/legacy-env-before"
+cp "$PROJECT_DIR/.env" "$test_root/shop-env-before"
 if INSTALL_FAIL_ENV=1 bash /source/install.sh >"$test_root/env-interrupted.log" 2>&1; then exit 1; fi
-cmp "$PROJECT_DIR/.env" "$test_root/legacy-env-before"
-if INSTALL_FAIL_COPY=1 bash /source/install.sh >"$test_root/interrupted.log" 2>&1; then
-    echo 'Interrupted legacy import unexpectedly succeeded' >&2; exit 1
-fi
-[[ ! -e "$PROJECT_DIR/data/users.db" ]]
-bash /source/install.sh >/dev/null
-bash /source/install.sh >/dev/null
-python - <<'PY'
-import os,pathlib,sqlite3
-root=pathlib.Path(os.environ['PROJECT_DIR'])
-with sqlite3.connect(root/'data/users.db') as conn:
-    assert conn.execute('SELECT username,total_spent FROM users').fetchone()==('legacy',200)
-    assert conn.execute('SELECT remnawave_user_id,status FROM subscriptions').fetchone()==(None,'needs_relink')
-    assert conn.execute('SELECT * FROM support_threads').fetchone()==(999,42)
-    assert conn.execute("SELECT 1 FROM bot_settings WHERE key='panel_password'").fetchone() is None
-    assert conn.execute('SELECT max(version) FROM schema_migrations').fetchone()[0]==6
-with sqlite3.connect(root/'users.db') as conn:
-    assert conn.execute('SELECT username FROM users').fetchone()[0]=='legacy'
-assert len(list((root/'backups').glob('*.db')))>=2
-print('Actual legacy schema, atomic interrupted import, partial environment and repeat upgrade passed')
-PY
+cmp "$PROJECT_DIR/.env" "$test_root/shop-env-before"
+cp "$test_root/shop-env-full" "$PROJECT_DIR/.env"
 # A lost store password must never be replaced after initialization.
 cp "$PROJECT_DIR/.env" "$test_root/stores-env-before"
 sed -i '/^REDIS_PASSWORD=/d' "$PROJECT_DIR/.env"
