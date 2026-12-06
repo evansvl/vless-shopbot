@@ -31,6 +31,7 @@ from vless_shopbot_core.testing.contracts._support import customer, first_option
 
 from .harness import StandaloneHarness, _wrap
 from .hooks.store import owner_settings
+from .test_contracts_standalone import KNOWN_GAPS
 
 STORE_PORTS = {"Customers", "Catalog", "Subscriptions", "Promos", "Storefront", "Legal"}
 KINDS = {"purchase": "purchase", "renew": "renewal", "upgrade": "upgrade", "devices": "devices"}
@@ -196,9 +197,13 @@ def store_harness(request, standalone_postgres, monkeypatch) -> Iterator[StoreHa
         harness.close()
 
 
-@pytest.mark.parametrize(
-    "item", [c for c in CONTRACTS if c.port in STORE_PORTS], ids=lambda item: item.id
-)
+def _marked(item):
+    gap = KNOWN_GAPS.get(item.id)
+    marks = [pytest.mark.xfail(reason=gap, strict=True)] if gap else []
+    return pytest.param(item, id=item.id, marks=marks)
+
+
+@pytest.mark.parametrize("item", [_marked(c) for c in CONTRACTS if c.port in STORE_PORTS])
 async def test_store_contract(item, store_harness):
     try:
         await item.run(store_harness)

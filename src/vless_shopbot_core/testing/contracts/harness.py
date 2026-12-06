@@ -93,6 +93,27 @@ class Harness(Protocol):
         """The panel now lists a device of the subscription."""
         ...
 
+    def hold_states(self) -> tuple[str, ...]:
+        """The `Subscription.retention` states `hold_subscription` can produce (row 3.8).
+
+        `archived` is required of every implementation; `pending`, `in_flight` and `review` only
+        where the backend has them. A contract runs once per declared state.
+        """
+        ...
+
+    async def hold_subscription(self, s: ShopScope, subscription_id: str, state: str) -> None:
+        """The backend holds the subscription for deletion from the panel, or has deleted it.
+
+        `state` is one of `hold_states()`; the record is written as the backend itself writes
+        it, so the ports must read it back as a held subscription.
+        """
+        ...
+
+    async def open_rotation(self, s: ShopScope, subscription_id: str, review: bool) -> None:
+        """A «Сбросить ссылку» of the subscription is still running, or stopped for the owner
+        (`review`), as the backend itself records it."""
+        ...
+
     async def lift_device_limit(self, s: ShopScope, subscription_id: str) -> None:
         """The subscription has no device limit, as an import or an old record without one
         (spec 3.3: 0 is «без лимита»)."""

@@ -15,4 +15,7 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 # customer (`render.withdrawal_notice`), and repeating a decision changes nothing.
 # 3.0 (row 3.11, incompatible): `Referrals.request_withdrawal` requires `details_seen` and
 # refuses a request to details saved after the customer confirmed (payout_details_changed).
-PORTS_VERSION = "3.0"
+# 3.1 (row 3.8): `Subscription.retention` and `rotation`, `Payment.review`: optional, read
+# fail-closed by the core; contract harness hooks `hold_states`, `hold_subscription` and
+# `open_rotation` with the contracts of a held subscription and an open rotation.
+PORTS_VERSION = "3.1"

@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from ...errors import (
     Conflict,
+    Forbidden,
     InvalidInput,
     LimitReached,
     NotFound,
@@ -14,8 +15,17 @@ from ...errors import (
     TemporaryFailure,
     TermsRequired,
 )
-from ...models import Promo, Subscription
-from ._support import buy, capability, contract, customer, first_option, key, raises
+from ...models import Promo, ShopScope, Subscription
+from ._support import (
+    buy,
+    capability,
+    contract,
+    customer,
+    first_option,
+    key,
+    raises,
+    renew_quote,
+)
 from .harness import Harness
 
 # Subscriptions
@@ -142,6 +152,87 @@ async def connection_and_new_link(h: Harness) -> None:
     await b.subscriptions.request_new_link(s, c.id, trial.id, request_key)
     await b.subscriptions.request_new_link(s, c.id, trial.id, request_key)
     assert trial.id in await h.sync_requests(s)
+
+
+REFUSED = (Conflict, Forbidden, SalesClosed)
+"""How a port refuses a change of a held subscription (row 3.8)."""
+
+
+async def _bound_trial(h: Harness, s: ShopScope) -> tuple[str, Subscription]:
+    """A customer's trial with a panel device, so the panel knows its user."""
+    b = h.backends(s)
+    c = await customer(h, s)
+    trial = await b.subscriptions.start_trial(s, c.id, key(s))
+    await h.add_device(s, trial.id, "example-hwid-1")
+    return c.id, trial
+
+
+@contract("Subscriptions")
+async def held_subscription_offers_nothing(h: Harness) -> None:
+    """A held or deleted subscription gives no link, no devices and no change (row 3.8).
+
+    This holds at the port, whatever the core shows: an adapter that forgot to map
+    `retention` still hands out nothing.
+    """
+    states = h.hold_states()
+    assert "archived" in states, "every backend can delete a subscription from the panel"
+    for state in states:
+        s = await h.new_shop()
+        b = h.backends(s)
+        cid, trial = await _bound_trial(h, s)
+        await h.hold_subscription(s, trial.id, state)
+        held = await b.subscriptions.get(s, cid, trial.id)
+        assert held is not None and held.retention != "none", state
+        assert (await b.subscriptions.connection(s, cid, trial.id)).url is None, state
+        assert await b.panel.devices(s, held) == [], state
+        syncs, jobs = await h.sync_requests(s), await h.jobs(s)
+        with raises(*REFUSED):
+            await b.panel.remove_devices(s, held, ["example-hwid-1"], False, key(s))
+        with raises(*REFUSED):
+            await b.subscriptions.request_new_link(s, cid, trial.id, key(s))
+        with raises(*REFUSED):
+            await renew_quote(b, s, cid, trial.id)
+        assert await h.sync_requests(s) == syncs, state
+        assert await h.jobs(s) == jobs, state
+
+
+@contract("Subscriptions")
+async def retention_stays_within_declared_states(h: Harness) -> None:
+    """The port reports each hold the harness declares as itself, never as "none" (row 3.8).
+
+    A hold state the harness does not declare never reaches the core from this backend; the
+    core still reads any value but "none" as held.
+    """
+    for state in h.hold_states():
+        s = await h.new_shop()
+        b = h.backends(s)
+        cid, trial = await _bound_trial(h, s)
+        await h.hold_subscription(s, trial.id, state)
+        held = await b.subscriptions.get(s, cid, trial.id)
+        assert held is not None and held.retention == state, (state, held)
+        assert [sub.retention for sub in await b.subscriptions.list(s, cid)] == [state]
+
+
+@contract("Subscriptions")
+async def open_rotation_hides_the_link(h: Harness) -> None:
+    """While «Сбросить ссылку» runs or waits for the owner, the link is not handed out and a
+    second request starts nothing new (row 3.8)."""
+    for review in (False, True):
+        s = await h.new_shop()
+        b = h.backends(s)
+        cid, trial = await _bound_trial(h, s)
+        await h.open_rotation(s, trial.id, review)
+        rotating = await b.subscriptions.get(s, cid, trial.id)
+        assert rotating is not None
+        assert rotating.rotation == ("review" if review else "pending"), rotating
+        assert (await b.subscriptions.connection(s, cid, trial.id)).url is None
+        syncs = await h.sync_requests(s)
+        try:
+            await b.subscriptions.request_new_link(s, cid, trial.id, key(s))
+        except Conflict:
+            pass
+        assert await h.sync_requests(s) == syncs
+        assert (await b.subscriptions.connection(s, cid, trial.id)).url is None
 
 
 @contract("Subscriptions")

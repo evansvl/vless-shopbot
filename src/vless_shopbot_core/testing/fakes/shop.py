@@ -215,6 +215,7 @@ class ShopPorts(Ledgers):
         subscription = None
         if request.subscription_id is not None:
             subscription = self._subscription(shop, customer_id, request.subscription_id)
+            self._check_not_held(subscription)
         kind: QuoteKind
         days = 0
         settings = shop.settings

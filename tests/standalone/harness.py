@@ -39,7 +39,18 @@ from vless_shopbot_core.testing.contracts import Sent
 
 from .databases import Postgres
 from .fakes import ProviderServer, RemoteServer
-from .hooks import balance, jobs, outbox, panel, payments, referrals, settings, store, support
+from .hooks import (
+    balance,
+    jobs,
+    outbox,
+    panel,
+    payments,
+    referrals,
+    retention,
+    settings,
+    store,
+    support,
+)
 
 ACCOUNT_ID_RANGE = 1_000_000_000
 """Customer ids of shop n start at n * ACCOUNT_ID_RANGE."""
@@ -197,6 +208,15 @@ class StandaloneHarness:
 
     async def lift_device_limit(self, s: ShopScope, subscription_id: str) -> None:
         await store.lift_device_limit(self.shop(s), subscription_id)
+
+    def hold_states(self) -> tuple[str, ...]:
+        return retention.STATES
+
+    async def hold_subscription(self, s: ShopScope, subscription_id: str, state: str) -> None:
+        await retention.hold_subscription(self.shop(s), subscription_id, state)
+
+    async def open_rotation(self, s: ShopScope, subscription_id: str, review: bool) -> None:
+        await retention.open_rotation(self.shop(s), subscription_id, review)
 
     async def provider_paid(self, s: ShopScope, payment_id: str) -> None:
         await payments.provider_paid(self.shop(s), payment_id)

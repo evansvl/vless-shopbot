@@ -150,8 +150,11 @@ class SubscriptionPorts(Ledgers):
     ) -> ConnectionInfo:
         """The fake panel answers at once, so the link is always there (spec 4.12)."""
         shop = self._shop(s, "connection")
-        self._subscription(shop, customer_id, subscription_id)
-        return ConnectionInfo(subscription_id=subscription_id, url=shop.links[subscription_id])
+        sub = self._subscription(shop, customer_id, subscription_id)
+        # A held subscription or a running «Сбросить ссылку» hands out no link (row 3.8).
+        hidden = sub.retention != "none" or sub.rotation != "none"
+        url = None if hidden else shop.links[subscription_id]
+        return ConnectionInfo(subscription_id=subscription_id, url=url)
 
     async def start_trial(self, s: ShopScope, customer_id: str, request_key: str) -> Subscription:
         """One trial per customer of the shop (spec 4.4)."""
@@ -177,7 +180,10 @@ class SubscriptionPorts(Ledgers):
     ) -> None:
         """Revokes the link: the fake panel issues the next one at once (spec 4.4)."""
         shop = self._shop(s, "request_new_link")
-        self._subscription(shop, customer_id, subscription_id)
+        sub = self._subscription(shop, customer_id, subscription_id)
+        self._check_not_held(sub)
+        if sub.rotation != "none":
+            return  # the running one gives the new link (row 3.8)
 
         def make() -> None:
             link = shop.links[subscription_id]
@@ -315,8 +321,9 @@ class SubscriptionPorts(Ledgers):
     async def devices(self, s: ShopScope, subscription: Subscription) -> list[Device]:
         """Devices only for a subscription with a limit (spec 5.6)."""
         shop = self._shop(s, "devices")
-        if self._own(shop, subscription.id).device_limit == 0:
-            return []
+        own = self._own(shop, subscription.id)
+        if own.device_limit == 0 or own.retention != "none":
+            return []  # a held subscription lists nothing (row 3.8)
         return list(shop.devices.get(subscription.id, []))
 
     async def remove_devices(
@@ -332,6 +339,7 @@ class SubscriptionPorts(Ledgers):
         owner, _ = shop.subscriptions.get(subscription.id) or (None, None)
         if owner is None:
             raise NotFound()
+        self._check_not_held(self._own(shop, subscription.id))
         if owner in shop.unlink_blocked:
             raise Forbidden(UNLINK_BLOCKED, "device_unlink_blocked")
         devices = shop.devices.get(subscription.id, [])

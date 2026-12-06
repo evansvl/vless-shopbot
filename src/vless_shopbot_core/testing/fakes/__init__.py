@@ -182,6 +182,20 @@ class MemoryHarness:
     ) -> None:
         self.platform.reassign_subscription(s, subscription_id, customer_id)
 
+    def hold_states(self) -> tuple[str, ...]:
+        return ("pending", "in_flight", "review", "archived")
+
+    async def hold_subscription(self, s: ShopScope, subscription_id: str, state: str) -> None:
+        shop = self.platform.state(s)
+        owner, sub = shop.subscriptions[subscription_id]
+        shop.subscriptions[subscription_id] = (owner, replace(sub, retention=state))
+
+    async def open_rotation(self, s: ShopScope, subscription_id: str, review: bool) -> None:
+        shop = self.platform.state(s)
+        owner, sub = shop.subscriptions[subscription_id]
+        rotation = "review" if review else "pending"
+        shop.subscriptions[subscription_id] = (owner, replace(sub, rotation=rotation))
+
     async def lift_device_limit(self, s: ShopScope, subscription_id: str) -> None:
         shop = self.platform.state(s)
         owner, sub = shop.subscriptions[subscription_id]

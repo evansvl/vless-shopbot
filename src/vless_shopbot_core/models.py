@@ -59,6 +59,11 @@ JobKind = Literal["payment_check", "stars_scan", "stars_refund"]
 # Outcome of removing devices: done in the panel, queued for the panel, or held for the owner's
 # review (row 3.3: hosted calls the panel, standalone queues the engine's revoke job).
 DeviceRemoval = Literal["done", "pending", "review"]
+# A subscription held for deletion from the panel (row 3.8, spec 8.5): the engine's phases, and
+# "archived" once the panel user is gone. "none": not held.
+Retention = Literal["none", "pending", "in_flight", "review", "archived"]
+# The newest «Сбросить ссылку» of a subscription: still running, or stopped for the owner.
+Rotation = Literal["none", "pending", "review"]
 
 
 def _is_money_field(name: str) -> bool:
@@ -416,6 +421,12 @@ class Subscription(_Model):
     extra_devices: int = 0
     link_pending: bool = False  # ссылка ещё готовится (spec 8.5)
     name: str | None = None  # own name (standalone v5_subscriptions.name); None: «Подписка #N»
+    # Held for deletion from the panel, or deleted from it ("archived"), row 3.8. The core reads
+    # it fail-closed: any value but "none" hides the link, the devices and every change.
+    retention: Retention = "none"
+    # «Сбросить ссылку» asked and not finished ("pending") or stopped for the owner ("review");
+    # any value but "none" hides the link and the destructive actions (row 3.8).
+    rotation: Rotation = "none"
 
 
 @dataclass(frozen=True)
@@ -528,6 +539,10 @@ class Payment(_Model):
     then_pay_quote_id: str | None = (
         None  # только у topup: «Пополнить на N ₽ и оплатить» (spec 4.13)
     )
+    # A payment the customer made whose order the backend sent to review (reconciliation,
+    # refund review, provisioning or recovery stopped), row 3.8: the order screen promises
+    # neither «подключаем VPN» nor a failure.
+    review: bool = False
 
 
 @dataclass(frozen=True)

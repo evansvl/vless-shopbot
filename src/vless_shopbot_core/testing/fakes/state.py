@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
-from ...errors import NotFound, TemporaryFailure
+from ...errors import Conflict, NotFound, TemporaryFailure
 from ...models import (
     Customer,
     Device,
@@ -33,6 +33,9 @@ from ...operations import OperationRecord, ResolutionEntry
 from ...settings import ShopSettings
 from ...settings.validation import load_stored
 from ..contracts.harness import Sent
+
+HELD = "Удаление VPN-подписки требует проверки. Изменения этой подписки временно недоступны."
+"""The refusal of a change to a held subscription, as the engine words it (row 3.8)."""
 
 
 @dataclass
@@ -216,6 +219,12 @@ class Base:
         if row is None or row[0] != customer_id:
             raise NotFound()
         return self._view(row[1])
+
+    @staticmethod
+    def _check_not_held(subscription: Subscription) -> None:
+        """A held subscription changes nothing until the owner decides (row 3.8)."""
+        if subscription.retention != "none":
+            raise Conflict(HELD, "subscription_held")
 
     def _view(self, subscription: Subscription) -> Subscription:
         status = "active" if subscription.expires_at > self._now else "expired"

@@ -656,6 +656,45 @@ _CATALOG = (
     _plain("subscription_active", "subscriptions", "Состояние: действует", "Действует"),
     _plain("subscription_expired", "subscriptions", "Состояние: истекла", "Срок истёк"),
     _plain("tariff_unknown", "subscriptions", "Тариф не задан", "Не указан"),
+    # A subscription held for deletion from the panel, as the current bot shows it (row 3.8).
+    _html(
+        "subscription_held_card",
+        "subscriptions",
+        "Карточка удерживаемой подписки",
+        "Тариф: {product}\nСостояние: {status}",
+        "product",
+        "status",
+    ),
+    _plain("subscription_state_archived", "subscriptions", "Состояние: архив", "Архив"),
+    _plain("subscription_state_review", "subscriptions", "Состояние: на проверке", "На проверке"),
+    _html(
+        "retention_pending",
+        "subscriptions",
+        "Удаление из панели ожидает",
+        "Удаление VPN-подписки ожидает обработки. Изменения этой подписки временно недоступны. "
+        "Аккаунт и история платежей сохраняются. Уже принятые платежи не теряются.",
+    ),
+    _html(
+        "retention_in_flight",
+        "subscriptions",
+        "Удаление из панели проверяется",
+        "Результат удаления VPN-подписки проверяется. Изменения этой подписки временно "
+        "недоступны. Аккаунт и история платежей сохраняются. Уже принятые платежи не теряются.",
+    ),
+    _html(
+        "retention_review",
+        "subscriptions",
+        "Удаление из панели на проверке",
+        "Удаление VPN-подписки требует проверки. Изменения этой подписки временно недоступны. "
+        "Аккаунт и история платежей сохраняются. Уже принятые платежи не теряются.",
+    ),
+    _html(
+        "retention_archived",
+        "subscriptions",
+        "Подписка удалена из панели",
+        "VPN-подписка удалена из панели. Аккаунт и история платежей сохранены. Можно оформить "
+        "новую подписку.",
+    ),
     _plain("devices_unlimited", "subscriptions", "Устройств без лимита", "Без ограничения"),
     _plain("traffic_unknown", "subscriptions", "Трафик неизвестен", "недоступен"),
     _html(

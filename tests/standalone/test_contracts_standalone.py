@@ -11,8 +11,13 @@ import pytest
 from shop_bot.standalone import NotYetImplemented
 from vless_shopbot_core.testing.contracts import CONTRACTS, NotApplicable
 
-KNOWN_GAPS: dict[str, str] = {}
-"""Contract id -> why standalone cannot pass it yet; empty since the stage 3 gaps closed."""
+_ROW_38 = "row 3.8, commit 4e: standalone maps retention and rotation, fences the devices"
+KNOWN_GAPS: dict[str, str] = {
+    "Subscriptions.held_subscription_offers_nothing": _ROW_38,
+    "Subscriptions.retention_stays_within_declared_states": _ROW_38,
+    "Subscriptions.open_rotation_hides_the_link": _ROW_38,
+}
+"""Contract id -> why standalone cannot pass it yet (strict: the closing commit removes it)."""
 
 
 def _marked(item):

@@ -87,3 +87,8 @@ src/sunrise_bot before the old bot is removed:
   header and formatting changed), the oracle of the calendar port; and
   test_calendar_cases.py: the cases of shipap tests/bot/test_admin_calendar.py
   run on the port.
+- src/vless_shopbot_core/texts.py: the texts of a subscription held for deletion
+  from the panel (subscription_held_card, subscription_state_archived,
+  subscription_state_review, retention_pending, retention_in_flight,
+  retention_review, retention_archived) are the wording of copy.py
+  (retention_notice) and of the held card in adapter.py.
