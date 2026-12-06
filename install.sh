@@ -27,8 +27,13 @@ fi
 # Every 3.0.0 install has .stores-initialized; 2.x never wrote it. 2.x keeps its database in
 # users.db at the project root (3.0.0 uses data/users.db) and has code 3.0.0 does not have.
 # A 2.x database copied into data/ still names its tables in sqlite_master.
+# A 3.0.0 install whose only database is a 2.x users.db at the root is refused too: nothing
+# imports it (plan 10.15).
 legacy_2x_found() {
-    [[ ! -e "$PROJECT_DIR/.stores-initialized" ]] || return 1
+    if [[ -e "$PROJECT_DIR/.stores-initialized" ]]; then
+        [[ -e "$PROJECT_DIR/users.db" && ! -e "$PROJECT_DIR/data/users.db" ]]
+        return
+    fi
     [[ -e "$PROJECT_DIR/users.db" ]] && return 0
     [[ -e "$PROJECT_DIR/src/shop_bot/data_manager/database.py" ]] && return 0
     [[ -e "$PROJECT_DIR/src/shop_bot/modules/xui_api.py" ]] && return 0
@@ -36,6 +41,17 @@ legacy_2x_found() {
 }
 if legacy_2x_found; then
     echo 'v3.0.0 — новая версия на Remnawave, обновление с 2.x (3x-ui) не поддерживается. Поставьте 3.0.0 в новую папку с новой базой. 2.x продолжит работать как есть.' >&2
+    exit 1
+fi
+# A fresh install writes its own Nginx site. One without our marker belongs to another install,
+# such as 2.x on the same server: stop now, before apt, git clone or .env. Read-only.
+NGINX_DIR=${NGINX_DIR:-/etc/nginx}
+nginx_conf="$NGINX_DIR/sites-available/vless-shopbot.conf"
+nginx_foreign="Конфигурация Nginx $nginx_conf принадлежит другой установке и требует ручной проверки."
+if [[ ! -d "$PROJECT_DIR/.git" || -e "$PROJECT_DIR/.proxy-setup-pending" ]] \
+    && [[ -f "$nginx_conf" && -r "$nginx_conf" ]] \
+    && ! grep -qF '# Managed by VLESS Shop Bot installer' "$nginx_conf"; then
+    echo "$nginx_foreign" >&2
     exit 1
 fi
 if (( EUID != 0 )); then
@@ -155,7 +171,6 @@ if [[ -f .proxy-setup-pending ]]; then
         apt-get install -y nginx certbot python3-certbot-nginx
         read -rp "Email для Let's Encrypt: " cert_email </dev/tty
         [[ "$cert_email" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+$ ]] || { echo 'Неверный email.' >&2; exit 1; }
-        nginx_conf=/etc/nginx/sites-available/vless-shopbot.conf
         if [[ ! -e "$nginx_conf" ]]; then
         cat >"$nginx_conf" <<EOF
 # Managed by VLESS Shop Bot installer
@@ -170,10 +185,10 @@ server {
 }
 EOF
         else
-            grep -q '# Managed by VLESS Shop Bot installer' "$nginx_conf" || { echo 'Существующая конфигурация Nginx требует ручной проверки.' >&2; exit 1; }
+            grep -q '# Managed by VLESS Shop Bot installer' "$nginx_conf" || { echo "$nginx_foreign" >&2; exit 1; }
         fi
-        if [[ ! -e /etc/nginx/sites-enabled/vless-shopbot.conf ]]; then
-            ln -s "$nginx_conf" /etc/nginx/sites-enabled/vless-shopbot.conf
+        if [[ ! -e "$NGINX_DIR/sites-enabled/vless-shopbot.conf" ]]; then
+            ln -s "$nginx_conf" "$NGINX_DIR/sites-enabled/vless-shopbot.conf"
         fi
         nginx -t
         systemctl enable --now nginx
@@ -228,7 +243,10 @@ if [[ -n "$(docker compose ps --status running -q postgres)" ]]; then
 fi
 docker compose stop
 # Preserve the old root-level database using SQLite backup, never a live-file cp.
-if [[ -f users.db && ! -f data/users.db ]]; then
+# Dead since plan 10.15 (no import from 2.x): a folder with a root users.db and no
+# .stores-initialized is refused at the start, and with the marker this copy is skipped.
+# Kept until the owner decides to remove it.
+if [[ -f users.db && ! -f data/users.db && ! -e .stores-initialized ]]; then
     docker compose run --rm --no-deps --user 0 -v "$PROJECT_DIR:/legacy:ro" bot python -m shop_bot.db.backup /legacy/users.db /app/data/users.db
 fi
 chown -R 10001:10001 data
@@ -243,7 +261,6 @@ docker compose run --rm --no-deps bot python -c 'from shop_bot.core.config impor
 # Protect issued credentials BEFORE stores can initialize, even if startup is interrupted.
 touch .stores-initialized
 docker compose up -d --wait --wait-timeout 120
-nginx_conf=/etc/nginx/sites-available/vless-shopbot.conf
 if [[ -f "$nginx_conf" ]] && grep -q '# Managed by VLESS Shop Bot installer' "$nginx_conf"; then
     proxy_count=$(grep -Ec '^[[:space:]]*proxy_pass http://127\.0\.0\.1:[0-9]+;' "$nginx_conf" || true)
     if (( proxy_count == 1 )) && ! grep -Eq "^[[:space:]]*proxy_pass http://127\\.0\\.0\\.1:${web_port};" "$nginx_conf"; then

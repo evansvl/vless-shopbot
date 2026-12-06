@@ -3,7 +3,8 @@
 v3.0.0 is a new project on Remnawave; nothing is imported from 2.x. The 2.x layout comes from tag
 v2.1.3: the database is `users.db` at the project root (`/app/project/users.db` in its compose
 file), its schema is tests/fixtures/legacy.sql (`xui_hosts`, `vpn_keys`, `plans`), and its code has
-`src/shop_bot/data_manager/database.py` and `src/shop_bot/modules/xui_api.py`.
+`src/shop_bot/data_manager/database.py` and `src/shop_bot/modules/xui_api.py`. v1.0.x has the same
+layout and code; its database has `vpn_keys` but no `xui_hosts` (tag v1.0.0).
 
 The installer runs for real under bash, with docker, git, apt and the other system commands
 replaced by stubs that only log their call. The refusal must come before any of them.
@@ -40,6 +41,24 @@ STUBS = (
     "openssl",
     "sudo",
 )
+# The schema of tag v1.0.0, src/shop_bot/data_manager/database.py.
+V1_SQL = """
+CREATE TABLE IF NOT EXISTS users (
+    telegram_id INTEGER PRIMARY KEY, username TEXT, total_spent REAL DEFAULT 0,
+    total_months INTEGER DEFAULT 0, trial_used BOOLEAN DEFAULT 0,
+    agreed_to_terms BOOLEAN DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS vpn_keys (
+    key_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    xui_client_uuid TEXT NOT NULL,
+    key_email TEXT NOT NULL UNIQUE,
+    expiry_date TIMESTAMP,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS bot_settings (key TEXT PRIMARY KEY, value TEXT);
+"""
+NGINX_MARKER = "# Managed by VLESS Shop Bot installer"
 V2_COMPOSE = (
     "services:\n  bot:\n    build: .\n    restart: unless-stopped\n    ports:\n"
     "      - '1488:1488'\n    volumes:\n      - .:/app/project\n      - /app/.venv\n"
@@ -60,6 +79,17 @@ def legacy_db(path, rows=True):
             conn.execute(
                 "INSERT INTO plans(host_name,plan_name,months,price) VALUES ('old','M',1,2)"
             )
+    conn.close()
+
+
+def v1_db(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(path) as conn:
+        conn.executescript(V1_SQL)
+        conn.execute("INSERT INTO users(telegram_id,username) VALUES (999,'old')")
+        conn.execute(
+            "INSERT INTO vpn_keys(user_id,xui_client_uuid,key_email) VALUES (999,'uuid','old@mail')"
+        )
     conn.close()
 
 
@@ -107,7 +137,8 @@ def snapshot(root):
     return state
 
 
-def run_installer(tmp_path, project=None, cwd=None):
+def run_installer(tmp_path, project=None, cwd=None, nginx=None):
+    """nginx: text of a vless-shopbot.conf in sites-available, or None for no such file."""
     stubs = tmp_path / "stubs"
     stubs.mkdir()
     log = tmp_path / "commands.log"
@@ -115,7 +146,16 @@ def run_installer(tmp_path, project=None, cwd=None):
         stub = stubs / name
         stub.write_text(f'#!/bin/bash\nprintf "{name} %s\\n" "$*" >>"{log}"\n')
         stub.chmod(0o755)
-    env = {"PATH": f"{stubs}:/usr/bin:/bin", "HOME": str(tmp_path), "LANG": "C.UTF-8"}
+    nginx_dir = tmp_path / "nginx"
+    (nginx_dir / "sites-available").mkdir(parents=True)
+    if nginx is not None:
+        (nginx_dir / "sites-available/vless-shopbot.conf").write_text(nginx)
+    env = {
+        "PATH": f"{stubs}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "LANG": "C.UTF-8",
+        "NGINX_DIR": str(nginx_dir),
+    }
     if project is not None:
         env["PROJECT_DIR"] = str(project)
     result = subprocess.run(
@@ -154,6 +194,23 @@ def db_only(root):
     legacy_db(root / "users.db")
 
 
+def v1_db_at_root(root):
+    (root / ".git").mkdir(parents=True)
+    v1_db(root / "users.db")
+
+
+def v1_db_in_data(root):
+    checkout_3(root)
+    v1_db(root / "data/users.db")
+
+
+def three_lost_its_database(root):
+    """A 3.0.0 install without data/users.db; the only database left is the 2.x one at the root."""
+    checkout_3(root)
+    legacy_db(root / "users.db")
+    (root / ".stores-initialized").touch()
+
+
 def three_pulled_over_2x(root):
     """An older 3.0.0 installer pulled 3.0.0 code over 2.x and stopped before finishing."""
     checkout_3(root)
@@ -167,6 +224,9 @@ LEGACY = [
     db_copied_into_data,
     db_only,
     three_pulled_over_2x,
+    v1_db_at_root,
+    v1_db_in_data,
+    three_lost_its_database,
 ]
 
 
@@ -216,6 +276,12 @@ def three_installed(root):
     (root / ".stores-initialized").touch()
 
 
+def three_installed_before_first_start(root):
+    """A manual 3.0.0 deploy (README): .stores-initialized before the app created its database."""
+    checkout_3(root)
+    (root / ".stores-initialized").touch()
+
+
 def three_imported_2x_earlier(root):
     """A release/v3.0.0 test install that an earlier build imported from 2.x: it keeps updating."""
     checkout_3(root)
@@ -232,6 +298,7 @@ def three_imported_2x_earlier(root):
         empty_folder,
         first_install_interrupted,
         three_installed,
+        three_installed_before_first_start,
         three_imported_2x_earlier,
     ],
     ids=lambda f: f.__name__,
@@ -246,3 +313,51 @@ def test_installer_goes_on_for_a_3_0_0_or_empty_folder(tmp_path, layout):
     assert "Запустите установщик через sudo" in result.stderr
     assert commands == ""
     assert snapshot(project) == before
+
+
+V2_NGINX = (
+    "server {\n    listen 443 ssl;\n    location / { proxy_pass http://127.0.0.1:1488; }\n}\n"
+)
+
+
+def proxy_pending(root):
+    """A fresh install that stopped before it set up the proxy."""
+    checkout_3(root)
+    (root / ".proxy-setup-pending").touch()
+
+
+@pytest.mark.parametrize("layout", [no_folder, proxy_pending], ids=lambda f: f.__name__)
+def test_a_fresh_install_next_to_2x_stops_on_its_nginx_config_before_any_write(tmp_path, layout):
+    """2.x on the same server owns vless-shopbot.conf without the 3.0.0 marker."""
+    project = tmp_path / "vless-shopbot"
+    layout(project)
+    before = snapshot(project)
+    result, commands = run_installer(tmp_path, project, nginx=V2_NGINX)
+    assert result.returncode != 0
+    conf = tmp_path / "nginx/sites-available/vless-shopbot.conf"
+    assert (
+        f"Конфигурация Nginx {conf} принадлежит другой установке и требует ручной проверки."
+        in result.stderr.splitlines()
+    ), result.stderr
+    assert commands == ""
+    assert snapshot(project) == before
+    assert conf.read_text() == V2_NGINX
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="past the check the installer needs a sandbox")
+@pytest.mark.parametrize(
+    ("layout", "nginx"),
+    [
+        (no_folder, NGINX_MARKER + "\n" + V2_NGINX),
+        (no_folder, None),
+        (three_installed, V2_NGINX),
+    ],
+    ids=["fresh_own_config", "fresh_no_config", "update_keeps_its_proxy"],
+)
+def test_the_nginx_check_passes_its_own_config_and_updates(tmp_path, layout, nginx):
+    project = tmp_path / "vless-shopbot"
+    layout(project)
+    result, commands = run_installer(tmp_path, project, nginx=nginx)
+    assert "принадлежит другой установке" not in result.stderr
+    assert "Запустите установщик через sudo" in result.stderr
+    assert commands == ""
