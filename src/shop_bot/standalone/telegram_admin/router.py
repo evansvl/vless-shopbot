@@ -17,7 +17,7 @@ from vless_shopbot_core.bot.menu import MenuEntry, MenuFacts
 from vless_shopbot_core.middleware import UpdateContext
 from vless_shopbot_core.models import Button
 
-from . import flow, users
+from . import flow, gift, users
 from .access import AdminIds, IsAdmin
 
 ADMIN = "admin"
@@ -51,5 +51,6 @@ def admin_router(console: Any, read: AdminIds, web: str | None = None) -> Router
             observer.filter(guard)
 
     flow.register(router, console, flow.web_base(web))
-    users.register(router, console)
+    users.register(router, console, (gift.card_buttons,))
+    gift.register(router, console)
     return router

@@ -14,6 +14,7 @@ repeats the same key, which the server turns into one operation.
 from __future__ import annotations
 
 import secrets
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from aiogram import F, Router
@@ -71,6 +72,10 @@ LABELS = {
     "reason": "Причина",
 }
 """Fields of a section row shown on the card, and their labels (`user_detail`)."""
+
+
+CardButtons = Callable[[AdminHost, dict[str, Any], str], Awaitable[list]]
+"""Rows an action adds to the user card: `(host, bot_user_detail result, target)`."""
 
 
 def identity(item: dict[str, Any]) -> str:
@@ -192,11 +197,10 @@ def card_lines(result: dict[str, Any], selected: str | None) -> list[Html]:
     return lines
 
 
-def register(router: Router, console: Any, extra_buttons=None) -> None:
+def register(router: Router, console: Any, extras: Sequence[CardButtons] = ()) -> None:
     """Users, the card, invitees and the message to a user on the admin router.
 
-    `extra_buttons(host, result, target)` adds the rows of later actions (gift, moderation)
-    to the card.
+    Each of `extras` gives the card rows of a later action (the gift, moderation).
     """
 
     async def allowed(host: AdminHost, capability: str, *, keep_input: bool = False) -> bool:
@@ -258,8 +262,8 @@ def register(router: Router, console: Any, extra_buttons=None) -> None:
         ]
         if "referral" in result:
             rows.append([host.button("Приглашённые", INVITEES, icon="invitees", target=target)])
-        if extra_buttons is not None:
-            rows += await extra_buttons(host, result, target)
+        for extra in extras:
+            rows += await extra(host, result, target)
         if await host.allowed("messages_write"):
             rows.append(
                 [host.button("Сообщение пользователю", MESSAGE, icon="message", target=target)]
