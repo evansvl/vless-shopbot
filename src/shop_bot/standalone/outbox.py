@@ -654,19 +654,12 @@ def _record_failed(session: Session, row: Job, at: datetime) -> None:
     )
 
 
-def announced_in(session: Session, subject_id: str) -> bool:
-    """Whether an `operations_attention` owner event about `subject_id` is in the outbox."""
-    found = session.scalar(
-        select(Job.id)
-        .where(
-            Job.kind == KIND,
-            Job.payload["to"].as_string() == "owner",
-            Job.payload["event"]["kind"].as_string() == "operations_attention",
-            Job.payload["event"]["subject_id"].as_string() == subject_id,
-        )
-        .limit(1)
+def announced_in(session: Session, request_key: str) -> bool:
+    """Whether an owner message queued with exactly `request_key` is in the outbox."""
+    row = session.scalar(
+        select(Job).where(Job.kind == KIND, Job.key == "outbox:owner:" + digest(request_key))
     )
-    return found is not None
+    return row is not None and row.payload.get("request_key") == request_key
 
 
 def _record_expired(session: Session, counts: dict[str, int], at: datetime) -> None:

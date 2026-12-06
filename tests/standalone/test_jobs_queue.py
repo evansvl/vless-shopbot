@@ -521,3 +521,55 @@ async def test_a_failed_owner_message_alerts_through_the_monitor(ctx, staff):
     [body] = alerts(ctx)
     assert "Записей, требующих внимания: 2." in body  # the failed job and the failed message
     assert monitor.notify_owner() == 0
+
+
+# Review of 97343cd: the mark needs this job's own give-up message, by its exact key
+
+
+class _Down:
+    async def to_owner(self, s, event, request_key):
+        raise TemporaryFailure("database down")
+
+
+async def test_an_earlier_scan_message_does_not_hide_a_later_refund_give_up(ctx, staff):
+    from shop_bot.standalone import outbox
+
+    port = jobs.make(ctx)
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan"))
+    assert await port.run_due(gave_up(ctx, outbox.make(ctx))) == 0
+    await port.schedule(SCOPE, request(ctx, kind="stars_refund"))
+    assert await port.run_due(gave_up(ctx, _Down())) == 0
+
+    monitor = OperationalMonitor(ctx.db, staff.config)
+    assert monitor.notify_owner() == 1  # the refund, the scan was told through the outbox
+    assert len(owner_rows(ctx)) == 1
+
+
+async def test_a_job_that_failed_otherwise_is_not_marked_by_an_earlier_give_up(ctx, staff):
+    from shop_bot.standalone import outbox
+
+    port = jobs.make(ctx)
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan"))
+    assert await port.run_due(gave_up(ctx, outbox.make(ctx))) == 0
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan", after=timedelta(seconds=-1)))
+
+    async def broken(job):
+        raise ValueError("a bug, not a give-up")
+
+    assert await port.run_due(broken) == 0
+    monitor = OperationalMonitor(ctx.db, staff.config)
+    assert monitor.notify_owner() == 1
+
+
+@pytest.mark.parametrize(("told", "silent"), [("p1", "p10"), ("p10", "p1"), ("p1", "xp1")])
+async def test_a_payment_id_that_contains_another_is_not_marked_by_it(ctx, staff, told, silent):
+    from shop_bot.standalone import outbox
+
+    port = jobs.make(ctx)
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan", payment=told))
+    assert await port.run_due(gave_up(ctx, outbox.make(ctx))) == 0
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan", payment=silent))
+    assert await port.run_due(gave_up(ctx, _Down())) == 0
+
+    monitor = OperationalMonitor(ctx.db, staff.config)
+    assert monitor.notify_owner() == 1

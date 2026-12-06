@@ -199,12 +199,18 @@ JOB_LABELS = {
 def record_failed_job(session: Session, row: Job, at: datetime) -> OperationRecord:
     """A failed job of `JOB_KINDS` as a `job` record of the operations queue."""
     payload = row.payload if isinstance(row.payload, dict) else {}
-    from .outbox import announced_in
+    from vless_shopbot_core.jobs import UnconfirmedStarsPayment, unconfirmed_key
 
-    # The core already told the owner about this payment through the outbox (`_give_up`):
-    # the record stays in the queue, the monitor does not alert about it again (row 3.7).
-    announced = bool(payload.get("payment_id")) and announced_in(
-        session, f"payment:{payload['payment_id']}"
+    from .outbox import announced_in
+    from .support import BOT_ID
+
+    # The core already told the owner about this very job through the outbox (`_give_up`):
+    # the record stays in the queue, the monitor does not alert about it again (row 3.7). Only
+    # this job's give-up counts, found by the core's exact key: same kind, same payment.
+    announced = (
+        row.last_error == UnconfirmedStarsPayment.__name__
+        and bool(payload.get("payment_id"))
+        and announced_in(session, unconfirmed_key(BOT_ID, row.kind, str(payload["payment_id"])))
     )
     return put_operation(
         session,

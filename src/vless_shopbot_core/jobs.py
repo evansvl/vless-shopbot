@@ -28,7 +28,7 @@ from .errors import DomainError, TemporaryFailure
 from .models import JobRequest, OwnerEvent, ShopScope
 from .ports import Backends
 
-__all__ = ["UnconfirmedStarsPayment", "run_job"]
+__all__ = ["UnconfirmedStarsPayment", "run_job", "unconfirmed_key"]
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +84,15 @@ async def _scan(backends: Backends, s: ShopScope, job: JobRequest) -> None:
     await _give_up(backends, s, job, _UNPAID)
 
 
+def unconfirmed_key(bot_id: str, kind: str, payment_id: str) -> str:
+    """The outbox `request_key` of the owner's message when a stars job of `kind` gives up.
+
+    One message per bot, job kind and payment; standalone looks it up by this exact key to
+    know that the owner was told about this very job (row 3.7).
+    """
+    return f"stars:{bot_id}:{kind}:unconfirmed:{payment_id}"
+
+
 async def _give_up(backends: Backends, s: ShopScope, job: JobRequest, what: str) -> None:
     """Alerts the owner once per job kind and payment, then fails the job."""
     event = OwnerEvent(
@@ -96,7 +105,7 @@ async def _give_up(backends: Backends, s: ShopScope, job: JobRequest, what: str)
             ("Что сделать", "Проверьте платёж в Telegram и в карточке пользователя."),
         ),
     )
-    key = f"stars:{s.bot_id}:{job.kind}:unconfirmed:{job.payment_id}"
+    key = unconfirmed_key(s.bot_id, job.kind, job.payment_id)
     try:
         await backends.outbox.to_owner(s, event, key)
     except Exception as failure:
