@@ -2,7 +2,11 @@
 
 The records are the engine's own: a `retention:<id>` state with its `subscription_cleanup` job,
 as `RetentionService._save` keeps it, and a `credential_rotate` job, as
-`CustomerOperations.rotate_credentials` queues it. The ports must read them back.
+`CustomerOperations.rotate_credentials` queues it. "archived" is the archive marker
+`archive:<id>` alone, as `archive_absence_in` writes it once the panel user is gone, with the
+done cleanup job as its proof and the panel registration it checks; no retention row (review of
+7f730a9, F1). A live store shop keeps the retention row in phase archived, the other shape. The
+ports must read both back.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from sunrise_infrastructure.retention import (
     RetentionState,
     UUIDBinding,
 )
+from sunrise_infrastructure.subscription_archive import ArchiveState
 
 if TYPE_CHECKING:
     from ..harness import Shop
@@ -48,7 +53,7 @@ def hold(shop: Shop, subscription_id: str, phase: str) -> None:
             subscription_id=subscription_id,
             owner_id=str(sub.account_id),
             environment=sub.environment,
-            panel_host="panel.example.test",
+            panel_host=PANEL_HOST,
             **_binding(sub),
             target_version=sub.version,
             expires_at=expires.isoformat(),
@@ -61,6 +66,58 @@ def hold(shop: Shop, subscription_id: str, phase: str) -> None:
         )
         job.payload = state.model_dump()
         session.add(Setting(key="retention:" + subscription_id, value=state.model_dump()))
+
+
+PANEL_HOST = "panel.example.test"
+
+
+def archive(shop: Shop, subscription_id: str) -> None:
+    """The archive marker of a local test subscription the expiry cleanup deleted from the
+    panel: its test panel registration, the done cleanup job as the proof and the marker."""
+    moment = shop.ctx.clock.now()
+    with shop.ctx.transaction() as session:
+        sub = session.get(Subscription, subscription_id)
+        assert sub is not None, f"no subscription {subscription_id}"
+        assert sub.environment != "live", "a live archive needs the production identity proof"
+        key = "panel_test:" + subscription_id
+        assert session.get(Setting, key) is None, "the harness registers no test identity"
+        binding = _binding(sub)
+        proof = {
+            "contract": binding["contract"],
+            "panel_host": PANEL_HOST,
+            "origin": "new_test_identity",
+            "binding": binding["binding"].model_dump(),
+            "account_id": str(sub.account_id),
+        }
+        session.add(Setting(key=key, value=proof))
+        job = Job(
+            key=f"subscription-cleanup:{subscription_id}:{sub.version}",
+            kind="subscription_cleanup",
+            account_id=sub.account_id,
+            payload={
+                "phase": "archived",
+                "attempted_at": (moment - timedelta(hours=1)).isoformat(),
+            },
+            state="done",
+            attempts=1,
+        )
+        session.add(job)
+        session.flush()
+        state = ArchiveState(
+            subscription_id=subscription_id,
+            owner_id=str(sub.account_id),
+            environment=sub.environment,
+            panel_host=proof["panel_host"],
+            **binding,
+            subscription_version=sub.version,
+            reason="expiry_cleanup",
+            proof_id=job.id,
+            deleted_at=moment.isoformat(),
+            tariff_name="Example",
+            subscription_name=sub.name or "Example",
+            device_limit=sub.devices_limit or 1,
+        )
+        session.add(Setting(key="archive:" + subscription_id, value=state.model_dump()))
 
 
 def rotate(shop: Shop, subscription_id: str, state: str) -> None:
@@ -108,9 +165,21 @@ def _binding(sub: Subscription) -> dict:
     }
 
 
+def _live(shop: Shop, subscription_id: str) -> bool:
+    with shop.ctx.transaction() as session:
+        sub = session.get(Subscription, subscription_id)
+        assert sub is not None, f"no subscription {subscription_id}"
+        return sub.environment == "live"
+
+
 async def hold_subscription(shop: Shop, subscription_id: str, state: str) -> None:
     assert state in STATES, state
-    await shop.ctx.run(hold, shop, subscription_id, state)
+    # A live store shop has no production admission to prove an archive marker against: it
+    # keeps the other engine shape of "archived", the retention row in phase archived.
+    if state == "archived" and not await shop.ctx.run(_live, shop, subscription_id):
+        await shop.ctx.run(archive, shop, subscription_id)
+    else:
+        await shop.ctx.run(hold, shop, subscription_id, state)
 
 
 async def open_rotation(shop: Shop, subscription_id: str, review: bool) -> None:

@@ -720,3 +720,48 @@ def test_work_runs_exactly_the_groups_of_the_table(monkeypatch):
     monkeypatch.setattr(broadcasts, "BroadcastService", Quiet)
     rt = _runtime(_commerce([], "c"), SimpleNamespace(recover=lambda: None))
     assert [name for name, _ in rt.WORK_GROUPS] == list(rt.groups())
+
+
+async def test_work_uses_a_reload_on_its_next_round(monkeypatch):
+    """`work()` itself, not only `tick` (review of 7f730a9, F2): after `Runtime.reload` swaps
+    Commerce and Payments under the write lock, every later round of every group uses them."""
+    from sunrise_infrastructure import broadcasts, scheduler
+
+    class Quiet:
+        def __init__(self, *args):
+            pass
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    monkeypatch.setattr(scheduler, "Scheduler", Quiet)
+    monkeypatch.setattr(broadcasts, "BroadcastService", Quiet)
+    calls = []
+    rt = _runtime(
+        _commerce(calls, "old"), SimpleNamespace(recover=lambda: calls.append("old.recover"))
+    )
+    rt.WORK_GROUPS = (("payments", 0), ("retention", 0))
+
+    async def seen(*names):
+        for _ in range(500):
+            if all(name in calls for name in names):
+                return
+            await asyncio.sleep(0.01)
+        pytest.fail(f"work() never ran {names}: {calls[-6:]}")
+
+    def reload():
+        with rt.lock.write():
+            rt.commerce = _commerce(calls, "new")
+            rt.payments = SimpleNamespace(recover=lambda: calls.append("new.recover"))
+            calls.append("reload")
+
+    worker = asyncio.create_task(rt.work())
+    try:
+        await seen("old.recover", "old.retention")
+        await asyncio.to_thread(reload)
+        await seen("new.recover", "new.retention")
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+    after = calls[calls.index("reload") :]
+    assert not [call for call in after if call.startswith("old.")], after
