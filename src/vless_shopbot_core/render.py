@@ -74,13 +74,22 @@ def order_message(
     shows the text key `paid` (`order_paid_ready` by default, `order_paid_pending` while the
     access is prepared) instead of the summary, or `paid_text` when the caller rendered it (a
     topup: «Баланс пополнен на N»). Navigation rows are the caller's.
+
+    A payment the backend sent to review (row 3.8) offers nothing to pay in any status: a
+    recorded one says `order_paid_review` whatever the caller passed, another one
+    `order_payment_review` under its summary, without the link, the check or the invoice line.
     """
     expired = payment.expires_at is not None and now >= payment.expires_at
-    url = payment.confirmation_url if payment.status == "pending" and not expired else None
-    if payment.status == "succeeded":
+    open_ = payment.status == "pending" and not expired and not payment.review
+    url = payment.confirmation_url if open_ else None
+    if payment.status == "succeeded" and payment.review:
+        parts = [texts("order_paid_review")]
+    elif payment.status == "succeeded":
         parts = [paid_text if paid_text is not None else texts(paid or "order_paid_ready")]
     else:
         parts = [_summary(texts, payment, expired)]
+        if payment.review:
+            parts.append(texts("order_payment_review"))
     if legal is not None:
         parts += [
             f'<a href="{html_escape(legal.terms.url)}">{html_escape(texts("button_terms"))}</a>',
@@ -96,7 +105,7 @@ def order_message(
         check = stable_callback(CHECK_PAYMENT, payment.id)
         check_label = label("check_payment", texts("button_check_payment"))
         rows.append([Button(check_label, callback_data=check)])
-    elif payment.status == "pending" and not expired:
+    elif open_:
         if payment.method == "stars":
             parts.append(texts("stars_invoice", stars=payment.amount_stars))
         elif payment.method == "merchant":

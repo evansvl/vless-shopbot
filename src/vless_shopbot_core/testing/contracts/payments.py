@@ -172,6 +172,24 @@ async def for_payer_finds_only_the_payers_payment(h: Harness) -> None:
 
 
 @contract("Payments")
+async def a_paid_order_sent_to_review_reads_back_on_review(h: Harness) -> None:
+    """`Payment.review` (row 3.8): a paid order the backend sends to review reads back paid and
+    on review, with no link to pay; one never sent there reads back without review. The core
+    then offers nothing to pay and says «нужна проверка» (review of 578503e)."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    assert c.tg_user_id is not None
+    payment, _ = await buy(h, s, c)
+    before = await b.payments.for_payer(s, payment.id, c.tg_user_id)
+    assert before is not None and before.status == "succeeded" and not before.review
+    await h.review_payment(s, payment.id)
+    found = await b.payments.for_payer(s, payment.id, c.tg_user_id)
+    assert found is not None and (found.status, found.review) == ("succeeded", True), found
+    assert found.confirmation_url is None
+
+
+@contract("Payments")
 async def settle_extends_exactly_once(h: Harness) -> None:
     s = await h.new_shop()
     b = h.backends(s)

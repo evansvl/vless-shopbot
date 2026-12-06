@@ -107,7 +107,9 @@ async def present(ctx: UpdateContext, query: CallbackQuery, payment: Payment) ->
     payment = await _with_link(ctx, query, payment)
     legal = await ctx.backends.legal.current(ctx.scope)
     await show_order(ctx, payment, legal)
-    if payment.method == "stars" and payment.status == "pending" and not _expired(ctx, payment):
+    if payment.method != "stars" or payment.status != "pending" or _expired(ctx, payment):
+        return
+    if not payment.review:  # nothing to pay while on review (row 3.8)
         await _invoice_once(ctx, payment, legal)
 
 
@@ -128,12 +130,12 @@ async def show_order(
     settlement: Settlement | None = None,
 ) -> None:
     paid = paid_text = None
-    if payment.status == "succeeded" and payment.review:
-        paid = "order_paid_review"  # a topup too: received, not credited yet (row 3.8)
-    elif payment.status == "succeeded" and payment.kind == "topup":
-        paid_text = await _topup_paid(ctx, payment)
-    elif payment.status == "succeeded":
-        paid = await _paid_state(ctx, payment, settlement)
+    # On review `order_message` says so itself, a topup too: received, not credited (row 3.8).
+    if payment.status == "succeeded" and not payment.review:
+        if payment.kind == "topup":
+            paid_text = await _topup_paid(ctx, payment)
+        else:
+            paid = await _paid_state(ctx, payment, settlement)
     timezone = ctx.settings.appearance.timezone
     order = order_message(
         ctx.texts, timezone, payment, legal, now=ctx.now(), paid=paid, paid_text=paid_text
@@ -145,6 +147,8 @@ async def _with_link(ctx: UpdateContext, query: CallbackQuery, payment: Payment)
     """A pending link payment with the provider's link; the link may come later (spec 4.5)."""
     if payment.method != "merchant" or payment.status != "pending" or _expired(ctx, payment):
         return payment
+    if payment.review:
+        return payment  # no link to pay while on review (row 3.8)
     message = query.message
     notice = MessageRef(chat_id=message.chat.id, message_id=message.message_id) if message else None
     if notice is None:

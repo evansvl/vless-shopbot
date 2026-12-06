@@ -85,6 +85,11 @@ class Harness(Protocol):
         """The next call of the port method raises `TemporaryFailure` before writing anything."""
         ...
 
+    async def review_payment(self, s: ShopScope, payment_id: str) -> None:
+        """The backend sends the paid order of this payment to the owner's review, as it
+        records it itself (row 3.8)."""
+        ...
+
     async def panel_fault(self, s: ShopScope, fault: str | None) -> None:
         """The panel cannot be reached (`down`) or answers what cannot be verified (`review`)
         until `None` restores it (row 3.8)."""

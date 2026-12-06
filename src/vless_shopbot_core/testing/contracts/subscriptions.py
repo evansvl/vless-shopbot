@@ -15,7 +15,8 @@ from ...errors import (
     TemporaryFailure,
     TermsRequired,
 )
-from ...models import Promo, ShopScope, Subscription
+from ...models import Promo, QuoteRequest, ShopScope, Subscription
+from ...ports import Backends
 from ._support import (
     buy,
     capability,
@@ -167,6 +168,21 @@ async def _bound_trial(h: Harness, s: ShopScope) -> tuple[str, Subscription]:
     return c.id, trial
 
 
+async def _change_requests(
+    b: Backends, s: ShopScope, customer_id: str, subscription: Subscription
+) -> list[QuoteRequest]:
+    """A tariff change to every other tariff of the shop and one extra device (review of
+    578503e): the quotes an older card's buttons would ask for."""
+    tariffs = await b.catalog.tariffs(s, customer_id, "new", None)
+    others = [t.id for t in tariffs if t.id != subscription.tariff_id]
+    changes = [
+        QuoteRequest(purpose="change", tariff_id=tariff, subscription_id=subscription.id)
+        for tariff in others or [subscription.tariff_id]
+    ]
+    extra = QuoteRequest(purpose="extra_devices", subscription_id=subscription.id, extra_devices=1)
+    return [*changes, extra]
+
+
 @contract("Subscriptions")
 async def held_subscription_offers_nothing(h: Harness) -> None:
     """A held or deleted subscription gives no link, no devices and no change (row 3.8).
@@ -192,6 +208,9 @@ async def held_subscription_offers_nothing(h: Harness) -> None:
             await b.subscriptions.request_new_link(s, cid, trial.id, key(s))
         with raises(*REFUSED):
             await renew_quote(b, s, cid, trial.id)
+        for request in await _change_requests(b, s, cid, trial):
+            with raises(*REFUSED):
+                await b.catalog.quote(s, cid, request)
         assert await h.sync_requests(s) == syncs, state
         assert await h.jobs(s) == jobs, state
 

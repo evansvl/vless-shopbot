@@ -49,8 +49,10 @@ __all__ = [
     "RENEW",
     "SECTION",
     "UPGRADE",
+    "refuse_held",
     "register",
     "show_card",
+    "show_if_held",
 ]
 
 SECTION = "subscriptions"
@@ -309,27 +311,24 @@ async def show_list(ctx: UpdateContext, *, show_all: bool = False) -> None:
         )
         await ctx.show(text, [[add], *await _claim_rows(ctx), nav_row(ctx)])
         return
-    now = ctx.now()
     names = _names(ctx, subscriptions)
     rows = [
-        [
-            ctx.button(
-                label(
-                    "subscription",
-                    texts(
-                        "subscription_button",
-                        name=names[subscription.id],
-                        days_left=days_left(now, subscription.expires_at),
-                    ),
-                ),
-                CARD,
-                sid=subscription.id,
-            )
-        ]
-        for subscription in subscriptions
+        [ctx.button(label("subscription", _list_label(ctx, names, s)), CARD, sid=s.id)]
+        for s in subscriptions
     ]
     text = card("subscription_heading", texts("subscriptions_title"), texts("subscriptions_choose"))
     await ctx.show(text, [*rows, nav_row(ctx)])
+
+
+def _list_label(ctx: UpdateContext, names: dict[str, str], subscription: Subscription) -> str:
+    """The days left, or the state of a held subscription (row 3.8): its days do not count."""
+    name = names[subscription.id]
+    if not _held(subscription):
+        left = days_left(ctx.now(), subscription.expires_at)
+        return ctx.texts("subscription_button", name=name, days_left=left)
+    archived = subscription.retention == "archived"
+    state = ctx.texts("subscription_state_archived" if archived else "subscription_state_review")
+    return ctx.texts("subscription_button_held", name=name, status=state)
 
 
 async def show_card(ctx: UpdateContext, subscription: Subscription) -> None:
@@ -536,11 +535,26 @@ def _rotation_line(ctx: UpdateContext, subscription: Subscription) -> str:
     )
 
 
+def refuse_held(ctx: UpdateContext, subscription: Subscription) -> Subscription:
+    """Refuses any change of a held subscription before a port is asked (row 3.8): a button
+    of an older screen, or an order started before the hold, must not reach the port."""
+    if _held(subscription):
+        raise Conflict(_plain(_retention_text(ctx, subscription)), "subscription_held")
+    return subscription
+
+
+async def show_if_held(ctx: UpdateContext, subscription: Subscription) -> bool:
+    """Shows the held card of a held subscription; False, and nothing shown, otherwise."""
+    if not _held(subscription):
+        return False
+    await _show_held_card(ctx, subscription)
+    return True
+
+
 def _changeable(ctx: UpdateContext, subscription: Subscription) -> Subscription:
     """Refuses an unlink or a link reset of a held subscription or during a reset, before the
     port is asked (row 3.8): a button of an older screen must not start one."""
-    if _held(subscription):
-        raise Conflict(_plain(_retention_text(ctx, subscription)), "subscription_held")
+    refuse_held(ctx, subscription)
     if _rotating(subscription):
         raise Conflict(_plain(ctx.texts("rotation_in_progress")), "credential_rotation_pending")
     return subscription

@@ -210,14 +210,27 @@ class _Start:
 
 
 def _expiry(ctx: UpdateContext, subscriptions: tuple[Subscription, ...]) -> str | None:
-    """«Подписка действует до …», or the nearest end and «ещё N» with several (spec 8.3)."""
+    """«Подписка действует до …», or the nearest end and «ещё N» with several (spec 8.3).
+
+    A held subscription (row 3.8: any retention but "none") is not active here; when only held
+    ones are left, the menu names their state, «На проверке» before «Архив».
+    """
     now = ctx.now()
+    held = [s for s in subscriptions if s.retention != "none"]
     active = sorted(
-        (s for s in subscriptions if s.status == "active" and s.expires_at > now),
+        (
+            s
+            for s in subscriptions
+            if s.status == "active" and s.expires_at > now and s.retention == "none"
+        ),
         key=lambda s: s.expires_at,
     )
     if not active:
-        return None
+        if not held:
+            return None
+        archived = all(s.retention == "archived" for s in held)
+        state = "subscription_state_archived" if archived else "subscription_state_review"
+        return ctx.texts("menu_held", status=ctx.texts(state))
     nearest = active[0].expires_at
     params = {"expires_at": moment(ctx, nearest), "days_left": days_left(now, nearest)}
     if len(active) == 1:

@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING
 import httpx
 from sqlalchemy import select
 
-from shop_bot.standalone.payments import StandalonePayments
-from sunrise_infrastructure.db import Setting
+from shop_bot.standalone.payments import REVIEW_STATES, StandalonePayments
+from sunrise_infrastructure.db import Order, Setting
 from vless_shopbot_core.testing.contracts import NotApplicable
 
 if TYPE_CHECKING:
@@ -154,6 +154,16 @@ async def provider_paid(shop: Shop, payment_id: str) -> None:
 async def provider_event(shop: Shop, payment_id: str, kind: str, ref: str, amount_kop: int) -> None:
     """A refund, dispute or won dispute (`kind`) reported by the provider, as its webhook would."""
     await ports(shop).provider_event(shop.scope, payment_id, kind, ref, amount_kop)
+
+
+async def review_payment(shop: Shop, payment_id: str) -> None:
+    """The engine sends the paid order to the owner (`reconciliation_required`, row 3.8)."""
+
+    def write() -> None:
+        with shop.ctx.transaction() as session:
+            session.get(Order, payment_id).status = REVIEW_STATES[0]
+
+    await shop.ctx.run(write)
 
 
 async def set_payer(shop: Shop, payment_id: str, tg_user_id: int) -> None:

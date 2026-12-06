@@ -246,6 +246,13 @@ _CATALOG = (
         "days_left",
         "n",
     ),
+    _html(
+        "menu_held",
+        "menu",
+        "Состояние в меню, когда все подписки удержаны",
+        "Состояние подписки: {status}. Подробности в разделе «Мои подписки».",
+        "status",
+    ),
     _button("button_catalog", "menu", "Кнопка каталога", "Каталог"),
     _button("button_trial", "menu", "Кнопка пробного периода", "Пробный период"),
     _button("button_subscriptions", "menu", "Кнопка подписок", "Мои подписки ({n})", "n"),
@@ -568,6 +575,13 @@ _CATALOG = (
         "Оплата получена. Подключение требует проверки. Повторно оплачивать не нужно; обратитесь "
         "в поддержку.",
     ),
+    _html(
+        "order_payment_review",
+        "order",
+        "Платёж на проверке",
+        "Платёж на проверке. Оплачивать заново не нужно: дождитесь решения или напишите в "
+        "поддержку.",
+    ),
     # Order states as the current bot names them; «Оплата возвращена» is new (row 3.5).
     _html("order_status_pending", "order", "Состояние: ждёт оплаты", "Ожидает оплаты"),
     _html("order_status_expired", "order", "Состояние: срок оплаты истёк", "Срок истёк"),
@@ -648,6 +662,14 @@ _CATALOG = (
         "{name} ({days_left})",
         "name",
         "days_left",
+    ),
+    _plain(
+        "subscription_button_held",
+        "subscriptions",
+        "Кнопка удержанной подписки",
+        "{name} ({status})",
+        "name",
+        "status",
     ),
     _button(
         "button_add_subscription", "subscriptions", "Кнопка новой подписки", "Добавить подписку"

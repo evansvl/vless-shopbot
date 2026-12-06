@@ -27,6 +27,7 @@ from sunrise_infrastructure.commerce import Commerce
 from sunrise_infrastructure.db import Job, Order, Setting
 from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from sunrise_infrastructure.retention import RetentionState, UUIDBinding
+from vless_shopbot_core.texts import TEXTS
 
 from .databases import Postgres
 from .screens.backend import StandaloneScreens
@@ -183,11 +184,14 @@ async def test_a_held_subscription_is_not_sold(world, path):
     db = world.harness.shop(world.scope).db
     await play(world, CARD)
     hold(db, LIMITED_SID, "pending")
-    # The buttons of the card drawn before the hold (4d: the held card has none of them).
-    steps = (("repeat", path[0]), *(("press", label) for label in path[1:]))
-    recorded = await play(world, steps, errors=True)
-    refusal = screens(recorded)[-1]["text"]
-    assert ERROR_TITLE in refusal and "требует проверки" in refusal, refusal
+    # The button of the card drawn before the hold (4d: the held card has none of them) leads
+    # to the held card at once (review of 578503e); the port's own refusal is the contract
+    # `held_subscription_offers_nothing`.
+    recorded = await play(world, (("repeat", path[0]),), errors=True)
+    shown = screens(recorded)[-1]
+    assert ERROR_TITLE not in shown["text"], shown["text"]
+    assert TEXTS["retention_pending"].default in shown["text"], shown["text"]
+    assert not any(label in str(shown["keyboard"]) for label in path[1:]), shown["keyboard"]
     assert orders(db) == 0
 
 

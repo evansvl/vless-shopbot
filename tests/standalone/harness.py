@@ -226,6 +226,9 @@ class StandaloneHarness:
     ) -> None:
         await payments.provider_event(self.shop(s), payment_id, kind, ref, amount_kop)
 
+    async def review_payment(self, s: ShopScope, payment_id: str) -> None:
+        await payments.review_payment(self.shop(s), payment_id)
+
     async def set_payer(self, s: ShopScope, payment_id: str, tg_user_id: int) -> None:
         await payments.set_payer(self.shop(s), payment_id, tg_user_id)
 

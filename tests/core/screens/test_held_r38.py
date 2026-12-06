@@ -211,6 +211,58 @@ async def test_an_old_connect_gives_no_link_and_no_qr(world, monkeypatch, hold):
     assert called == []
 
 
+STABLE = {
+    "renew": f"a:renew:{LIMITED_SID}",
+    "upgrade": f"a:upgrade:{LIMITED_SID}",
+    "downgrade": f"a:downgrade:{LIMITED_SID}",
+    "extra_devices": f"a:extra_devices:{LIMITED_SID}",
+    "reminder": f"notice:renew:{LIMITED_SID}",
+}
+
+
+@pytest.mark.parametrize("state", ["pending", "archived", "example-unknown"])
+@pytest.mark.parametrize("button", list(STABLE))
+async def test_old_purchase_buttons_of_a_held_subscription_show_the_held_card(
+    world, monkeypatch, state, button
+):
+    """The card's stable buttons and a reminder's «Продлить» (review of 578503e, item 1): a held
+    subscription gets its held card at once, not tariffs, periods and methods first."""
+    from .test_purchase import tap
+
+    await open_card(world)
+    set_subscription(world, retention=state)
+    called = forbid(world, monkeypatch, "tariffs", "quote")
+    await tap(world, STABLE[button])
+    text, labels = screen(world)
+    assert HELD_TEXT[state] in text and ERROR_TITLE not in text, text
+    assert labels[-2:] == NAV, labels
+    assert called == []
+
+
+async def test_a_purchase_started_before_the_hold_stops_at_the_next_step(world, monkeypatch):
+    """«Продлить» pressed, then the subscription is held: the next step refuses before a quote."""
+    await open_card(world)
+    await press(world, "Продлить")
+    _, labels = screen(world)
+    set_subscription(world, retention="review")
+    called = forbid(world, monkeypatch, "quote")
+    await press(world, labels[0], last_screen=False)
+    text, _ = screen(world)
+    assert ERROR_TITLE in text and HELD_TEXT["review"] in text, text
+    assert called == []
+
+
+@pytest.mark.parametrize("rotation", ["pending", "review"])
+async def test_a_link_rotation_does_not_block_a_renewal(world, rotation):
+    from .test_purchase import tap
+
+    await open_card(world)
+    set_subscription(world, rotation=rotation)
+    await tap(world, STABLE["renew"])
+    text = no_error(world)
+    assert IN_PROGRESS not in text and HELD_TEXT["review"] not in text, text
+
+
 # A paid order on review (§4.4)
 
 
@@ -311,3 +363,94 @@ async def test_a_topup_on_review_says_received_not_credited(memory_screens, monk
         assert REVIEW in text and "Баланс пополнен" not in text, text
     finally:
         await world.close()
+
+
+@pytest.mark.parametrize("method", ["stars", "merchant"])
+async def test_a_new_payment_on_review_gets_no_invoice_and_no_link(
+    memory_screens, monkeypatch, method
+):
+    """Review is restrictive before payment too (review of 578503e, item 2): no stars invoice
+    is sent, no provider link asked for, no «Оплатить»."""
+    from .test_payments import invoices
+    from .test_purchase import merchant
+
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await to_quote(world, "Звёзды Telegram" if method == "stars" else await merchant(world))
+        original = platform(world).open
+
+        async def open_on_review(*args, **kwargs):
+            return replace(await original(*args, **kwargs), review=True)
+
+        monkeypatch.setattr(platform(world), "open", open_on_review)
+        called = forbid(world, monkeypatch, "request_invoice", "claim_stars_invoice")
+        await press(world, "Создать заказ")
+        text, labels = screen(world)
+        assert TEXTS["order_payment_review"].default in text, text
+        assert not any("Оплатить" in label or "Проверить" in label for label in labels), labels
+        assert invoices(world) == [] and called == []
+    finally:
+        await world.close()
+
+
+# The main menu and the list (review of 578503e, item 3)
+
+
+def set_any(world: World, sid: str, **changes) -> None:
+    shop = platform(world).state(world.scope)
+    owner, sub = shop.subscriptions[sid]
+    shop.subscriptions[sid] = (owner, replace(sub, **changes))
+
+
+async def subscription_labels(world: World) -> list[str]:
+    from .test_info_promo import send
+
+    await send(world, "/subscriptions")
+    return screen(world)[1]
+
+
+@pytest.mark.parametrize(("state", "shown"), [("archived", "Архив"), ("pending", "На проверке")])
+async def test_the_list_shows_a_held_subscription_by_its_state_not_its_days(world, state, shown):
+    before = await subscription_labels(world)
+    set_any(world, LIMITED_SID, retention=state)
+    labels = await subscription_labels(world)
+    [held] = [label for label in labels if "Стандартный" in label]
+    assert held.endswith(f"({shown})"), held
+    assert [label for label in labels if "Стандартный" not in label] == [
+        label for label in before if "Стандартный" not in label
+    ]
+
+
+async def menu_text(world: World) -> str:
+    from .test_info_promo import send
+
+    await send(world, "/start")
+    return no_error(world)
+
+
+async def test_the_menu_counts_only_subscriptions_that_are_not_held(world):
+    from .fixture import SECOND_SID
+
+    assert "Ещё подписок: 1" in await menu_text(world)
+    set_any(world, SECOND_SID, retention="archived")
+    text = await menu_text(world)
+    assert "Подписка действует до 15.01.2027" in text and "Ещё подписок" not in text, text
+
+
+@pytest.mark.parametrize(
+    ("states", "shown"),
+    [
+        (("archived", "archived"), "Архив"),
+        (("review", "review"), "На проверке"),
+        (("archived", "pending"), "На проверке"),  # one still on review: not «Архив»
+    ],
+    ids=["archived", "review", "mixed"],
+)
+async def test_a_menu_with_only_held_subscriptions_shows_their_state(world, states, shown):
+    from .fixture import SECOND_SID
+
+    set_any(world, LIMITED_SID, retention=states[0])
+    set_any(world, SECOND_SID, retention=states[1])
+    text = await menu_text(world)
+    assert "действует до" not in text, text
+    assert TEXTS["menu_held"].default.format(status=shown) in text, text

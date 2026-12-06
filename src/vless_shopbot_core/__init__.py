@@ -20,4 +20,5 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 # `open_rotation` with the contracts of a held subscription and an open rotation;
 # `PanelBackend.remove_devices` raises `TemporaryFailure` with the panel down and `Conflict` code
 # panel_review_required with its data on review, nothing sent (hook `panel_fault`).
+# A payment on review offers nothing to pay in any status (hook `review_payment`).
 PORTS_VERSION = "3.1"

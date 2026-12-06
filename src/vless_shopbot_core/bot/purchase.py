@@ -71,7 +71,15 @@ from ..money.stars import MAX_INVOICE_STARS
 from ..texts import html_escape
 from . import ScreenDeps
 from .info import rub, section
-from .subscriptions import CARD, DOWNGRADE, EXTRA_DEVICES, RENEW, UPGRADE
+from .subscriptions import (
+    CARD,
+    DOWNGRADE,
+    EXTRA_DEVICES,
+    RENEW,
+    UPGRADE,
+    refuse_held,
+    show_if_held,
+)
 from .support import contact_rows
 from .ui import card, label, moment, nav_row, plural
 
@@ -224,19 +232,26 @@ async def on_step(query: CallbackQuery, ctx: UpdateContext, action: Action) -> N
     await forward(ctx, Draft.of(action.data), action.name)
 
 
+# A held subscription (row 3.8) gets its held card from the stable buttons of an older card
+# or a reminder; a link rotation does not stop a purchase.
+
+
 async def on_renew(query: CallbackQuery, ctx: UpdateContext, subject: Subscription) -> None:
-    await forward(ctx, Draft("renew", sid=subject.id), TARIFFS)
+    if not await show_if_held(ctx, subject):
+        await forward(ctx, Draft("renew", sid=subject.id), TARIFFS)
 
 
 async def on_change(
     query: CallbackQuery, ctx: UpdateContext, action: Action, subject: Subscription
 ) -> None:
     direction = "up" if action.name == UPGRADE else "down"
-    await forward(ctx, Draft("change", sid=subject.id, direction=direction), TARIFFS)
+    if not await show_if_held(ctx, subject):
+        await forward(ctx, Draft("change", sid=subject.id, direction=direction), TARIFFS)
 
 
 async def on_extra_devices(query: CallbackQuery, ctx: UpdateContext, subject: Subscription) -> None:
-    await forward(ctx, Draft("extra_devices", sid=subject.id), DEVICE_COUNT)
+    if not await show_if_held(ctx, subject):
+        await forward(ctx, Draft("extra_devices", sid=subject.id), DEVICE_COUNT)
 
 
 class _Redeem:
@@ -932,13 +947,14 @@ def _customer_id(ctx: UpdateContext) -> str:
 
 
 async def _subscription(ctx: UpdateContext, draft: Draft) -> Subscription:
-    """The customer's subscription of the order; another customer's is `NotFound`."""
+    """The customer's subscription of the order; another customer's is `NotFound`, a held
+    one is refused (an order started before the hold, row 3.8)."""
     if draft.sid is None:
         raise NotFound()
     found = await ctx.backends.subscriptions.get(ctx.scope, _customer_id(ctx), draft.sid)
     if found is None:
         raise NotFound()
-    return found
+    return refuse_held(ctx, found)
 
 
 async def _tariffs(ctx: UpdateContext, draft: Draft) -> list[TariffGroup]:
