@@ -34,7 +34,7 @@ from aiogram.filters import Command
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from ..conversations import Action, Expecting, OnAction, OnStable
-from ..errors import Conflict, Forbidden, LimitReached, NotFound
+from ..errors import Conflict, Forbidden, LimitReached, NotFound, TemporaryFailure
 from ..middleware import UpdateContext
 from ..models import Button, Device, Subscription, SubscriptionExtras
 from ..texts import html_escape
@@ -197,6 +197,18 @@ async def on_revoke(query: CallbackQuery, ctx: UpdateContext, action: Action) ->
         # The owner's moderation ban (standalone), shown as the old bot showed it.
         text = card("error_heading", texts("error_title"), texts("devices_unlink_blocked"))
         await ctx.show(text, [nav_row(ctx, DEVICES, sid=subscription.id)])
+        return
+    except TemporaryFailure:
+        # The port sent nothing (ports.py). A repeat of the press minutes later would unlink
+        # behind the customer's back, so they are told and choose again (row 3.8).
+        text = card("error_heading", texts("error_title"), texts("devices_panel_unavailable"))
+        await ctx.show(text, [nav_row(ctx, DEVICES, sid=subscription.id)])
+        return
+    except Conflict as error:
+        if error.code != "panel_review_required":
+            raise
+        text = card("error_heading", texts("error_title"), texts("devices_unlink_review"))
+        await ctx.show(text, [*contact_rows(ctx), nav_row(ctx, DEVICES, sid=subscription.id)])
         return
     body = {"done": "revoke_done", "pending": "operation_pending", "review": "operation_review"}
     refresh = ctx.button(

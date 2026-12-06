@@ -5,7 +5,9 @@ test_v11_bot_features.py against the engine; here they run on the standalone por
 
 - a confirmed unlink or link reset queues once and writes nothing to the panel; the worker reads
   the panel user (and its devices) before every write, and the paid term stays as it was;
-- the panel down when the unlink is confirmed: nothing is queued, the customer is told so;
+- the panel down when the unlink is confirmed: nothing is queued, `TemporaryFailure` (the core
+  tells the customer, tests/core/screens/test_unlink_panel_r38.py); the panel's data on review:
+  nothing is queued, `Conflict` code panel_review_required (review of 7198499);
 - a device selection that changes between the bot's check and the engine's lock queues nothing;
 - the card's traffic is the panel's last report: an observed zero is zero, no report is unknown;
 - the card of a subscription whose tariff left the catalog offers no tariff change.
@@ -35,7 +37,7 @@ from sunrise_infrastructure.db import (
     StaffRole,
 )
 from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from vless_shopbot_core.errors import DomainError, NotFound
+from vless_shopbot_core.errors import Conflict, DomainError, NotFound, TemporaryFailure
 from vless_shopbot_core.models import TgUser
 from vless_shopbot_core.testing.contracts._support import customer, key
 
@@ -53,12 +55,17 @@ class WorkerPanel(DevicesPanel):
     def __init__(self) -> None:
         super().__init__()
         self.down = False
+        self.odd = False
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/api/")
         if self.down:
             self.calls.append((request.method, path, None))
             return httpx.Response(503)
+        if self.odd and request.method == "GET" and path.startswith("users/"):
+            # A panel user the engine cannot verify: reconcile reports panel_review_required.
+            self.calls.append((request.method, path, None))
+            return httpx.Response(200, json={"response": {"id": "example-not-a-user"}})
         if request.method == "POST" and path == "hwid/devices/delete":
             data = json.loads(request.content)
             self.calls.append((request.method, path, data))
@@ -193,11 +200,9 @@ async def test_panel_down_at_confirmation_submits_no_unlink(standalone_harness):
     s, shop, panel, commerce, b, c, trial, user_id = await _provisioned(standalone_harness)
     panel.down = True
     before = len(panel.calls)
-    with pytest.raises(DomainError) as refused:
+    # The port's temporary error (ports.py); the core shows `devices_panel_unavailable`.
+    with pytest.raises(TemporaryFailure):
         await b.panel.remove_devices(s, trial, HWIDS[:1], False, key(s))
-    assert "Панель временно недоступна" in refused.value.message
-    assert "Отвязка не отправлена" in refused.value.message
-    assert "одобр" not in refused.value.message.casefold()
     assert _writes(panel.calls[before:]) == []
     assert _jobs(shop, "device_revoke") == []
     assert _unlinks(shop) == 0
@@ -205,6 +210,19 @@ async def test_panel_down_at_confirmation_submits_no_unlink(standalone_harness):
     panel.down = False
     assert await b.panel.remove_devices(s, trial, HWIDS[:1], False, key(s)) == "pending"
     assert len(_jobs(shop, "device_revoke")) == 1
+
+
+async def test_panel_data_on_review_at_confirmation_submits_no_unlink(standalone_harness):
+    """Not an outage: `Conflict` code panel_review_required, nothing sent (review of 7198499)."""
+    s, shop, panel, commerce, b, c, trial, user_id = await _provisioned(standalone_harness)
+    panel.odd = True
+    before = len(panel.calls)
+    with pytest.raises(Conflict) as refused:
+        await b.panel.remove_devices(s, trial, HWIDS[:1], False, key(s))
+    assert refused.value.code == "panel_review_required"
+    assert _writes(panel.calls[before:]) == []
+    assert _jobs(shop, "device_revoke") == []
+    assert _unlinks(shop) == 0
 
 
 async def test_a_selection_changed_before_the_lock_queues_nothing(standalone_harness, monkeypatch):
@@ -303,3 +321,44 @@ async def test_card_of_a_retired_tariff_offers_no_tariff_change(standalone_postg
             await world.close()
     finally:
         backend.close()
+
+
+async def _direct(h):
+    """A contract shop: no panel provider, so an unlink deletes on the panel directly."""
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    trial = await b.subscriptions.start_trial(s, c.id, key(s))
+    await h.add_device(s, trial.id, HWIDS[0])
+    return s, h.shop(s), b, trial
+
+
+@pytest.mark.parametrize(
+    ("fault", "error", "code"),
+    [("down", TemporaryFailure, None), ("review", Conflict, "panel_review_required")],
+)
+async def test_a_direct_unlink_sends_nothing_to_a_panel_it_cannot_read(
+    standalone_harness, fault, error, code
+):
+    s, shop, b, trial = await _direct(standalone_harness)
+    await standalone_harness.panel_fault(s, fault)
+    before = len(shop.remnawave.calls)
+    with pytest.raises(error) as refused:
+        await b.panel.remove_devices(s, trial, HWIDS[:1], False, key(s))
+    assert getattr(refused.value, "code", None) == code
+    assert [c for c in shop.remnawave.calls[before:] if c[0] != "GET"] == []
+
+
+async def test_a_direct_unlink_the_panel_fails_after_sending_is_on_review(standalone_harness):
+    """The delete went out and the panel then failed: not «не отправлена», the outcome
+    "review" («Повторный запрос не отправляйте»)."""
+    s, shop, b, trial = await _direct(standalone_harness)
+    panel = shop.remnawave
+
+    def failing_delete(request: httpx.Request) -> httpx.Response:
+        answer = panel.handle(request)
+        return httpx.Response(503) if request.url.path.endswith("/delete") else answer
+
+    shop.ctx.panel_transport = httpx.MockTransport(failing_delete)
+    assert await b.panel.remove_devices(s, trial, HWIDS[:1], False, key(s)) == "review"
+    assert any(c[1].endswith("/delete") for c in panel.calls)

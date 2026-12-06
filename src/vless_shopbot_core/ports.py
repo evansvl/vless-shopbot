@@ -330,7 +330,7 @@ class PanelBackend(Protocol):
     async def remove_devices(
         self, s: S, subscription: Subscription, hwids: list[str], bulk: bool, request_key: str
     ) -> DeviceRemoval:
-        """Removes the devices («Отключить все»: `bulk`), done or queued; the owner's ban: `Forbidden` code device_unlink_blocked (план 3.3, spec 5.6)."""
+        """Removes the devices («Отключить все»: `bulk`), done or queued; the owner's ban: `Forbidden` code device_unlink_blocked; the panel down, nothing sent: `TemporaryFailure`; its data unverified: `Conflict` code panel_review_required if nothing was sent, else "review" (план 3.3, spec 5.6, row 3.8)."""
 
 
 @runtime_checkable

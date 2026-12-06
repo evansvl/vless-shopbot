@@ -145,6 +145,9 @@ class MemoryHarness:
     async def fail_next(self, s: ShopScope, method: str) -> None:
         self.platform.state(s).failures.add(method)
 
+    async def panel_fault(self, s: ShopScope, fault: str | None) -> None:
+        self.platform.state(s).panel_fault = fault
+
     async def provider_paid(self, s: ShopScope, payment_id: str) -> None:
         self.platform.state(s).provider_paid.add(payment_id)
 

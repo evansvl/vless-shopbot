@@ -13,6 +13,7 @@ from ...errors import (
     LimitReached,
     NotFound,
     SalesClosed,
+    TemporaryFailure,
     TermsRequired,
 )
 from ...models import (
@@ -36,6 +37,7 @@ from .state import ShopState
 
 CLAIM_ATTEMPTS = 5
 UNLINK_BLOCKED = "Отвязка устройств ограничена владельцем. Обратитесь в поддержку."
+PANEL_REVIEW = "Данные панели требуют проверки. Отвязка не отправлена."
 CLAIM_WINDOW = timedelta(days=1)
 
 
@@ -342,6 +344,11 @@ class SubscriptionPorts(Ledgers):
         self._check_not_held(self._own(shop, subscription.id))
         if owner in shop.unlink_blocked:
             raise Forbidden(UNLINK_BLOCKED, "device_unlink_blocked")
+        # Hosted checks the panel before it sends: nothing is sent either way (row 3.8).
+        if shop.panel_fault == "down":
+            raise TemporaryFailure("panel unavailable")
+        if shop.panel_fault == "review":
+            raise Conflict(PANEL_REVIEW, "panel_review_required")
         devices = shop.devices.get(subscription.id, [])
         shop.devices[subscription.id] = [d for d in devices if d.hwid not in hwids]
         return "done"

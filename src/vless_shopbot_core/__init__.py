@@ -17,5 +17,7 @@ Flask, SQLAlchemy, Redis, HTTP-клиенты и пакеты standalone (пла
 # refuses a request to details saved after the customer confirmed (payout_details_changed).
 # 3.1 (row 3.8): `Subscription.retention` and `rotation`, `Payment.review`: optional, read
 # fail-closed by the core; contract harness hooks `hold_states`, `hold_subscription` and
-# `open_rotation` with the contracts of a held subscription and an open rotation.
+# `open_rotation` with the contracts of a held subscription and an open rotation;
+# `PanelBackend.remove_devices` raises `TemporaryFailure` with the panel down and `Conflict` code
+# panel_review_required with its data on review, nothing sent (hook `panel_fault`).
 PORTS_VERSION = "3.1"

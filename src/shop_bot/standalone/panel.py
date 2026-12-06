@@ -120,6 +120,8 @@ UNKNOWN_DEVICE = "Устройство"
 HELD = "Удаление VPN-подписки требует проверки. Изменения этой подписки временно недоступны."
 """The refusal of an unlink of a held subscription (row 3.8); the core refuses it first."""
 UNLINK_BLOCKED = "Отвязка устройств ограничена владельцем. Обратитесь в поддержку."
+PANEL_REVIEW = "Данные панели требуют проверки. Отвязка не отправлена."
+"""`Conflict` panel_review_required of an unlink; the core shows `devices_unlink_review`."""
 """The refusal of `DeviceModeration.assert_unlink_allowed`, word for word."""
 """The name `RemnawaveV3._inventory` gives a device without model and platform."""
 
@@ -139,16 +141,6 @@ def _not_configured() -> DomainError:
 def _unverified() -> DomainError:
     return DomainError(
         "panel_unavailable", "Панель ответила неожиданно. Попробуйте позже.", 503, retryable=True
-    )
-
-
-def _panel_down() -> DomainError:
-    """An unlink confirmed while the panel cannot be read: nothing is sent (as the old bot)."""
-    return DomainError(
-        "panel_unavailable",
-        "Панель временно недоступна. Отвязка не отправлена, попробуйте позже.",
-        503,
-        retryable=True,
     )
 
 
@@ -408,7 +400,12 @@ class StandalonePanel:
         bulk: bool,
         request_key: str,
     ) -> DeviceRemoval:
-        """The engine's moderated revoke with a panel provider, else a direct delete (row 3.3)."""
+        """The engine's moderated revoke with a panel provider, else a direct delete (row 3.3).
+
+        A panel that cannot be read first gets nothing (as the old bot): `TemporaryFailure`
+        when it is down, `Conflict` panel_review_required when its data needs checking. A
+        failure once a delete may have gone out is the outcome "review" (ports.py).
+        """
         check_scope(self.ctx, s)
         target = await self._target(subscription)
         if target.held:
@@ -421,8 +418,15 @@ class StandalonePanel:
                 self._revoke, account_id, subscription.id, hwids, bulk, request_key
             )
         connection = await self._connection()
+        await self._readable(connection.devices, target.user_id)
         for hwid in hwids:
-            await self._panel(connection.delete_device, target.user_id, hwid)
+            try:
+                await self.ctx.run(connection.delete_device, target.user_id, hwid)
+            except (PanelUnavailable, PanelReview, ValueError) as error:
+                log.warning(
+                    "operation=device_delete result=review error_type=%s", type(error).__name__
+                )
+                return "review"
         return "done"
 
     # Internals, shared with row 2.5
@@ -471,8 +475,11 @@ class StandalonePanel:
         # The old screen refreshed the inventory first: `v5_devices` follow the panel. A panel
         # that cannot be read now gets no unlink chosen from the stored list.
         refreshed = commerce._refresh_panel(account_id, subscription_id)
-        if any(result.get("status") == "error" for result in refreshed.values()):
-            raise _panel_down()
+        failed = {r.get("error") for r in refreshed.values() if r.get("status") == "error"}
+        if "panel_unavailable" in failed:
+            raise TemporaryFailure("panel unavailable")
+        if failed:
+            raise Conflict(PANEL_REVIEW, "panel_review_required")
         with self.ctx.transaction() as session:
             rows = session.scalars(
                 select(DeviceRow).where(
@@ -538,6 +545,15 @@ class StandalonePanel:
         if cached is not None:
             cached[1].close()
         return connection
+
+    async def _readable(self, call: Any, *args: Any) -> Any:
+        """A panel read before an unlink: down is temporary, odd data a review (row 3.8)."""
+        try:
+            return await self.ctx.run(call, *args)
+        except PanelUnavailable as error:
+            raise TemporaryFailure("panel unavailable") from error
+        except (PanelReview, ValueError) as error:
+            raise Conflict(PANEL_REVIEW, "panel_review_required") from error
 
     async def _panel(self, call: Any, *args: Any) -> Any:
         """Runs a blocking panel call; outages are temporary, odd answers a domain error."""

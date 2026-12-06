@@ -118,6 +118,7 @@ class ShopState:
     jobs: list[JobRequest] = field(default_factory=list)
     syncs: list[str] = field(default_factory=list)
     failures: set[str] = field(default_factory=set)
+    panel_fault: str | None = None
     operations: dict[tuple[str, str], OperationRecord] = field(default_factory=dict)
     resolutions: list[ResolutionEntry] = field(default_factory=list)
 

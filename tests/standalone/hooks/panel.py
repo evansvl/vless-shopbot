@@ -36,6 +36,7 @@ class DevicePanel(RemoteServer):
         super().__init__()
         self.devices: dict[int, list[dict]] = {}
         self.fail_devices = False
+        self.odd_devices = False
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -45,6 +46,8 @@ class DevicePanel(RemoteServer):
         self.calls.append((request.method, path, data))
         if self.fail_devices:
             return httpx.Response(503, json={"message": "example outage"})
+        if self.odd_devices:
+            return httpx.Response(200, json={"response": {"devices": "example-not-a-list"}})
         if request.method == "GET":
             user_id = int(path.rsplit("/", 1)[-1])
         elif path == DEVICES_PATH + "delete":
@@ -108,6 +111,14 @@ async def add_device(shop: Shop, subscription_id: str, hwid: str) -> None:
 
     user_id = await shop.ctx.run(bind)
     panel.add_device(user_id, hwid)
+
+
+async def panel_fault(shop: Shop, fault: str | None) -> None:
+    """The fake panel's device endpoints answer 503 (`down`), data that fails the checks
+    (`review`) or normally (`None`)."""
+    panel = shop.remnawave
+    assert isinstance(panel, DevicePanel), "the panel seed replaces the fake panel"
+    panel.fail_devices, panel.odd_devices = fault == "down", fault == "review"
 
 
 async def sync_requests(shop: Shop) -> list[str]:

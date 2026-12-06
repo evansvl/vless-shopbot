@@ -424,3 +424,33 @@ async def devices_are_listed_and_removed(h: Harness) -> None:
     assert again in ("done", "pending")
     if outcome == "done":
         assert [d.hwid for d in await b.panel.devices(s, trial)] == ["example-hwid-2"]
+
+
+@contract("PanelBackend")
+async def an_unlink_the_panel_cannot_take_sends_nothing(h: Harness) -> None:
+    """The panel down: `TemporaryFailure` and nothing sent, so the core can say so (row 3.8).
+
+    The panel's data cannot be verified: `Conflict` code panel_review_required while nothing
+    was sent, or the outcome "review" once a request went out; never "done".
+    """
+    s = await h.new_shop()
+    b = h.backends(s)
+    c = await customer(h, s)
+    trial = await b.subscriptions.start_trial(s, c.id, key(s))
+    await h.add_device(s, trial.id, "example-hwid-1")
+    await h.add_device(s, trial.id, "example-hwid-2")
+    both = {"example-hwid-1", "example-hwid-2"}
+    await h.panel_fault(s, "down")
+    with raises(TemporaryFailure):
+        await b.panel.remove_devices(s, trial, ["example-hwid-1"], False, key(s))
+    await h.panel_fault(s, None)
+    assert {d.hwid for d in await b.panel.devices(s, trial)} == both
+    await h.panel_fault(s, "review")
+    try:
+        outcome = await b.panel.remove_devices(s, trial, ["example-hwid-1"], False, key(s))
+    except Conflict as refused:
+        assert refused.code == "panel_review_required", refused.code
+        await h.panel_fault(s, None)
+        assert {d.hwid for d in await b.panel.devices(s, trial)} == both
+    else:
+        assert outcome == "review", outcome

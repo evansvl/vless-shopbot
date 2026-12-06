@@ -238,6 +238,9 @@ class StandaloneHarness:
     async def sync_requests(self, s: ShopScope) -> list[str]:
         return await panel.sync_requests(self.shop(s))
 
+    async def panel_fault(self, s: ShopScope, fault: str | None) -> None:
+        await panel.panel_fault(self.shop(s), fault)
+
     async def sent(self, s: ShopScope) -> list[Sent]:
         return await outbox.sent(self.shop(s))
 
