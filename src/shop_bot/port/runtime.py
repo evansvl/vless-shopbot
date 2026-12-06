@@ -226,36 +226,9 @@ class Runtime:
         target.panel.squads = squads
 
     def _initialize_theme(self):
-        from shop_bot.bot.appearance import ICONS
-        from sunrise_bot.theme import ICONS as FALLBACKS
+        from shop_bot.standalone.theme_seed import seed_theme
 
-        aliases = {
-            "bonuses": "bonus",
-            "promo": "bonus",
-            "help": "help",
-            "history": "stats",
-            "main": "home",
-            "admin_stats": "stats",
-            "admin_referrals": "referrals",
-        }
-        icons = {
-            name: {
-                "custom_emoji_id": ICONS[aliases.get(name, name)],
-                "fallback": FALLBACKS.get(name, "🔹"),
-            }
-            for name in (*ICONS.keys(), *aliases.keys())
-            if aliases.get(name, name) in ICONS
-        }
-        with self.db.transaction() as session:
-            setting = session.get(Setting, "telegram_theme")
-            if setting is None:
-                session.add(Setting(key="telegram_theme", value={"icons": icons, "styles": {}}))
-                return
-            theme = setting.value if isinstance(setting.value, dict) else {}
-            configured = theme.get("icons") if isinstance(theme.get("icons"), dict) else {}
-            missing = {name: icon for name, icon in icons.items() if name not in configured}
-            if missing:
-                setting.value = {**theme, "icons": {**configured, **missing}}
+        seed_theme(self.db)
 
     def application_for(self, bot):
         from shop_bot.standalone.settings import live_channel

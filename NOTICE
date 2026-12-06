@@ -81,3 +81,9 @@ src/sunrise_bot before the old bot is removed:
   AdminDraft and the photo case on GuardedSession instead of BotApplication.
 - src/sunrise_infrastructure/retention_dry_run.py: _moscow() is
   moscow_datetime() from dates.py, the date format of the retention report.
+- src/shop_bot/standalone/theme_seed.py: the telegram_theme seed of
+  Runtime._initialize_theme with the fallback emoji of theme.py (ICONS).
+- tests/standalone/telegram_admin/shipap_calendar.py: admin_calendar.py (only the
+  header and formatting changed), the oracle of the calendar port; and
+  test_calendar_cases.py: the cases of shipap tests/bot/test_admin_calendar.py
+  run on the port.

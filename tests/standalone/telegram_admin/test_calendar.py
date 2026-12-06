@@ -9,7 +9,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from shop_bot.standalone.telegram_admin import calendar as new
-from sunrise_bot import admin_calendar as old
+
+from . import shipap_calendar as old
 
 
 def _old_keys(view):
@@ -33,7 +34,7 @@ def _new_keys(view):
     st.lists(st.integers(0, 60), max_size=12),
 )
 def test_the_port_matches_the_shipap_calendar_step_by_step(year, month, choices):
-    """Any path of presses gives the same state, keys and text as `sunrise_bot.admin_calendar`."""
+    """Any path of presses gives the same state, keys and text as shipap's (shipap_calendar.py)."""
     a, b = old.CalendarState(year, month), new.CalendarState(year, month)
     for choice in choices:
         old_view, new_view = old.render_calendar(a), new.render_calendar(b)

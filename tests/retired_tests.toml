@@ -8,96 +8,96 @@ note = "the refusal goes when the old snapshot test is deleted; the reference is
 
 # --- tests/port_reference/test_admin_calendar.py
 ["tests/port_reference/test_admin_calendar.py::test_calendar_uses_real_leap_years[2000-True]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_calendar_uses_real_leap_years[2000-True]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_calendar_uses_real_leap_years[2024-True]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_calendar_uses_real_leap_years[2024-True]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_calendar_uses_real_leap_years[2025-False]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_calendar_uses_real_leap_years[2025-False]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_calendar_uses_real_leap_years[2100-False]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_calendar_uses_real_leap_years[2100-False]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_current_month_rejects_naive_clock"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_current_month_rejects_naive_clock"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_current_month_uses_moscow_date_at_utc_month_boundary"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_current_month_uses_moscow_date_at_utc_month_boundary"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_future_days_are_selectable_and_render_uses_existing_unique_control_icons"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_future_days_are_selectable_and_controls_have_unique_existing_icons"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_invalid_transitions_are_rejected[select_day-1800-01-01]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_invalid_transitions_are_rejected[select_day-1800-01-01]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_invalid_transitions_are_rejected[select_day-2025-02-29]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_invalid_transitions_are_rejected[select_day-2025-02-29]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_invalid_transitions_are_rejected[select_month-13]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_invalid_transitions_are_rejected[select_month-13]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_invalid_transitions_are_rejected[select_year-2200]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_invalid_transitions_are_rejected[select_year-2200]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_invalid_transitions_are_rejected[unknown-None]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_invalid_transitions_are_rejected[unknown-None]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_month_navigation_preserves_cross_year_range"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_month_navigation_preserves_cross_year_range"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_month_selection_is_actionable_and_green_for_intersecting_span"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_month_selection_is_actionable_and_green_for_intersecting_span"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_month_year_views_have_year_and_page_navigation[next-months-expected0]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_month_year_views_have_year_and_page_navigation[next-months-expected0]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_month_year_views_have_year_and_page_navigation[next-years-expected2]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_month_year_views_have_year_and_page_navigation[next-years-expected2]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_month_year_views_have_year_and_page_navigation[previous-months-expected1]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_month_year_views_have_year_and_page_navigation[previous-months-expected1]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_month_year_views_have_year_and_page_navigation[previous-years-expected3]"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_month_year_views_have_year_and_page_navigation[previous-years-expected3]"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_navigation_stays_in_bounds"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_navigation_stays_in_bounds"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_single_date_requires_second_click_even_when_same_day"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_single_date_requires_second_click_even_when_same_day"]
+note = "the same case on telegram_admin.calendar (view.complete instead of an «apply» key)"
 
 ["tests/port_reference/test_admin_calendar.py::test_third_click_starts_new_range_and_clear_resets_selection"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_third_click_starts_new_range_and_clear_resets_selection"]
+note = "the same case on telegram_admin.calendar"
 
 ["tests/port_reference/test_admin_calendar.py::test_two_dates_include_every_day_and_swap_backwards_selection"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_two_dates_include_every_day_and_swap_backwards_selection"]
+note = "the same case on telegram_admin.calendar (view.complete instead of an «apply» key)"
 
 ["tests/port_reference/test_admin_calendar.py::test_year_selection_is_actionable_and_green_for_intersecting_span"]
-gap = "3"
-note = "calendar oracle: port this case to test_calendar.py on telegram_admin.calendar (oracle imports old module)"
+replaced_by = ["tests/standalone/telegram_admin/test_calendar_cases.py::test_year_selection_is_actionable_and_green_for_intersecting_span"]
+note = "the same case on telegram_admin.calendar"
 
 # --- tests/port_reference/test_admin_dispatcher.py
 ["tests/port_reference/test_admin_dispatcher.py::test_shared_admin_menu_statistics_and_calendar_survive_real_dispatcher"]
