@@ -254,7 +254,7 @@ async def test_is_admin_refuses_a_group_chat_by_itself():
 
     from shop_bot.standalone.telegram_admin.access import IsAdmin
 
-    async def read():
+    async def read(ctx=None):
         return frozenset({OWNER})
 
     ctx = SimpleNamespace(user=SimpleNamespace(id=OWNER), customer=SimpleNamespace(id="1"))
@@ -275,3 +275,78 @@ async def test_is_admin_refuses_a_group_chat_by_itself():
         }
     )
     assert await guard(inline, ctx=ctx) is False
+
+
+async def test_is_admin_accepts_an_old_button_in_the_admins_own_private_chat():
+    """Review of 010d612: a button under a message Telegram no longer gives (date 0)."""
+    from types import SimpleNamespace
+
+    from aiogram.types import CallbackQuery, InaccessibleMessage
+
+    from shop_bot.standalone.telegram_admin.access import IsAdmin
+
+    async def read(ctx=None):
+        return frozenset({OWNER})
+
+    ctx = SimpleNamespace(user=SimpleNamespace(id=OWNER), customer=SimpleNamespace(id="1"))
+    guard = IsAdmin(read)
+
+    def old(chat):
+        query = CallbackQuery.model_validate(
+            {
+                "id": "cb",
+                "from": {"id": OWNER, "is_bot": False, "first_name": "Пример"},
+                "chat_instance": "ci",
+                "data": "a:adm.menu",
+                "message": {"chat": chat, "message_id": 7, "date": 0},
+            }
+        )
+        assert isinstance(query.message, InaccessibleMessage)
+        return query
+
+    assert await guard(old({"id": OWNER, "type": "private"}), ctx=ctx) is True
+    assert await guard(old({"id": SECOND, "type": "private"}), ctx=ctx) is False
+    group = {"id": -100500, "type": "group", "title": "Example group"}
+    assert await guard(old(group), ctx=ctx) is False
+
+
+async def test_the_admin_list_is_read_once_per_update(running_installation, monkeypatch):
+    """Review of 010d612: the filter, the gate and the menu share one reading per update."""
+    from shop_bot.standalone import settings as standalone_settings
+
+    real, reads = standalone_settings.current_admin_ids, []
+
+    def counted(*args, **kwargs):
+        # The reads of the core bot (`admin_ids`), not those of `BotAdmin.authorize_admin`.
+        if len(args) == 2 and args[1] is world.env:
+            reads.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(standalone_settings, "current_admin_ids", counted)
+    world = Admin(running_installation, monkeypatch)
+    try:
+        per_update = []
+
+        async def feed(update):
+            before = len(reads)
+            await world.feed(update)
+            per_update.append(len(reads) - before)
+
+        await feed(message("/start", OWNER))  # the menu
+        await feed(press(world.button("Админ-панель"), OWNER))  # the filter
+        await feed(press(world.button("Главное меню"), OWNER))  # the filter, then the menu
+        assert world.screens()[-1].text.startswith("<b>")
+        assert world.console.calls == ["capabilities"]
+        assert per_update == [1, 1, 1]
+    finally:
+        await world.close()
+
+
+async def test_the_admin_router_has_no_unguarded_message_handlers():
+    """The router guards callbacks only; a message handler must bring the `IsAdmin` filter back."""
+    from shop_bot.standalone.telegram_admin.router import admin_router
+
+    async def read(ctx=None):
+        return frozenset()
+
+    assert admin_router(None, read).message.handlers == []

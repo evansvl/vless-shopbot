@@ -45,9 +45,9 @@ def register_menu(router: Router, deps: ScreenDeps) -> None:
 def admin_router(console: Any, read: AdminIds) -> Router:
     """Admin screens over `BotAdmin`, only for users in the admin list now."""
     router = Router(name="standalone.admin")
-    guard = IsAdmin(read)
-    router.message.filter(guard)
-    router.callback_query.filter(guard)
+    # Callbacks only for now. A message handler must add `router.message.filter(IsAdmin(read))`:
+    # a filter without handlers would read the admin list for every message (review of 010d612).
+    router.callback_query.filter(IsAdmin(read))
 
     async def show_menu(query: CallbackQuery, ctx: UpdateContext) -> None:
         assert ctx.customer is not None  # IsAdmin
