@@ -400,3 +400,165 @@ async def test_the_core_app_runs_due_jobs_and_records_a_kept_stars_payment(stand
         assert await standalone_harness.jobs(scope) == []
     finally:
         await application.app.close()
+
+
+# --- the session guard lets the core's own Telegram calls through (row 3.7, commit 0) ----------
+
+
+class _MemberTransport(FakeSession):
+    """`FakeSession` that answers `getChatMember` (left the channel) and `deleteMessage`."""
+
+    async def make_request(self, bot, method, timeout=None):
+        from aiogram.methods import DeleteMessage, GetChatMember, SendInvoice
+        from aiogram.types import ChatMemberLeft, User
+
+        if isinstance(method, GetChatMember):
+            self.calls.append(method)
+            return ChatMemberLeft(user=User(id=method.user_id, is_bot=False, first_name="Пример"))
+        if isinstance(method, DeleteMessage):
+            self.calls.append(method)
+            return True
+        if isinstance(method, SendInvoice):
+            self.calls.append(method)
+            return Message.model_validate(
+                {
+                    "message_id": 9,
+                    "date": 1791384304,
+                    "chat": {"id": method.chat_id, "type": "private"},
+                },
+                context={"bot": bot},
+            )
+        return await super().make_request(bot, method, timeout)
+
+
+async def _guarded_shop(standalone_harness):
+    scope = await standalone_harness.new_shop()
+    shop = standalone_harness.shop(scope)
+    required = []
+    policy = SimpleNamespace(
+        production=True,
+        scope=SimpleNamespace(bot_id=str(scope.tg_bot_id)),
+        require=lambda capability=None: required.append(capability),
+    )
+    runtime = SimpleNamespace(
+        db=shop.db,
+        instance_id=scope.shop_id,
+        redis=shop.ctx.redis,
+        policy=policy,
+        commerce=shop.ctx.extra[COMMERCE_KEY],
+    )
+    transport = _MemberTransport()
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=transport)
+    application = application_for(
+        runtime, bot, env={FLAG_ENV: "1"}, redis=fakeredis.FakeAsyncRedis()
+    )
+    return scope, application, bot, transport, required
+
+
+async def test_the_guard_lets_the_core_send_a_stars_invoice_and_delete_a_message(
+    standalone_harness,
+):
+    from aiogram.methods import DeleteMessage, SendInvoice
+    from aiogram.types import LabeledPrice
+
+    scope, application, bot, transport, required = await _guarded_shop(standalone_harness)
+    try:
+        required.clear()
+        await bot.send_invoice(
+            chat_id=501,
+            title="Example VPN",
+            description="30 дней",
+            payload="pay-1",
+            currency="XTR",
+            prices=[LabeledPrice(label="30 дней", amount=100)],
+        )
+        assert "financial_apply" in required
+        required.clear()
+        assert await bot.delete_message(chat_id=501, message_id=7)
+        assert required == [None, "notice_telegram"]
+        assert [type(call) for call in transport.calls] == [SendInvoice, DeleteMessage]
+
+        # Still only the chats of customers: a group chat is refused before the network.
+        for call in (
+            bot.send_invoice(
+                chat_id=-100500,
+                title="Example VPN",
+                description="30 дней",
+                payload="pay-1",
+                currency="XTR",
+                prices=[LabeledPrice(label="30 дней", amount=100)],
+            ),
+            bot.delete_message(chat_id=-100500, message_id=7),
+        ):
+            with pytest.raises(PermissionError):
+                await call
+        assert len(transport.calls) == 2
+    finally:
+        await application.app.close()
+
+
+async def test_the_guard_checks_the_channel_the_settings_name_now(standalone_harness):
+    from aiogram.methods import GetChatMember
+
+    scope, application, bot, transport, required = await _guarded_shop(standalone_harness)
+    editor = standalone_harness.settings_editor(scope)
+    try:
+        await editor.save(
+            {"channel.url": "https://t.me/example_vpn_news", "channel.required": True}, "owner"
+        )
+        await application.dispatcher.feed_update(bot, _update(bot, "/start"))
+        # A new channel, no restart: the gate asks about it and the guard lets it through.
+        await editor.save({"channel.url": "https://t.me/example_vpn_new"}, "owner")
+        await application.dispatcher.feed_update(bot, _update(bot, "/start"))
+        checks = [call.chat_id for call in transport.calls if isinstance(call, GetChatMember)]
+        assert checks == ["@example_vpn_news", "@example_vpn_new"]
+        assert "Подписка на канал" in transport.sent()[-1].text
+
+        # Any other chat is refused: the guard only lets the bot ask about its own channel.
+        with pytest.raises(PermissionError):
+            await bot.get_chat_member(chat_id="@example_vpn_news", user_id=501)
+        with pytest.raises(PermissionError):
+            await bot.get_chat_member(chat_id="@example_vpn_new", user_id=-1)
+        assert len(checks) == 2
+    finally:
+        await application.app.close()
+
+
+async def test_without_the_flag_a_changed_channel_shows_the_failed_check_screen(
+    running_installation, monkeypatch
+):
+    """The old bot checks the channel of its start; the guard checks the stored one (row 3.7)."""
+    from aiogram.client.session.aiohttp import AiohttpSession
+
+    from shop_bot.db.settings import update_setting
+
+    monkeypatch.delenv(FLAG_ENV, raising=False)
+    update_setting("channel_url", "https://t.me/example_vpn_news")
+    update_setting("force_subscription", "true")
+    running_installation.configure()
+    sent = []
+
+    async def answer_messages(self, bot, method, timeout=None):
+        if type(method).__name__ != "SendMessage":
+            return await _no_network(self, bot, method, timeout)
+        sent.append(method)
+        return Message.model_validate(
+            {
+                "message_id": 1,
+                "date": 1791384304,
+                "chat": {"id": method.chat_id, "type": "private"},
+                "text": method.text,
+            },
+            context={"bot": bot},
+        )
+
+    monkeypatch.setattr(AiohttpSession, "make_request", answer_messages)
+    controller = await _start_shop_bot()
+    try:
+        update_setting("channel_url", "https://t.me/example_vpn_new")  # no restart
+        await controller._feed_update("shop", message("/start", uid=777002))
+        [screen] = sent
+        assert str(screen.chat_id) == "777002"
+        assert "Не удалось проверить подписку на канал. Попробуйте позже" in screen.text
+    finally:
+        await controller.close()

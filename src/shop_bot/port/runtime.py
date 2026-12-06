@@ -254,13 +254,15 @@ class Runtime:
                 setting.value = {**theme, "icons": {**configured, **missing}}
 
     def application_for(self, bot):
+        from shop_bot.standalone.settings import live_channel
+
         conversations = AsyncRedis.from_url(
             self.settings.redis_url, socket_timeout=5, socket_connect_timeout=5
         )
         application = BotApplication(
             bot,
             self.commerce,
-            ProductionBotSafety(self.policy),
+            ProductionBotSafety(self.policy, live_channel(self.db)),
             accounts=self.accounts,
             admin=self.admin,
             admin_console=self.console,

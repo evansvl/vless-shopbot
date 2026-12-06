@@ -45,7 +45,8 @@ class Membership(BaseMiddleware):
                     return await handler(event, data)
             else:
                 text = "Не удалось проверить подписку на канал. Обратитесь в поддержку."
-        except TelegramAPIError:
+        except (TelegramAPIError, PermissionError):
+            # PermissionError: the session guard checks the channel stored now, not this snapshot.
             text = "Не удалось проверить подписку на канал. Попробуйте позже или обратитесь в поддержку."
         return await self.application.show(
             str(user.id),

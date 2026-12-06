@@ -226,9 +226,10 @@ def application_for(
         return runtime.application_for(bot)
     from redis.asyncio import Redis
 
+    from shop_bot.standalone.settings import live_channel
     from sunrise_bot.safety import GuardedSession, ProductionBotSafety
 
-    safety = ProductionBotSafety(runtime.policy)
+    safety = ProductionBotSafety(runtime.policy, live_channel(runtime.db))
     safety.validate(bot.token)
     if not isinstance(bot.session, GuardedSession):
         bot.session = GuardedSession(bot.session, safety)

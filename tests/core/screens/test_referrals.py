@@ -689,6 +689,20 @@ async def test_a_message_the_bot_cannot_delete_is_left_to_the_customer():
         await world.close()
 
 
+async def test_a_message_the_session_guard_refuses_to_delete_is_left_to_the_customer():
+    """A standalone `GuardedSession` refuses with `PermissionError` (row 3.7): no error screen."""
+    world = await open_world(MemoryScreens(), Fixture())
+    try:
+        await details_prompt(world)
+        world.session.fail_delete = PermissionError("deleteMessage is not allowed")
+        await send(world, CARD)
+        text = screen(world)[0]
+        assert render("payout_details_saved_kept", {"details": "•••• 1111"}) in text
+        assert await saved(world) == {"card": "•••• 1111"}
+    finally:
+        await world.close()
+
+
 async def test_a_message_already_deleted_counts_as_deleted():
     world = await open_world(MemoryScreens(), Fixture())
     try:

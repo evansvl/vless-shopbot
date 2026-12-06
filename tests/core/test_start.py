@@ -340,6 +340,14 @@ async def test_failed_check_shows_its_screen_and_a_network_error_escapes():
         await world.send("/start")
 
 
+async def test_a_check_the_session_guard_refuses_shows_the_failed_check_screen():
+    """A standalone `GuardedSession` refuses with `PermissionError`, not a Telegram error (3.7)."""
+    world = World(settings=CHANNEL)
+    world.session.member = PermissionError("Channel membership check is outside the channel")
+    await world.send("/start")
+    assert "Не удалось проверить подписку" in world.session.last().text
+
+
 # Trial
 
 

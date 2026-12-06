@@ -352,7 +352,8 @@ async def membership(ctx: UpdateContext) -> Membership:
         member = await ctx.bot.get_chat_member(chat_id=f"@{name}", user_id=ctx.user.id)
     except ESCAPING:
         raise
-    except TelegramAPIError as error:
+    except (TelegramAPIError, PermissionError) as error:
+        # PermissionError: a session guard in front of the Bot API refused the check.
         log.warning(
             "operation=channel_check result=failed bot=%s error_type=%s",
             ctx.scope.bot_id,

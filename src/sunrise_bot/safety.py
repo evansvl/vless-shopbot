@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from aiogram.client.session.base import BaseSession
@@ -24,6 +25,9 @@ class BotSafety:
 @dataclass(frozen=True)
 class ProductionBotSafety:
     runtime_policy: object
+    channel: Callable[[], Awaitable[str | None]] | None = None
+    """`@name` of the shop's channel as the settings name it now; without it, the policy's
+    `subscription_channel` from the start of the process (row 3.7)."""
 
     @property
     def bot_ids(self):
@@ -76,9 +80,22 @@ class GuardedSession(BaseSession):
                 self.safety.runtime_policy.require("financial_apply")
             return await self.wrapped.make_request(bot, method, timeout)
         if method.__api_method__ == "getChatMember" and isinstance(self.safety, ProductionBotSafety):
-            configured = getattr(self.safety.runtime_policy.config, "subscription_channel", None)
+            if self.safety.channel is not None:
+                configured = await self.safety.channel()
+            else:
+                configured = getattr(self.safety.runtime_policy.config, "subscription_channel", None)
             if not configured or str(method.chat_id) != configured or not self.safety.permits(method.user_id):
                 raise PermissionError("Channel membership check is outside the configured channel")
+            return await self.wrapped.make_request(bot, method, timeout)
+        if method.__api_method__ in {"sendInvoice", "deleteMessage"} and isinstance(
+            self.safety, ProductionBotSafety
+        ):
+            # Stars invoices and deleting a customer's own message (payout details), row 3.7.
+            if not self.safety.permits(method.chat_id):
+                raise PermissionError("Получатель отсутствует в разрешённом списке")
+            if method.__api_method__ == "sendInvoice":
+                self.safety.runtime_policy.require("financial_apply")
+            self.safety.authorize_outbound(method.__api_method__)
             return await self.wrapped.make_request(bot, method, timeout)
         if method.__api_method__ == "getFile":
             return await self.media.request_get_file(bot, method, timeout)

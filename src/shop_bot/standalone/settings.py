@@ -26,12 +26,13 @@ and the old screens (`/settings`, `/messages`, the Telegram admin) keep seeing t
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import hashlib
 import html
 import json
 import logging
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -58,6 +59,7 @@ from vless_shopbot_core.settings import (
 )
 from vless_shopbot_core.settings.meta import Leaf, leaf_map
 from vless_shopbot_core.settings.validation import nest
+from vless_shopbot_core.settings.validators import tme_channel
 from vless_shopbot_core.texts import OLD_SETTING_KEYS, html_escape
 
 from .context import StandaloneContext
@@ -589,6 +591,21 @@ def stored_shop_settings(db: Any) -> ShopSettings:
         return load_stored(_snapshot_in(current[1], db).raw(SHOP)).settings
     with db.transaction() as session:
         return load_stored(_snapshot_in(session, db).raw(SHOP)).settings
+
+
+def live_channel(db: Any) -> Callable[[], Awaitable[str | None]]:
+    """`@name` of the shop's channel as stored now, read like the core's channel gate does.
+
+    The session guard asks it before each `getChatMember`, so a channel changed in the settings
+    is checked without a restart, and the guard and the gate never disagree (row 3.7).
+    """
+
+    async def channel() -> str | None:
+        url = (await asyncio.to_thread(stored_shop_settings, db)).channel.url
+        name = tme_channel(str(url)) if url else None
+        return f"@{name}" if name else None
+
+    return channel
 
 
 def stored_install_settings(ctx: StandaloneContext) -> InstallSettings:

@@ -69,8 +69,9 @@ class RecordingSession(BaseSession):
         self.calls: list[TelegramMethod[Any]] = []
         self.message_ids: list[int | None] = []
         self._ids = count(1001)
-        self.fail_delete: str | None = None
-        """When set, `deleteMessage` fails with this Bot API description (row 3.11)."""
+        self.fail_delete: str | BaseException | None = None
+        """When set, `deleteMessage` fails with this Bot API description (row 3.11), or raises
+        this exception as it is (a session guard's `PermissionError`, row 3.7)."""
 
     async def close(self) -> None:
         pass
@@ -86,6 +87,8 @@ class RecordingSession(BaseSession):
             return User(id=self.bot_id, is_bot=True, first_name=BRAND, username=BOT_USERNAME)
         if isinstance(method, DeleteMessage):
             self.message_ids.append(None)
+            if isinstance(self.fail_delete, BaseException):
+                raise self.fail_delete
             if self.fail_delete is not None:
                 raise TelegramBadRequest(method=method, message=self.fail_delete)
             return True

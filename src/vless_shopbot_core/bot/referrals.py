@@ -414,7 +414,8 @@ async def _delete(ctx: UpdateContext, message: Message) -> bool:
         await ctx.bot.delete_message(chat_id=message.chat.id, message_id=message.message_id)
     except TelegramBadRequest as error:
         return "message to delete not found" in error.message.lower()
-    except TelegramAPIError:
+    except (TelegramAPIError, PermissionError):
+        # PermissionError: a session guard in front of the Bot API refused the call.
         return False
     return True
 
