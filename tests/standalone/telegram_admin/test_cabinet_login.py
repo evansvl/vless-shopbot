@@ -180,3 +180,37 @@ async def test_the_login_token_never_reaches_the_logs(bot, caplog):
     assert any("operation=cabinet_login" in record.getMessage() for record in logged)
     for record in logged:
         assert token not in record.getMessage() and token not in str(record.args)
+
+
+async def test_a_non_member_of_a_required_channel_can_approve(running_installation, monkeypatch):
+    """The login router is outside the channel gate (design 5): the cabinet needs no channel."""
+    from aiogram.methods import GetChatMember
+    from aiogram.types import ChatMemberLeft, User
+
+    from shop_bot.db.settings import update_setting
+
+    update_setting("service_name", "Example VPN")
+    update_setting("channel_url", "https://t.me/example_vpn")
+    update_setting("force_subscription", "true")
+    world = Admin(running_installation, monkeypatch)
+    answer, asked = world.session.make_request, []
+
+    async def make_request(bot, method, timeout=None):
+        if isinstance(method, GetChatMember):
+            asked.append(method.chat_id)
+            return ChatMemberLeft(user=User(id=method.user_id, is_bot=False, first_name="Пример"))
+        return await answer(bot, method, timeout)
+
+    monkeypatch.setattr(world.session, "make_request", make_request)
+    try:
+        await world.feed(message("/start", STRANGER))
+        assert asked == ["@example_vpn"]  # the gate is on and the user is not a member
+        assert "Подписка на канал" in world.screens()[-1].text
+        token = _flow(running_installation)
+        await world.feed(message(f"/start web_{token}", STRANGER))
+        assert CODE in world.screens()[-1].text
+        await world.feed(press(world.button("Подтвердить вход"), STRANGER))
+        assert _stored(running_installation, token)["status"] == "approved"
+        assert asked == ["@example_vpn"]  # the login never asked about the channel
+    finally:
+        await world.close()
