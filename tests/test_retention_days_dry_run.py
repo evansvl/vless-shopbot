@@ -443,3 +443,19 @@ def test_pre_update_query_and_dry_run_on_postgres(postgres):
         assert session.execute(text("SHOW transaction_read_only")).scalar() == "on"
         with pytest.raises(Exception, match="read-only"):
             session.execute(text("DELETE FROM v5_settings"))
+
+
+@pytest.mark.parametrize(
+    "value,text",
+    [
+        ("2026-12-31T21:30:00Z", "01.01.2027 00:30 МСК"),
+        ("2026-06-01T09:05:00+05:00", "01.06.2026 07:05 МСК"),
+        (None, "Уточняется"),
+        ("", "Уточняется"),
+        ("2026-12-31T21:30:00", "Уточняется"),
+        ("не дата", "Уточняется"),
+    ],
+)
+def test_report_dates_are_moscow_time_or_unknown(value, text):
+    # The format of the old bot's dates (row 3.8 moved it here from sunrise_bot.dates).
+    assert dry_run._moscow(value) == text

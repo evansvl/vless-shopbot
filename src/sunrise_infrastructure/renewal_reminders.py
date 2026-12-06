@@ -15,7 +15,7 @@ DEFAULT_HOURS_BEFORE = (72, 24)
 MAX_HOURS_BEFORE = 720
 MAX_STAGES = 10
 EXPIRED_GRACE_SECONDS = 86400
-# Same fixed offset as the bot (sunrise_bot.dates.MOSCOW).
+# Moscow time as the bot shows it: UTC+3, no daylight saving since 2014.
 MOSCOW = timezone(timedelta(hours=3), "MSK")
 
 _logger = logging.getLogger(__name__)
@@ -73,12 +73,12 @@ def dedupe_key(sid, expiry, stage):
 
 
 def moscow(value):
-    # The bot's date format (sunrise_bot.dates.moscow_datetime); infrastructure does not import the bot.
+    # The core bot's date format (vless_shopbot_core.look.moment_in in Moscow time).
     return value.astimezone(MOSCOW).strftime("%d.%m.%Y %H:%M МСК")
 
 
 def _money(total, currency):
-    # The bot's money format (sunrise_bot.adapter.money): "1 234,50 ₽".
+    # The core bot's money format (vless_shopbot_core.look.rub): "1 234,50 ₽".
     try:
         amount = f"{Decimal(str(total)):,.2f}".replace(",", " ").replace(".", ",")
     except InvalidOperation:
@@ -87,7 +87,7 @@ def _money(total, currency):
 
 
 def _format_percent(value):
-    # The bot's percent format (sunrise_bot.adapter.percent) without the sign.
+    # The core bot's percent format (vless_shopbot_core.bot.info.percent_text).
     return format(Decimal(value).normalize(), "f").replace(".", ",")
 
 

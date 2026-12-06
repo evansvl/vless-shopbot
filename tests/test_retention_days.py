@@ -411,19 +411,6 @@ def test_day_count_plural(count, text):
     assert day_count(count) == text
 
 
-def test_regression_guard_remaining_days_text_is_unchanged():
-    # Regression guard: dates.remaining_days now uses the shared plural helper.
-    from sunrise_bot.dates import remaining_days
-
-    moment = now()
-    assert remaining_days(moment + timedelta(days=1, hours=1), instant=moment) == "остался 1 день"
-    assert remaining_days(moment + timedelta(days=3, hours=1), instant=moment) == "осталось 3 дня"
-    assert (
-        remaining_days(moment + timedelta(days=11, hours=1), instant=moment) == "осталось 11 дней"
-    )
-    assert remaining_days(moment + timedelta(days=21, hours=1), instant=moment) == "остался 21 день"
-
-
 @pytest.mark.parametrize("days, unit", [(1, "1 день"), (3, "3 дня"), (30, "30 дней")])
 def test_bot_notice_names_the_policy_days(days, unit):
     from sunrise_bot import copy

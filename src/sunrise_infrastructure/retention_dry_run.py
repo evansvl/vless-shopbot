@@ -17,7 +17,7 @@ import logging
 import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
@@ -268,15 +268,36 @@ def _table(rows, columns):
     ]
 
 
-def _cells(row):
-    from sunrise_bot.dates import moscow_datetime
+MOSCOW = timezone(timedelta(hours=3), "MSK")
 
+
+def _moscow(value):
+    """«31.12.2026 21:30 МСК»; «Уточняется» for no date or one without a time zone.
+
+    The old bot's `moscow_datetime` (sunrise_bot/dates.py), kept here when the bot is removed.
+    """
+    if not value:
+        return "Уточняется"
+    try:
+        parsed = (
+            value
+            if isinstance(value, datetime)
+            else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        )
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return "Уточняется"
+        return parsed.astimezone(MOSCOW).strftime("%d.%m.%Y %H:%M МСК")
+    except (ValueError, TypeError, OverflowError):
+        return "Уточняется"
+
+
+def _cells(row):
     return (
         str(row.account_id),
         row.username,
         row.telegram_id,
         f"{row.subscription_name} ({row.subscription_id})",
-        moscow_datetime(row.expires_at),
+        _moscow(row.expires_at),
         str(row.days_since),
         row.reason,
     )
@@ -299,8 +320,6 @@ def render(preview):
 
 
 def write_csv(preview, out):
-    from sunrise_bot.dates import moscow_datetime
-
     writer = csv.writer(out)
     writer.writerow(CSV_COLUMNS)
     for name in (NOW, LATER, NEVER):
@@ -313,7 +332,7 @@ def write_csv(preview, out):
                     row.telegram_id,
                     row.subscription_id,
                     row.subscription_name,
-                    moscow_datetime(row.expires_at),
+                    _moscow(row.expires_at),
                     row.days_since,
                     row.reason,
                 )

@@ -1860,32 +1860,32 @@ note = "consent screen is tested; missing: consent source/context record and acc
 
 # --- tests/port_reference/test_subscription_remaining.py
 ["tests/port_reference/test_subscription_remaining.py::test_remaining_days_preserves_less_than_day_and_expired[-1-\\u0438\\u0441\\u0442\\u0435\\u043a\\u043b\\u0430]"]
-gap = "2"
-note = "look.days_left unit test missing: «1-истекла» (21 день, <1 day, expired)"
+replaced_by = ["tests/core/test_look.py::test_days_left_words"]
+note = "the same hours and words on the core look.days_left"
 
 ["tests/port_reference/test_subscription_remaining.py::test_remaining_days_preserves_less_than_day_and_expired[0-\\u0438\\u0441\\u0442\\u0435\\u043a\\u043b\\u0430]"]
-gap = "2"
-note = "look.days_left unit test missing: «истекла» (21 день, <1 day, expired)"
+replaced_by = ["tests/core/test_look.py::test_days_left_words"]
+note = "the same hours and words on the core look.days_left"
 
 ["tests/port_reference/test_subscription_remaining.py::test_remaining_days_preserves_less_than_day_and_expired[120-\\u043e\\u0441\\u0442\\u0430\\u043b\\u043e\\u0441\\u044c 5 \\u0434\\u043d\\u0435\\u0439]"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_list_names_get_their_number_when_they_repeat", "tests/core/test_texts.py::test_subscriptions_snapshot"]
 note = "days_left: 5+ days read «осталось N дней» in the list"
 
 ["tests/port_reference/test_subscription_remaining.py::test_remaining_days_preserves_less_than_day_and_expired[3-\\u043c\\u0435\\u043d\\u044c\\u0448\\u0435 \\u0441\\u0443\\u0442\\u043e\\u043a]"]
-gap = "2"
-note = "look.days_left unit test missing: «меньше суток» (21 день, <1 day, expired)"
+replaced_by = ["tests/core/test_look.py::test_days_left_words"]
+note = "the same hours and words on the core look.days_left"
 
 ["tests/port_reference/test_subscription_remaining.py::test_remaining_days_preserves_less_than_day_and_expired[48-\\u043e\\u0441\\u0442\\u0430\\u043b\\u043e\\u0441\\u044c 2 \\u0434\\u043d\\u044f]"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_list_names_get_their_number_when_they_repeat", "tests/core/test_texts.py::test_subscriptions_snapshot"]
 note = "days_left: 2–4 days read «осталось N дня» in the list"
 
 ["tests/port_reference/test_subscription_remaining.py::test_remaining_days_preserves_less_than_day_and_expired[504-\\u043e\\u0441\\u0442\\u0430\\u043b\\u0441\\u044f 21 \\u0434\\u0435\\u043d\\u044c]"]
-gap = "2"
-note = "look.days_left unit test missing: «остался 21 день» (21 день, <1 day, expired)"
+replaced_by = ["tests/core/test_look.py::test_days_left_words"]
+note = "the same hours and words on the core look.days_left"
 
 ["tests/port_reference/test_subscription_remaining.py::test_unknown_remaining_is_not_guessed"]
-gap = "2"
-note = "unknown expiry reads «срок уточняется», never a guessed day count (look.days_left / the card)"
+gap = "4a"
+note = "a subscription without expires_at must not read «истекла»: the store substitutes the start or now (store/subscriptions.py:330)"
 
 # --- tests/port_reference/test_support_faq.py
 ["tests/port_reference/test_support_faq.py::test_bot_displays_database_faq_with_structured_answer_and_action"]
@@ -2264,8 +2264,8 @@ gap = "4a"
 note = "the card has no «Удаление… запланировано» line when retention_state is none or retention is off; with a planned deletion it names it, or a declared deviation"
 
 ["tests/test_retention_days.py::test_regression_guard_remaining_days_text_is_unchanged"]
-gap = "2"
-note = "core look.days_left: «остался 1 день», «осталось 3 дня», 11, 21"
+replaced_by = ["tests/core/test_look.py::test_days_left_words", "tests/core/test_look.py::test_days_left_is_the_whole_day_count_with_its_form"]
+note = "1, 3, 11, 21 days and every count to 100 000 on the core look.days_left"
 
 # --- tests/test_screen_snapshots.py
 ["tests/test_screen_snapshots.py::test_customer_screen_snapshot[bonuses_referral]"]
@@ -2403,8 +2403,8 @@ note = "the core names why renewal, tariff change or extra devices is unavailabl
 
 # --- tests/test_shipap_renewal_reminders.py
 ["tests/test_shipap_renewal_reminders.py::test_formats_match_the_bot"]
-gap = "2"
-note = "reminder money, percent and date formats compared with vless_shopbot_core.look"
+replaced_by = ["tests/test_shipap_renewal_reminders.py::test_formats_match_the_core", "tests/test_shipap_renewal_reminders.py::test_reminder_money_is_the_core_rub", "tests/test_shipap_renewal_reminders.py::test_reminder_dates_are_the_core_moscow_time"]
+note = "reminder money, percent and dates equal the core look; USD and EUR pinned"
 
 # --- tests/test_shipap_renewal_reminders_bot.py
 ["tests/test_shipap_renewal_reminders_bot.py::test_reminder_renew_button_opens_renewal_of_that_subscription_for_the_clicker"]

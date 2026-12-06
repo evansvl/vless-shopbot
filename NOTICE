@@ -79,3 +79,5 @@ src/sunrise_bot before the old bot is removed:
   their tests from shipap tests/bot (test_media_guard.py and the guard cases of
   the presentation tests), with the standalone broadcast draft in place of
   AdminDraft and the photo case on GuardedSession instead of BotApplication.
+- src/sunrise_infrastructure/retention_dry_run.py: _moscow() is
+  moscow_datetime() from dates.py, the date format of the retention report.

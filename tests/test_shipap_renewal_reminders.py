@@ -5,6 +5,8 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from sunrise_infrastructure import renewal_reminders
 from sunrise_infrastructure.notifications import NotificationService
@@ -17,6 +19,8 @@ from sunrise_infrastructure.renewal_reminders import (
     reminder_window,
     stage_is_current,
 )
+from vless_shopbot_core.bot.info import percent_text
+from vless_shopbot_core.look import moment_in, rub
 
 MOMENT = datetime(2026, 11, 11, 9, 0, tzinfo=UTC)
 QUOTE = {"period_days": 30, "total": "1212.50", "currency": "RUB"}
@@ -145,25 +149,37 @@ def test_text_names_only_the_discount_the_quote_applied():
     assert "скидка" not in plain.lower()
 
 
-def test_formats_match_the_bot():
-    from sunrise_bot.adapter import money, percent
-    from sunrise_bot.dates import moscow_datetime
-
-    for total, currency in [
-        ("1212.5", "RUB"),
-        ("0", "RUB"),
-        ("1234567.891", "USD"),
-        ("99.00", "EUR"),
-    ]:
-        assert renewal_reminders._money(total, currency) == money(total, currency)
+def test_formats_match_the_core():
+    # Reminders format money, percents and dates as the core bot's screens do
+    # (vless_shopbot_core.look, bot.info); before row 3.8 this compared with the old bot.
+    for total, kop in [("1212.5", 121250), ("0", 0), ("1234567.891", 123456789), ("99.00", 9900)]:
+        assert renewal_reminders._money(total, "RUB") == rub(kop)
+    # Payments are in rubles (spec 3.1); a foreign currency keeps its code, as before.
+    assert renewal_reminders._money("1234567.891", "USD") == "1 234 567,89 USD"
+    assert renewal_reminders._money("99.00", "EUR") == "99,00 EUR"
     for value in ("10", "7.5", "12.50"):
-        assert renewal_reminders._format_percent(value) + "%" == percent(value)
+        assert renewal_reminders._format_percent(value) == percent_text(Decimal(value))
     for moment in (
         MOMENT,
         MOMENT + timedelta(hours=40, minutes=7),
         datetime(2026, 12, 31, 21, 30, tzinfo=UTC),
     ):
-        assert renewal_reminders.moscow(moment) == moscow_datetime(moment)
+        assert renewal_reminders.moscow(moment) == moment_in("Europe/Moscow", moment)
+
+
+@given(st.integers(min_value=0, max_value=10**12))
+def test_reminder_money_is_the_core_rub(kop):
+    assert renewal_reminders._money(str(Decimal(kop) / 100), "RUB") == rub(kop)
+
+
+@given(
+    st.datetimes(
+        min_value=datetime(2015, 1, 1), max_value=datetime(2100, 1, 1), timezones=st.just(UTC)
+    )
+)
+def test_reminder_dates_are_the_core_moscow_time(moment):
+    # Moscow is UTC+3 without daylight saving since 26.10.2014.
+    assert renewal_reminders.moscow(moment) == moment_in("Europe/Moscow", moment)
 
 
 def test_price_is_optional():
