@@ -354,7 +354,8 @@ def test_dry_run_without_an_installed_instance_stops_with_a_message(shop):
 
 def readme_sql_blocks():
     body = README.read_bytes().decode().replace("\r\n", "\n")
-    section = body.split("### Обновление с 2.x до 3.0.0", 1)[1].split("\n## ", 1)[0]
+    heading = "### Обновление сборки из ветки `release/v3.0.0`"
+    section = body.split(heading, 1)[1].split("\n## ", 1)[0]
     return re.findall(r"<<'SQL'\n(.*?)\nSQL\n", section, re.S)
 
 
