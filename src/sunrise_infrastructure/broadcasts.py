@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sunrise_core.content import validate_content
 from sunrise_core.errors import DomainError, missing
 
@@ -143,8 +144,23 @@ class BroadcastService:
                     **({"media": media} if media is not None else {}),
                 },
             )
-            session.add(job)
-            session.flush()
+            try:
+                # Another admin's save with the same key at the same moment wins the unique key:
+                # its broadcast is a conflict for this one, not an IntegrityError (row 3.7).
+                with session.begin_nested():
+                    session.add(job)
+                    session.flush()
+            except IntegrityError:
+                if request_key is None:
+                    raise
+                prior = session.scalar(select(Job).where(Job.key == "broadcast:" + request_key))
+                if prior is None or prior.account_id != account.id or prior.payload.get("nodes") != nodes:
+                    raise DomainError(
+                        "broadcast_identity_conflict",
+                        "Этот запрос уже использован для другой рассылки.",
+                        409,
+                    ) from None
+                return self._dto(session, prior)
             from .db import Audit
 
             session.add(

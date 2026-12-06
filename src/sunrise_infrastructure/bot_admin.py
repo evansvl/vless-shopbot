@@ -1020,6 +1020,16 @@ class BotAdmin:
 
         return BroadcastMediaRegistry(self.admin.commerce, self.settings).resolve(actor, media)
 
+    def bot_broadcast_caption(self, actor, nodes):
+        """Whether `nodes` fit a media caption (1024 units with the title), before any download."""
+        from .broadcasts import BroadcastService
+        from .notifications import validate_telegram_content
+
+        self.authorize_admin(actor, "broadcasts_write")
+        service = BroadcastService(self.admin.commerce, self.settings)
+        validate_telegram_content(service._title, service._nodes(nodes), nodes, max_units=1024)
+        return True
+
     def bot_broadcast_preview(self, actor, nodes, *, media=None):
         from .broadcasts import BroadcastService
 

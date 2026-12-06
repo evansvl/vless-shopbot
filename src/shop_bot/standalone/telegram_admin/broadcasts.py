@@ -245,10 +245,12 @@ def register(router: Router, console: Any) -> None:
             return
         media = guard(ctx)
         try:
-            # The caption first: a file that cannot be saved is never downloaded.
+            # The caption first, with the media limit of 1024 units and the title: a file that
+            # cannot be saved is never downloaded or registered.
             nodes = telegram_content(message)
             if media is None:
                 raise ValueError("Загрузка медиа для этого бота недоступна.")
+            await host.call("bot_broadcast_caption", nodes)
             authorize = authorizer(host)
             async with media.authorized_upload_scope(
                 ctx.bot,
