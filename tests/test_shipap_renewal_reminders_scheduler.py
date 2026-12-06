@@ -322,9 +322,15 @@ def test_remind_runs_at_most_once_a_minute(reminders, monkeypatch):
 
 
 @pytest.mark.parametrize("timeout,reads", [(13, 0), (11.5, 1)])
-def test_panel_read_starts_only_if_its_timeout_fits_the_budget(reminders, timeout, reads):
+def test_panel_read_starts_only_if_its_timeout_fits_the_budget(
+    reminders, timeout, reads, monkeypatch
+):
+    import time
+
     import httpx
 
+    # A frozen clock: on a loaded runner the queries before the read could eat the 0.5 s margin.
+    monkeypatch.setattr(time, "monotonic", lambda: 1000.0)
     reminders.commerce.panel_provider = SimpleNamespace(
         client=SimpleNamespace(timeout=httpx.Timeout(timeout))
     )
