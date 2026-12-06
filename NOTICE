@@ -49,3 +49,8 @@ row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
   with the state carried in menu button data instead of a process-memory draft.
 - flow.py: the admin menu, statistics, the period calendar, top referrers and
   the products list from AdminFlow.execute, statistics and action_capability.
+- content.py: telegram_content() from admin_flow.py (message entities to the
+  shared content nodes).
+- users.py: user search, the user card with its sections, invitees and the
+  message to a user from AdminFlow.users, user_detail, execute and save, with
+  drafts kept in the conversation state instead of process memory.

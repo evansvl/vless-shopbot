@@ -28,6 +28,7 @@ from vless_shopbot_core.models import Button
 from . import calendar, texts
 from .host import MENU, AdminHost
 from .render import Html, esc, field, money
+from .users import USERS
 
 STABLE_MENU = "adm.menu"
 STATS, PERIOD, CALENDAR, APPLY = "adm.stats", "adm.period", "adm.cal", "adm.cal.apply"
@@ -69,6 +70,7 @@ SECTIONS = (
     Section(STATS, "Статистика", "stats", "statistics_read"),
     Section(REFERRALS, "Топ рефералов", "referrals", "referrals_read"),
     Section(PRODUCTS, "Товары", "products", "catalog_read", lambda d: d.products_list),
+    Section(USERS, "Пользователи", "users", "users_read"),
     Section(SETTINGS, "Настройки", "settings", "settings_write", lambda d: d.settings_link),
     Section(MESSAGES, "Сообщения бота", "messages", "settings_write"),
 )
