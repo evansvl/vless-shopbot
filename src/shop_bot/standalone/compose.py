@@ -200,6 +200,7 @@ def standalone_app(ctx: StandaloneContext, runtime: Any = None) -> AppParts:
     from vless_shopbot_core.bot.start import STAFF_OPTION
 
     from .cabinet import cabinet_router
+    from .support import SupportInbox
     from .telegram_admin.access import admin_ids, staff
     from .telegram_admin.router import admin_router, register_menu
     from .telegram_admin.utm import utm_router
@@ -210,7 +211,7 @@ def standalone_app(ctx: StandaloneContext, runtime: Any = None) -> AppParts:
     secret = getattr(getattr(runtime, "settings", None), "secret_key", None)
     admin = getattr(runtime, "admin", None)
     routers = (
-        (utm_router(console), admin_router(console, read, web, secret, admin))
+        (utm_router(console), admin_router(console, read, web, secret, admin, SupportInbox(ctx)))
         if console is not None
         else ()
     )

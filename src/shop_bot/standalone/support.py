@@ -417,8 +417,15 @@ class SupportInbox:
             raise NotFound("Файл не найден.")
         return found
 
-    def reply(self, ticket_id: str, body: str, actor: str) -> MessageView:
-        """Answers the customer: the ticket becomes answered, the message goes through the outbox."""
+    def reply(
+        self, ticket_id: str, body: str, actor: str, request_key: str | None = None
+    ) -> MessageView:
+        """Answers the customer: the ticket becomes answered, the message goes through the outbox.
+
+        With `request_key` (the Telegram admin passes `ctx.request_key("ticket_reply")`), a team
+        message of this ticket with that key, found under the ticket's row lock, is returned
+        as it is: a repeated update answers the customer once (row 3.7).
+        """
         from vless_shopbot_core.bot.support import answer_message
 
         _uuid(ticket_id)
@@ -430,6 +437,25 @@ class SupportInbox:
         with temporary_errors(), self.ctx.transaction() as session:
             now = self.ctx.clock.now()
             ticket = self._locked(session, ticket_id)
+            if request_key is not None:
+                first = session.execute(
+                    select(messages).where(
+                        messages.c.ticket_id == ticket_id,
+                        messages.c.author == "team",
+                        messages.c.request_key == request_key,
+                    )
+                ).first()
+                if first is not None:
+                    return MessageView(
+                        first.id,
+                        "team",
+                        first.author_name,
+                        first.body,
+                        False,
+                        first.created_at,
+                        first.delivered_at,
+                        first.delivery_error,
+                    )
             if ticket.status == "closed":
                 raise Conflict("Обращение закрыто, ответить в него нельзя.", "ticket_closed")
             if _sending_paused(session) or not self._has_token():
@@ -445,6 +471,7 @@ class SupportInbox:
                     author="team",
                     author_name=actor[:200] or None,
                     body=text,
+                    request_key=request_key,
                     created_at=now,
                 )
                 .returning(messages.c.id)

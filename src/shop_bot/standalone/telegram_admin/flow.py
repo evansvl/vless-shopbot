@@ -30,6 +30,7 @@ from .broadcasts import LIST as BROADCASTS
 from .host import MENU, AdminHost
 from .promos import PROMOS
 from .render import Html, esc, field, money
+from .tickets import LIST as TICKETS
 from .users import USERS
 from .utm import LIST as UTM
 
@@ -75,6 +76,7 @@ SECTIONS = (
     Section(PRODUCTS, "Товары", "products", "catalog_read", lambda d: d.products_list),
     Section(BROADCASTS, "Рассылки", "messages", "broadcasts_write"),
     Section(PROMOS, "Промокоды", "admin_promos", "promos_write"),
+    Section(TICKETS, "Обращения", "messages", "messages_write"),
     Section(USERS, "Пользователи", "users", "users_read"),
     Section(UTM, "UTM-ссылки", "link", "campaigns_read"),
     Section(SETTINGS, "Настройки", "settings", "settings_write", lambda d: d.settings_link),

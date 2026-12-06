@@ -40,7 +40,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -136,6 +136,22 @@ def _buttons(message: Outgoing) -> list[list[dict[str, Any]]]:
     ]
 
 
+TICKET_EVENTS = frozenset({"support_ticket", "support_message"})
+TICKET_ACTION = "adm.ticket"
+"""Stable action of «Открыть обращение» (`telegram_admin/tickets.py`), row 3.7."""
+
+
+def owner_buttons(kind: str, subject_id: str) -> tuple[tuple[Button, ...], ...]:
+    """«Открыть обращение» under a ticket event, `a:adm.ticket:<uuid>`; nothing for the rest."""
+    if kind not in TICKET_EVENTS:
+        return ()
+    try:
+        ticket = str(UUID(subject_id))
+    except ValueError:
+        return ()
+    return ((Button("Открыть обращение", callback_data=f"a:{TICKET_ACTION}:{ticket}"),),)
+
+
 def _outgoing(payload: dict[str, Any]) -> Outgoing:
     if payload["to"] == "owner":
         event = payload["event"]
@@ -146,7 +162,8 @@ def _outgoing(payload: dict[str, Any]) -> Outgoing:
                     subject_id=event["subject_id"],
                     details=tuple((label, value) for label, value in event["details"]),
                 )
-            )
+            ),
+            buttons=owner_buttons(event["kind"], event["subject_id"]),
         )
     return Outgoing(
         text=payload["text"],
