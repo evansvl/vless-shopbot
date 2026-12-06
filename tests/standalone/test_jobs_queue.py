@@ -13,7 +13,7 @@ from sunrise_infrastructure.db import Account, Audit, Database, Job, Notificatio
 from sunrise_infrastructure.operational_monitor import OperationalMonitor
 from sunrise_infrastructure.operations_queue import StandaloneOperationsQueue
 from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
-from vless_shopbot_core.models import JobRequest, PaymentFact, ShopScope
+from vless_shopbot_core.models import JobRequest, OwnerEvent, PaymentFact, ShopScope
 from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.operations import OperationFilter, Resolution
 
@@ -418,3 +418,106 @@ async def test_an_unreadable_job_fails_alone_and_the_others_run(ctx, fact):
     assert ("Платёж", "example-payment") in record.details
     assert ("Последняя ошибка", "unreadable_payload") in record.details
     assert await port.run_due(handler) == 0
+
+
+# One owner message per incident (row 3.7, commit 3)
+
+
+def gave_up(ctx, outbox_port):
+    """`run_due` with the core's handler: a stars scan without a payer gives up at once."""
+    from vless_shopbot_core.jobs import run_job
+
+    backends = SimpleNamespace(outbox=outbox_port)
+    return lambda job: run_job(backends, SCOPE, job)
+
+
+def owner_rows(ctx):
+    from shop_bot.standalone import outbox
+
+    with ctx.db.transaction() as session:
+        return [
+            row.payload["event"]
+            for row in session.scalars(select(Job).where(Job.kind == outbox.KIND))
+            if row.payload["to"] == "owner"
+        ]
+
+
+async def test_a_stars_give_up_is_one_owner_message_not_a_monitor_alert_too(ctx, staff):
+    from shop_bot.standalone import outbox
+
+    port = jobs.make(ctx)
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan"))
+    assert await port.run_due(gave_up(ctx, outbox.make(ctx))) == 0
+
+    [event] = owner_rows(ctx)
+    assert (event["kind"], event["subject_id"]) == (
+        "operations_attention",
+        "payment:example-payment",
+    )
+    [record] = jobs.operations(ctx).list(OperationFilter(kinds=("job",))).records
+    assert ("Платёж", "example-payment") in record.details  # still in the queue
+    monitor = OperationalMonitor(ctx.db, staff.config)
+    assert monitor.notify_owner() == 0
+    assert monitor.notify_owner() == 0
+    assert alerts(ctx) == []
+
+
+async def test_a_give_up_whose_owner_message_failed_alerts_through_the_monitor(ctx, staff):
+    from shop_bot.standalone import outbox
+
+    class Down:
+        async def to_owner(self, s, event, request_key):
+            raise TemporaryFailure("database down")
+
+    port = jobs.make(ctx)
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan"))
+    # Another payment's owner message does not silence this one.
+    await outbox.make(ctx).to_owner(
+        SCOPE,
+        OwnerEvent(kind="operations_attention", subject_id="payment:other-payment"),
+        "example-other",
+    )
+    assert await port.run_due(gave_up(ctx, Down())) == 0
+
+    monitor = OperationalMonitor(ctx.db, staff.config)
+    assert monitor.notify_owner() == 1
+    [body] = alerts(ctx)
+    assert "Записей, требующих внимания: 1." in body
+    assert monitor.notify_owner() == 0
+
+
+async def test_a_failed_owner_message_alerts_through_the_monitor(ctx, staff):
+    from aiogram.exceptions import TelegramBadRequest
+    from aiogram.methods import SendMessage
+
+    from shop_bot.standalone import outbox
+    from vless_shopbot_core.settings import InstallSettings
+    from vless_shopbot_core.settings.schema import TelegramInstall
+
+    class Refusing:
+        token = "1234567890:" + "a" * 35
+
+        async def send_message(self, *args, **kwargs):
+            raise TelegramBadRequest(
+                SendMessage(chat_id=1, text="x"), "Bad Request: chat not found"
+            )
+
+        async def get_me(self):
+            return None
+
+    class Source:
+        async def install(self):
+            return InstallSettings(telegram=TelegramInstall(admin_ids=[OWNER_TG])), ()
+
+    sender = replace(ctx, bot=Refusing())
+    sender.ports["settings"] = Source()
+    port = jobs.make(ctx)
+    await port.schedule(SCOPE, request(ctx, kind="stars_scan"))
+    assert await port.run_due(gave_up(ctx, outbox.make(ctx))) == 0
+    assert await outbox.make(sender).deliver_due() == 0
+
+    monitor = OperationalMonitor(ctx.db, staff.config)
+    assert monitor.notify_owner() == 1
+    [body] = alerts(ctx)
+    assert "Записей, требующих внимания: 2." in body  # the failed job and the failed message
+    assert monitor.notify_owner() == 0

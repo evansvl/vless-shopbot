@@ -351,7 +351,7 @@ class Outbox(Protocol):
         """Сообщение не в ответ на действие через бот пользователя; hosted через `tg.send` (план 3.3, spec 8.2)."""
 
     async def to_owner(self, s: S, event: OwnerEvent, request_key: str) -> None:
-        """Событие владельцу: hosted через бот-менеджер, standalone в админ-чат (план 3.3, spec 2.6)."""
+        """Событие владельцу: hosted через бот-менеджер, standalone в чат владельца, пока он в `admin_ids`, иначе первого из них (план 3.3, spec 2.6)."""
 
 
 @runtime_checkable

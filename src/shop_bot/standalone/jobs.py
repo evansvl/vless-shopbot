@@ -199,9 +199,17 @@ JOB_LABELS = {
 def record_failed_job(session: Session, row: Job, at: datetime) -> OperationRecord:
     """A failed job of `JOB_KINDS` as a `job` record of the operations queue."""
     payload = row.payload if isinstance(row.payload, dict) else {}
+    from .outbox import announced_in
+
+    # The core already told the owner about this payment through the outbox (`_give_up`):
+    # the record stays in the queue, the monitor does not alert about it again (row 3.7).
+    announced = bool(payload.get("payment_id")) and announced_in(
+        session, f"payment:{payload['payment_id']}"
+    )
     return put_operation(
         session,
-        OperationRecord(
+        announced=announced,
+        record=OperationRecord(
             kind="job",
             id="core-job:" + row.id,
             state="failed",
@@ -415,7 +423,7 @@ def _token() -> str:
 
 
 def put_operation(
-    session: Session, record: OperationRecord, *, reopen: bool = False
+    session: Session, record: OperationRecord, *, reopen: bool = False, announced: bool = False
 ) -> OperationRecord:
     """Writes a record into the queue in the caller's transaction and returns it as stored.
 
@@ -423,6 +431,9 @@ def put_operation(
     state, details or hint opens it again with a new token, as a changed legacy record returns
     to the queue; writing the same record again changes nothing, unless `reopen` asks to bring
     a resolved one back because its cause happened again.
+
+    `announced` marks a record the owner was already told about by a direct message: it is
+    listed and counted, but the monitor does not alert about it (row 3.7).
     """
     if record.kind not in KINDS or not 1 <= len(record.id) <= 64:
         raise ValueError("operation record needs a known kind and an id of 1–64 characters")
@@ -442,10 +453,11 @@ def put_operation(
         record = replace(record, created_at=stored.created_at, resolved=False)
     if record.token is None:
         record = replace(record, token=_token())
+    value = _dump(record) | ({"announced": True} if announced else {})
     if row is None:
-        session.add(Setting(key=key, value=_dump(record)))
+        session.add(Setting(key=key, value=value))
     else:
-        row.value = _dump(record)
+        row.value = value
     session.flush()
     return record
 
@@ -489,8 +501,14 @@ def close_operation(session: Session, kind: str, identifier: str) -> None:
 
 def open_records_in(session: Session) -> list[OperationRecord]:
     """Stored records still in the queue (not marked «Решено» since their last change)."""
+    return [record for record, _ in _open_in(session)]
+
+
+def _open_in(session: Session) -> list[tuple[OperationRecord, bool]]:
+    """Open stored records, each with whether the owner was already told about it."""
     rows = session.scalars(select(Setting).where(Setting.key.startswith(RECORD_PREFIX)))
-    return [record for record in (_load(row.value) for row in rows) if not record.resolved]
+    loaded = ((_load(row.value), bool(row.value.get("announced"))) for row in rows)
+    return [(record, announced) for record, announced in loaded if not record.resolved]
 
 
 def _stale() -> DomainError:
@@ -682,9 +700,12 @@ def add_to_alert(
     """The owner alert snapshot of `OperationalMonitor` with the open stored records added.
 
     Stored records count, get labels (a new or changed record alerts again) and join the list of
-    the newest records, in the item form of `OperationalMonitor.rows_in`.
+    the newest records, in the item form of `OperationalMonitor.rows_in`. An announced record
+    gets no label: the owner already has a message about it, so it never alerts by itself.
     """
-    records = [r for r in open_records_in(session) if utc(r.created_at) >= utc(not_before)]
+    opened = [(r, a) for r, a in _open_in(session) if utc(r.created_at) >= utc(not_before)]
+    records = [record for record, _ in opened]
+    announced = {record.kind + ":" + record.id for record, told in opened if told}
     if not records:
         return snapshot
     counts = dict(snapshot["counts"])
@@ -694,9 +715,10 @@ def add_to_alert(
     for record in records:
         since = utc(record.created_at)
         counts[record.kind] = counts.get(record.kind, 0) + 1
-        label = f"{record.kind}:{record.id}:{record.state}:{record.token}"
-        labels.append(label)
-        label_since[label] = since
+        if record.kind + ":" + record.id not in announced:
+            label = f"{record.kind}:{record.id}:{record.state}:{record.token}"
+            labels.append(label)
+            label_since[label] = since
         items.append(
             {
                 "key": record.kind + ":" + record.id,

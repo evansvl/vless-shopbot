@@ -609,6 +609,21 @@ def _record_failed(session: Session, row: Job, at: datetime) -> None:
     )
 
 
+def announced_in(session: Session, subject_id: str) -> bool:
+    """Whether an `operations_attention` owner event about `subject_id` is in the outbox."""
+    found = session.scalar(
+        select(Job.id)
+        .where(
+            Job.kind == KIND,
+            Job.payload["to"].as_string() == "owner",
+            Job.payload["event"]["kind"].as_string() == "operations_attention",
+            Job.payload["event"]["subject_id"].as_string() == subject_id,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 def _record_expired(session: Session, counts: dict[str, int], at: datetime) -> None:
     """Adds expired owner events to the record of the day, keeping its token while it is open,
     so the owner is told once a day however many rounds expire events."""
