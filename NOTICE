@@ -61,3 +61,5 @@ row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
   from adapter.py, leading to the same confirmation.
 - alerts.py: the buttons of the owner's device alerts from adapter.py, as
   stable callbacks.
+- promos.py: promo codes from promo_admin.py (PromoAdminFlow) and
+  promo_reward/percent from adapter.py.

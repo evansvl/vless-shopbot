@@ -37,6 +37,14 @@ class AdminHost:
         """`BotAdmin.<method>(actor, ...)` in a thread."""
         return await asyncio.to_thread(getattr(self.console, method), self.actor, *args, **kwargs)
 
+    async def call_checked(
+        self, backend: Any, capability: str, method: str, *args: Any, **kwargs: Any
+    ) -> Any:
+        """`backend.<method>(actor, ...)` of a backend that checks no capability itself
+        (`Admin`, `SupportInbox`): `authorize_admin(actor, capability)` on the server first."""
+        await self.call("authorize_admin", capability)
+        return await asyncio.to_thread(getattr(backend, method), self.actor, *args, **kwargs)
+
     async def _describe(self) -> None:
         if self._capabilities is None:
             info = await self.call("capabilities")

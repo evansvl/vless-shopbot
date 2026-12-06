@@ -17,7 +17,7 @@ from vless_shopbot_core.bot.menu import MenuEntry, MenuFacts
 from vless_shopbot_core.middleware import UpdateContext
 from vless_shopbot_core.models import Button
 
-from . import flow, gift, moderation, users
+from . import flow, gift, moderation, promos, users
 from .access import AdminIds, IsAdmin
 
 ADMIN = "admin"
@@ -37,12 +37,17 @@ def register_menu(router: Router, deps: ScreenDeps) -> None:
 
 
 def admin_router(
-    console: Any, read: AdminIds, web: str | None = None, secret: str | None = None
+    console: Any,
+    read: AdminIds,
+    web: str | None = None,
+    secret: str | None = None,
+    admin: Any = None,
 ) -> Router:
     """Admin screens over `BotAdmin`, only for users in the admin list now.
 
     `web` is the web panel's base URL for the link buttons (settings, tariffs, messages);
-    `secret` checks the signed `hw1:` buttons of the owner's notices.
+    `secret` checks the signed `hw1:` buttons of the owner's notices; `admin` is the
+    standalone `Admin` (promo codes), whose calls are checked with `authorize_admin` first.
     """
     router = Router(name="standalone.admin")
     # A root filter on every update type (review of 83188d5): aiogram checks it before the
@@ -57,4 +62,5 @@ def admin_router(
     open_user = users.register(router, console, (moderation.card_buttons, gift.card_buttons))
     gift.register(router, console)
     moderation.register(router, console, open_user, secret)
+    promos.register(router, console, admin)
     return router

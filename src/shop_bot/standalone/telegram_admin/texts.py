@@ -63,6 +63,15 @@ ICONS = MappingProxyType(
         "cancel": "⛔️",
         "cash": "👛",
         "link": "🔗",
+        "admin_promos": "🎫",
+        "admin_promo_create": "➕",
+        "admin_promo_percent": "📉",
+        "admin_promo_fixed_rub": "💴",
+        "admin_promo_free_days": "🎁",
+        "admin_promo_all": "🌍",
+        "admin_promo_first_purchase": "🐣",
+        "admin_promo_renewal": "🔄",
+        "admin_promo_confirm": "✅",
     }
 )
 
