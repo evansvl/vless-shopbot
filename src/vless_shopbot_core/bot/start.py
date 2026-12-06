@@ -18,6 +18,11 @@ Spec 8.3 and 8.6, behaviour of the current bot (`sunrise_bot.adapter`: `main`, `
 The main menu draws the entries of `ScreenDeps.menu` (`bot.menu`): this module adds the
 sections of the current bot, other modules add theirs.
 
+Row 3.7: the option `start.staff` (`ScreenDeps.options`), an async `(ctx) -> bool`, tells
+whether the user is staff of the shop (standalone: an ID of `install.telegram.admin_ids`).
+Staff pass the channel gate, and the menu facts carry it (`MenuFacts.staff`) for an admin
+entry. Without the option nobody is staff.
+
 Row 3.12 (spec 8.3, 8.6): «📄 Документы» is always in the menu and opens the terms, the policy
 and «Возвраты» (the `refund` section of the terms); with `menu.show_expiry` (on by default) the
 menu text names the nearest end of an active subscription and how many more there are.
@@ -57,6 +62,7 @@ from .ui import card, days_left, label, moment, nav_row
 
 __all__ = [
     "ACCEPT",
+    "STAFF_OPTION",
     "CHANNEL_CHECK",
     "DOCUMENTS_ACTION",
     "MAIN",
@@ -77,6 +83,11 @@ CHANNEL_CHECK = "channel_check"
 DOCUMENTS_ACTION = "documents"
 """«Документы» of the main menu (row 3.12)."""
 
+STAFF_OPTION = "start.staff"
+"""`ScreenDeps.options` key of the async `(ctx) -> bool` that says whether the user is staff."""
+
+Staff = Callable[[UpdateContext], Awaitable[bool]]
+
 Membership = Literal["member", "outside", "unknown", "unconfigured"]
 _MEMBER = frozenset({"creator", "administrator", "member"})
 
@@ -89,7 +100,7 @@ def register(router: Router, deps: ScreenDeps) -> None:
     deps.views[MAIN] = screens.show_main
     deps.views["banned"] = show_banned
 
-    gate = _ChannelGate()
+    gate = _ChannelGate(deps.options.get(STAFF_OPTION))
     router.message.middleware(gate)
     router.callback_query.middleware(gate)
 
@@ -190,7 +201,7 @@ class _Start:
         if legal is not None:
             await show_consent(ctx, legal)
             return
-        facts = await _facts(ctx)
+        facts = await _facts(ctx, self.deps.options.get(STAFF_OPTION))
         body = ctx.texts("welcome")
         if ctx.settings.menu.show_expiry and (expiry := _expiry(ctx, facts.subscriptions)):
             body += "\n\n" + expiry
@@ -214,7 +225,7 @@ def _expiry(ctx: UpdateContext, subscriptions: tuple[Subscription, ...]) -> str 
     return ctx.texts("menu_expiry_more", n=len(active) - 1, **params)
 
 
-async def _facts(ctx: UpdateContext) -> MenuFacts:
+async def _facts(ctx: UpdateContext, staff: Staff | None = None) -> MenuFacts:
     backends, scope = ctx.backends, ctx.scope
     customer_id = ctx.customer.id if ctx.customer else ""
     capabilities = await backends.catalog.capabilities(scope)
@@ -228,6 +239,7 @@ async def _facts(ctx: UpdateContext) -> MenuFacts:
         subscriptions=subscriptions,
         trial=trial,
         balance_kop=account.balance_kop,
+        staff=staff is not None and await staff(ctx),
     )
 
 
@@ -391,7 +403,13 @@ async def show_channel(ctx: UpdateContext, status: Membership) -> None:
 
 
 class _ChannelGate(BaseMiddleware):
-    """Inner middleware of the shop screens: the channel screen until the customer joins."""
+    """Inner middleware of the shop screens: the channel screen until the customer joins.
+
+    Staff (`start.staff`) pass without the check, as admins did in the old bot.
+    """
+
+    def __init__(self, staff: Staff | None = None):
+        self.staff = staff
 
     async def __call__(
         self,
@@ -408,6 +426,8 @@ class _ChannelGate(BaseMiddleware):
             or _payment(event)
             or (action is not None and action.name == CHANNEL_CHECK and not action.stable)
         ):
+            return await handler(event, data)
+        if self.staff is not None and await self.staff(ctx):
             return await handler(event, data)
         status = await membership(ctx)
         if status == "member":

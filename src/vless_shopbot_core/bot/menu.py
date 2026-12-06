@@ -71,6 +71,8 @@ class MenuFacts:
     """The trial the customer can start now; None when the trial is off or used."""
     balance_kop: int = 0
     """The customer's main balance (spec 4.13): its section stays while money is left."""
+    staff: bool = False
+    """The user is staff of the shop by the app's `start.staff` option (row 3.7)."""
 
 
 MenuButton = Callable[["UpdateContext", MenuFacts], Button | None]
