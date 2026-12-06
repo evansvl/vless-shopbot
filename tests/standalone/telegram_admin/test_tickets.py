@@ -225,3 +225,41 @@ async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_answer(admin
     await stale_for_second_admin(admin, admin.button("Ответить"))
     await admin.feed(message("Ответ.", SECOND))
     assert team_messages(admin, ticket_id) == 0
+
+
+async def test_a_long_thread_fits_one_telegram_message(admin):
+    """Five messages of 1000 characters: the screen is sent (the fake Telegram refuses more
+    than 4096), long messages are shortened with «…» and the hidden ones are counted."""
+    ticket_id = await ticket(admin, body="а" * 1000)
+    desk = StandaloneSupportDesk(inbox_for(admin.runtime).ctx)
+    for index in range(4):
+        desk._open_or_append(customer(admin), str(index) * 1000, None, f"k-long-{index}")
+    await open_thread(admin)
+    screen = last(admin)
+    assert "#1" in screen.text and "…" in screen.text and "Скрыто сообщений" in screen.text
+    assert "3" * 100 in screen.text  # the newest message is shown
+    assert (
+        any(
+            b.url == f"https://example.test/support/{ticket_id}"
+            for row in screen.reply_markup.inline_keyboard
+            for b in row
+        )
+        or "веб-панели" in screen.text
+    )
+
+
+async def test_an_answer_is_never_awaited_again_once_it_is_saved(admin, monkeypatch):
+    """The thread after the answer fails to render: the answer is saved and queued, the admin
+    is no longer awaited, so a second text is not a second answer."""
+    ticket_id = await ticket(admin)
+    await open_thread(admin)
+    await admin.feed(press(admin.button("Ответить"), OWNER))
+
+    def broken(self, ticket_id):
+        raise RuntimeError("example render failure")
+
+    monkeypatch.setattr(SupportInbox, "thread", broken)
+    await admin.feed(message("Первый ответ.", OWNER))
+    assert team_messages(admin, ticket_id) == 1
+    await admin.feed(message("Первый ответ.", OWNER))  # the admin sends it again
+    assert team_messages(admin, ticket_id) == 1

@@ -14,6 +14,7 @@ customer's file is a link to the web ticket page, it is not resent. The answer p
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -22,7 +23,7 @@ from aiogram.filters import Filter
 from aiogram.types import CallbackQuery, Message
 
 from vless_shopbot_core.conversations import Action, Expecting, OnAction
-from vless_shopbot_core.middleware import UpdateContext
+from vless_shopbot_core.middleware import ESCAPING, UpdateContext
 
 from . import texts
 from .host import AdminHost
@@ -38,9 +39,38 @@ LIST, THREAD, ANSWER, CLOSE, CLOSE_OK = (
 STABLE = "adm.ticket"
 INPUT = "adm.ticket.in"
 CAPABILITY = "messages_write"
+log = logging.getLogger(__name__)
 PAGE_SIZE = 8
 LISTS = {"open": "Ждут ответа", "answered": "С ответом"}
 AUTHORS = {"user": "Пользователь", "team": "Поддержка"}
+
+
+THREAD_BUDGET, MESSAGE_LIMIT = 3000, 700
+"""Visible characters of the shown messages and of one message: with the header the thread
+stays under Telegram's 4096 (UTF-16 units, as Telegram counts them)."""
+
+
+def units(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def fitting(thread: list[Any]) -> list[tuple[Any, str]]:
+    """The newest messages that fit the budget, oldest first; a long one ends with «…»."""
+    shown: list[tuple[Any, str]] = []
+    used = 0
+    for item in reversed(thread):
+        text = item.body or ""
+        if units(text) > MESSAGE_LIMIT:
+            text = (
+                text.encode("utf-16-le")[: 2 * (MESSAGE_LIMIT - 1)].decode("utf-16-le", "ignore")
+                + "…"
+            )
+        cost = units(text) + 60  # the author line and the file line
+        if used + cost > THREAD_BUDGET:
+            break
+        shown.append((item, text))
+        used += cost
+    return shown[::-1]
 
 
 def ticket_of(value: object) -> str | None:
@@ -130,11 +160,14 @@ def register(router: Router, console: Any, inbox: Any, web: str | None) -> None:
             field("Состояние", view.status_label),
             Html(""),
         ]
-        for item in thread[-10:]:
+        shown = fitting(thread)
+        if hidden := len(thread) - len(shown):
+            body += [esc(f"Скрыто сообщений: {hidden}. Вся переписка в веб-панели."), Html("")]
+        for item, text in shown:
             who = AUTHORS.get(item.author, item.author)
             body.append(esc(f"{who} · {item.created_at:%d.%m.%Y %H:%M}"))
-            if item.body:
-                body.append(esc(item.body[:1000]))
+            if text:
+                body.append(esc(text))
             if item.has_file:
                 body.append(esc("Файл: откройте обращение в веб-панели."))
             body.append(Html(""))
@@ -193,8 +226,22 @@ def register(router: Router, console: Any, inbox: Any, web: str | None) -> None:
             str(host.actor),
             request_key=ctx.request_key("ticket_reply"),
         )
+        # The answer is saved and queued: never await it again. A failed handler would restore
+        # the awaited input (`Conversation.save(keep_input=False)`), and the admin's next text
+        # would be a second answer, so a failed render ends here with a short screen.
         ctx.conversation.finish()
-        await show_thread(host, ticket)
+        try:
+            await show_thread(host, ticket)
+        except ESCAPING:
+            raise  # a repeat of this update has the same request key: one answer
+        except Exception as error:  # noqa: BLE001
+            log.warning("operation=ticket_thread result=failed error_type=%s", type(error).__name__)
+            await host.show(
+                "success_heading",
+                "Ответ отправлен",
+                [esc("Ответ сохранён и поставлен в очередь. Откройте обращение заново.")],
+                back=LIST,
+            )
 
     async def close(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
         host = AdminHost(ctx, console)
