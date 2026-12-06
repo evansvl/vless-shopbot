@@ -37,3 +37,11 @@ Later upstream changes ported into this distribution:
   parts), ported to tests/port_reference and tests/port_contract and adapted to
   this build. Tests of features this build does not have were dropped; payment
   history checks are kept as strict xfail until that screen returns.
+
+Code of the bundled shipap bot (src/sunrise_bot, from cbcea3b) moved into the
+standalone Telegram admin of the core bot (src/shop_bot/standalone/telegram_admin,
+row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
+- render.py: money() from admin_flow.py and the card layout of AdminFlow.show.
+- texts.py: admin words from admin_flow.py and copy.py (admin_brand, the audit
+  reason), emoji from theme.py (ICONS, ADMIN_ICON_ALIASES).
+- host.py: AdminFlow.call and AdminFlow.show over the core's UpdateContext.
