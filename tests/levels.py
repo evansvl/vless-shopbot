@@ -51,6 +51,10 @@ SNAPSHOT_PATHS = (
 MONEY_PATHS = ("tests/core/test_money_", "tests/test_device_terms.py")
 MUTATION_PATHS = ("tests/core/test_contracts_money_mutants.py",)
 HYPOTHESIS_PROFILES = {"fast": "dev", "commit": "dev", "full": "full", "money": "money"}
+COLLECTED = pytest.StashKey[tuple[str, ...]]()
+"""Node ids of every collected test, before the level and `-k` select (tests/retired.py)."""
+WHOLE_SUITE = pytest.StashKey[bool]()
+"""Whether this run collected the whole suite: no paths but `tests/`, no `--lf` or `--ignore`."""
 NOT_FAST = ("postgres", "slow", "snapshot", "mutation")
 CONTRACT_ID = re.compile(r"\[(?:[^\]]*-)?([A-Z][A-Za-z]+)\.[a-z_0-9]+\]$")
 """Contract area in a parametrized contract test id: `test_contract[Balance.rule]`."""
@@ -77,13 +81,29 @@ def pytest_configure(config: pytest.Config) -> None:
     if worker is not None:
         # An xdist worker gets the paths as explicit arguments: it takes the main process's level.
         config.option.level = worker["level"]
-    elif config.option.level is None:
+        config.stash[WHOLE_SUITE] = worker.get("whole_suite", False)
+    else:
+        config.stash[WHOLE_SUITE] = _whole_suite(config)
+    if worker is None and config.option.level is None:
         explicit = config.args_source == pytest.Config.ArgsSource.ARGS
         config.option.level = "full" if explicit else "fast"
     if config.option.level == "fast":
         for name in POSTGRES_ENV:
             os.environ.pop(name, None)
     _hypothesis_profile(config)
+
+
+def _whole_suite(config: pytest.Config) -> bool:
+    """No narrowing of what is collected: only `tests/` (or the root) as paths, no last-failed,
+    stepwise, ignore or deselect options. `-k` and the level select after collection."""
+    narrowing = ("lf", "failedfirst", "stepwise", "ignore", "ignore_glob", "deselect")
+    if any(getattr(config.option, name, None) for name in narrowing):
+        return False
+    if config.args_source != pytest.Config.ArgsSource.ARGS:
+        return True
+    here = config.invocation_params.dir
+    whole = {(ROOT / "tests").resolve(), ROOT.resolve()}
+    return all("::" not in arg and (here / arg).resolve() in whole for arg in config.args)
 
 
 def _hypothesis_profile(config: pytest.Config) -> None:
@@ -111,6 +131,7 @@ def _hypothesis_profile(config: pytest.Config) -> None:
 def pytest_configure_node(node) -> None:
     """xdist: every worker runs at the level of the main process."""
     node.workerinput["level"] = node.config.option.level
+    node.workerinput["whole_suite"] = node.config.stash[WHOLE_SUITE]
 
 
 def _path(item: pytest.Item) -> str:
@@ -163,6 +184,7 @@ def _selected(config: pytest.Config, items: list[pytest.Item]) -> list[pytest.It
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    config.stash[COLLECTED] = tuple(item.nodeid for item in items)
     for item in items:
         mark(item)
     selected = _selected(config, items)

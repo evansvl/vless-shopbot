@@ -3,54 +3,11 @@ import asyncio
 import pytest
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
-from aiogram.client.session.base import BaseSession
-from aiogram.exceptions import TelegramBadRequest
-from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage, SendRichMessage, SetWebhook
-from aiogram.types import Message
+from aiogram.methods import EditMessageText, SendMessage, SendRichMessage, SetWebhook
 from sunrise_bot.content import render_classic, render_plain, render_rich
 from sunrise_bot.presentation import Presenter
 from sunrise_bot.safety import BotSafety, GuardedSession
-
-TOKEN = "700001:" + "x" * 35
-
-
-class FakeSession(BaseSession):
-    def __init__(self, fail_html=False, fail_rich=False):
-        super().__init__()
-        self.calls = []
-        self.fail_html = fail_html
-        self.fail_rich = fail_rich
-
-    async def close(self):
-        pass
-
-    async def stream_content(self, *args, **kwargs):
-        if False:
-            yield b""
-
-    async def make_request(self, bot, method, timeout=None):
-        self.calls.append(method)
-        if isinstance(method, AnswerCallbackQuery):
-            return True
-        if isinstance(method, SetWebhook):
-            return True
-        if self.fail_rich and (
-            isinstance(method, SendRichMessage)
-            or isinstance(method, EditMessageText)
-            and method.rich_message is not None
-        ):
-            raise TelegramBadRequest(method=method, message="rich message format is unsupported")
-        if self.fail_html and isinstance(method, (SendMessage, EditMessageText)) and method.parse_mode:
-            raise TelegramBadRequest(method=method, message="can't parse entities")
-        return Message.model_validate(
-            {
-                "message_id": len(self.calls),
-                "date": 1791384304,
-                "chat": {"id": method.chat_id, "type": "private"},
-                "text": getattr(method, "text", ""),
-            },
-            context={"bot": bot},
-        )
+from telegram_fakes import TOKEN, FakeSession  # noqa: F401 (imported from here by other tests)
 
 
 def test_guard_denies_empty_allowlists_and_wrong_bot():

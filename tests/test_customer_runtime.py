@@ -12,9 +12,8 @@ import httpx
 import pytest
 from aiogram import Bot
 from helpers import migration_head, signed_payment
-from port_reference.test_dispatcher import callback_update, find_button, message_update
-from port_reference.test_presentation import TOKEN, FakeSession
 from sqlalchemy import func, select, text
+from telegram_fakes import TOKEN, FakeSession, callback_update, find_button, message_update
 from test_port_postgres import postgres as postgres
 
 from shop_bot.core.config import get_settings

@@ -2,11 +2,9 @@ import asyncio
 
 from aiogram import Bot
 from aiogram.methods import AnswerCallbackQuery
-from aiogram.types import Update
 from sunrise_bot.adapter import BotApplication
 from sunrise_bot.safety import BotSafety
-
-from .test_presentation import TOKEN, FakeSession
+from telegram_fakes import TOKEN, FakeSession, callback_update, find_button, message_update  # noqa: F401
 
 
 class FakeCommerce:
@@ -156,51 +154,6 @@ class FakeCommerce:
     def enroll(self, account_id, sid):
         self.calls.append(("enroll", str(account_id), sid))
         raise ValueError("disabled")
-
-
-def message_update(uid=101, text="/start"):
-    return Update.model_validate(
-        {
-            "update_id": 1,
-            "message": {
-                "message_id": 10,
-                "date": 1791384304,
-                "chat": {"id": uid, "type": "private"},
-                "from": {"id": uid, "is_bot": False, "first_name": "Тест"},
-                "text": text,
-            },
-        }
-    )
-
-
-def callback_update(data, uid=101):
-    return Update.model_validate(
-        {
-            "update_id": 2,
-            "callback_query": {
-                "id": "cb-synthetic",
-                "from": {"id": uid, "is_bot": False, "first_name": "Тест"},
-                "chat_instance": "synthetic",
-                "data": data,
-                "message": {
-                    "message_id": 1,
-                    "date": 1791384304,
-                    "chat": {"id": uid, "type": "private"},
-                    "text": "Меню",
-                },
-            },
-        }
-    )
-
-
-def find_button(session, label):
-    for call in reversed(session.calls):
-        if getattr(call, "reply_markup", None):
-            for row in call.reply_markup.inline_keyboard:
-                for button in row:
-                    if label in button.text:
-                        return button.callback_data
-    raise AssertionError(f"Кнопка не найдена: {label}")
 
 
 def setup():
