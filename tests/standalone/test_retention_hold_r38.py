@@ -160,10 +160,14 @@ async def test_connect_and_qr_of_a_held_subscription_show_no_link(world):
     calls = [c for step in recorded for c in step["calls"]]
     assert not any(c["method"] == "photo" for c in calls), calls
     assert not any(LINK in (c.get("text") or "") for c in calls)
-    after = screens(await play(world, (*CARD, ("press", "Подключить"))))[-1]
+    # The «Подключить» of the card drawn before the hold (4d: the held card has none).
+    after = screens(await play(world, (("repeat", "Подключить"),)))[-1]
     assert LINK not in after["text"] and LINK not in urls(after)
     assert "Ссылка пока недоступна" in after["text"]
     assert not any("QR" in cell["text"] for row in after["keyboard"] for cell in row)
+    card = screens(await play(world, CARD))[-1]
+    labels = [cell["text"] for row in card["keyboard"] for cell in row]
+    assert not any("Подключить" in label for label in labels), labels
 
 
 @pytest.mark.parametrize(
@@ -177,9 +181,11 @@ async def test_connect_and_qr_of_a_held_subscription_show_no_link(world):
 )
 async def test_a_held_subscription_is_not_sold(world, path):
     db = world.harness.shop(world.scope).db
+    await play(world, CARD)
     hold(db, LIMITED_SID, "pending")
-    steps = tuple(("press", label) for label in path)
-    recorded = await play(world, (*CARD, *steps), errors=True)
+    # The buttons of the card drawn before the hold (4d: the held card has none of them).
+    steps = (("repeat", path[0]), *(("press", label) for label in path[1:]))
+    recorded = await play(world, steps, errors=True)
     refusal = screens(recorded)[-1]["text"]
     assert ERROR_TITLE in refusal and "требует проверки" in refusal, refusal
     assert orders(db) == 0

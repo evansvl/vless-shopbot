@@ -128,7 +128,9 @@ async def show_order(
     settlement: Settlement | None = None,
 ) -> None:
     paid = paid_text = None
-    if payment.status == "succeeded" and payment.kind == "topup":
+    if payment.status == "succeeded" and payment.review:
+        paid = "order_paid_review"  # a topup too: received, not credited yet (row 3.8)
+    elif payment.status == "succeeded" and payment.kind == "topup":
         paid_text = await _topup_paid(ctx, payment)
     elif payment.status == "succeeded":
         paid = await _paid_state(ctx, payment, settlement)

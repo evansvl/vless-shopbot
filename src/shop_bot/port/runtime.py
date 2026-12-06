@@ -258,79 +258,92 @@ class Runtime:
         )
         return application
 
-    async def work(self):
-        from shop_bot.core.asyncio import run_sync
+    WORK_GROUPS = (
+        ("payments", 15),
+        ("access", 15),
+        ("events", 60),
+        ("notifications", 15),
+        ("retention", 300),
+    )
+    """Background groups of `work` and their pause in seconds; `tick` runs one group once."""
+
+    def groups(self):
+        """The operations of each background group, built for one tick from the current
+        `Commerce`, so a reload between ticks is used by the next one (row 3.8, lead decision
+        L1). Called by `tick` under `self.lock.read()` with `self.commerce` set."""
         from shop_bot.standalone.panel import rename_service
         from sunrise_infrastructure.broadcasts import BroadcastService
         from sunrise_infrastructure.operational_monitor import OperationalMonitor
         from sunrise_infrastructure.panel_contacts import PanelContactSync
         from sunrise_infrastructure.scheduler import Scheduler
-        from sunrise_infrastructure.subscription_archive import DeferredArchiveOwnerNotices
         from sunrise_infrastructure.subscription_engagement import SubscriptionEngagement
 
+        scheduler = Scheduler(self.commerce, self.settings)
+        broadcasts = BroadcastService(self.commerce, self.settings)
+        return {
+            "payments": (self.payments.recover,),
+            "access": (
+                self.refresh_mappings,
+                # Renames first: provisioning waits on a move in progress (row 2.5).
+                lambda: rename_service(self.db, self.instance_id).run_due(),
+                self.commerce.run_jobs,
+                lambda: PanelContactSync(self.commerce).run_pending(),
+            ),
+            "events": (
+                lambda: self.events.reconcile_pending(limit=5),
+                scheduler.sync_panel_routes,
+                lambda: SubscriptionEngagement(self.commerce, self.notifications).run_due(),
+                self._archive_notices,
+                # Stale delivery checks close first, so they never reach the alert.
+                lambda: OperationalMonitor(self.db, self.settings).auto_acknowledge_deliveries(),
+                lambda: OperationalMonitor(self.db, self.settings).notify_owner(),
+            ),
+            "notifications": (
+                scheduler.notify_ready,
+                scheduler.remind,
+                broadcasts.expand_pending,
+                self.notifications.deliver_pending,
+                broadcasts.report_completed,
+            ),
+            "retention": (
+                self.commerce.retention.schedule_due,
+                self.commerce.retention.run_jobs,
+            ),
+        }
+
+    def _archive_notices(self):
+        """The owner-notice replay pages with a cursor, so it lives as long as its commerce."""
+        from sunrise_infrastructure.subscription_archive import DeferredArchiveOwnerNotices
+
+        kept = self.__dict__.setdefault("_archive_kept", {})
+        if kept.get("commerce") is not self.commerce:
+            kept["commerce"] = self.commerce
+            kept["notices"] = DeferredArchiveOwnerNotices(self.commerce, self.notifications)
+        return kept["notices"].run_pending()
+
+    def tick(self, name):
+        """Runs the background group `name` once, as `work` does: each operation on its own,
+        a failure logged without stopping the next one; nothing without a `Commerce`."""
+        with self.lock.read():
+            if not self.commerce:
+                return
+            for operation in self.groups()[name]:
+                try:
+                    operation()
+                except Exception as error:
+                    log.error(
+                        "operation=customer_recovery task=%s error_type=%s",
+                        name,
+                        type(error).__name__,
+                    )
+
+    async def work(self):
+        from shop_bot.core.asyncio import run_sync
+
         async def repeat(name, interval):
-            kept = {}
-
-            def archive_notices():
-                # The owner-notice replay pages with a cursor, so it lives as long as its commerce.
-                if kept.get("commerce") is not self.commerce:
-                    kept["commerce"] = self.commerce
-                    kept["notices"] = DeferredArchiveOwnerNotices(self.commerce, self.notifications)
-                return kept["notices"].run_pending()
-
-            def perform():
-                with self.lock.read():
-                    if not self.commerce:
-                        return
-                    scheduler = Scheduler(self.commerce, self.settings)
-                    broadcasts = BroadcastService(self.commerce, self.settings)
-                    groups = {
-                        "payments": (self.payments.recover,),
-                        "access": (
-                            self.refresh_mappings,
-                            # Renames first: provisioning waits on a move in progress (row 2.5).
-                            lambda: rename_service(self.db, self.instance_id).run_due(),
-                            self.commerce.run_jobs,
-                            lambda: PanelContactSync(self.commerce).run_pending(),
-                        ),
-                        "events": (
-                            lambda: self.events.reconcile_pending(limit=5),
-                            scheduler.sync_panel_routes,
-                            lambda: SubscriptionEngagement(
-                                self.commerce, self.notifications
-                            ).run_due(),
-                            archive_notices,
-                            # Stale delivery checks close first, so they never reach the alert.
-                            lambda: OperationalMonitor(
-                                self.db, self.settings
-                            ).auto_acknowledge_deliveries(),
-                            lambda: OperationalMonitor(self.db, self.settings).notify_owner(),
-                        ),
-                        "notifications": (
-                            scheduler.notify_ready,
-                            scheduler.remind,
-                            broadcasts.expand_pending,
-                            self.notifications.deliver_pending,
-                            broadcasts.report_completed,
-                        ),
-                        "retention": (
-                            self.commerce.retention.schedule_due,
-                            self.commerce.retention.run_jobs,
-                        ),
-                    }
-                    for operation in groups[name]:
-                        try:
-                            operation()
-                        except Exception as error:
-                            log.error(
-                                "operation=customer_recovery task=%s error_type=%s",
-                                name,
-                                type(error).__name__,
-                            )
-
             while True:
                 try:
-                    await run_sync(perform)
+                    await run_sync(self.tick, name)
                 except Exception as error:
                     log.error(
                         "operation=customer_recovery task=%s error_type=%s",
@@ -341,13 +354,7 @@ class Runtime:
 
         tasks = [
             asyncio.create_task(repeat(name, interval), name="customer-" + name)
-            for name, interval in (
-                ("payments", 15),
-                ("access", 15),
-                ("events", 60),
-                ("notifications", 15),
-                ("retention", 300),
-            )
+            for name, interval in self.WORK_GROUPS
         ]
         try:
             await asyncio.gather(*tasks)

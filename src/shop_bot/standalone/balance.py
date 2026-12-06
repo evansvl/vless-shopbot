@@ -287,7 +287,8 @@ def pending_topups_in(session: Session, account_id: int) -> list[TopupPayment]:
     return [
         topup_payment(order, topup_status(order, checkout))
         for order, checkout in rows
-        if topup_status(order, checkout) == "pending"
+        # A topup sent to review is never paid by its link again (row 3.8).
+        if topup_status(order, checkout) == "pending" and not checkout.review
     ]
 
 

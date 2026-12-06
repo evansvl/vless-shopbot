@@ -356,3 +356,154 @@ async def test_an_old_link_checkout_paid_after_the_switch_is_fulfilled_once(shop
         assert session.scalar(select(func.count()).select_from(CheckoutEvent)) == 1
         assert session.scalar(select(func.count()).where(Job.kind == "provision")) == 1
     assert facts(runtime)[:2] == (1, 1)
+
+
+# R1 (design 3.8, 4e): a link payment's notice comes from the runtime's background groups
+
+
+def _sent(delivered, text):
+    return [payload for _, payload, _ in delivered if text in str(payload)]
+
+
+async def test_a_link_payment_webhook_gives_one_paid_notice_through_the_runtime_groups(shop, core):
+    """The provider's webhook only records the payment (`Payments.webhook` → `apply`); the
+    runtime's "payments" group fulfils it and the "notifications" group delivers the engine's
+    «Заказ оплачен» once. Repeats of the webhook and of both ticks add nothing (design 3.8, R1:
+    the old bot's notice survives the switch only through these groups)."""
+    from helpers import signed_payment
+
+    from shop_bot.services.settings import initialize_credentials
+    from shop_bot.web.app import create_webhook_app
+
+    runtime, account_id, product = shop
+    controller, _ = core
+    groups = runtime.groups()
+    assert runtime.payments.recover in groups["payments"]
+    assert runtime.notifications.deliver_pending in groups["notifications"]
+
+    def opened():
+        async def link(order, **options):
+            return Invoice("42", "https://pay.example/42")
+
+        PROVIDERS["cryptobot"].create_invoice, saved = link, PROVIDERS["cryptobot"].create_invoice
+        try:
+            with runtime.db.transaction() as session:
+                session.merge(Setting(key="payment_methods", value=methods_row("cryptobot")))
+            quote = runtime.commerce.quote(
+                account_id, product, 30, "purchase", payment_method="cryptobot"
+            )
+            return runtime.commerce.create_order(
+                account_id, quote["id"], str(uuid4()), source="bot"
+            )
+        finally:
+            PROVIDERS["cryptobot"].create_invoice = saved
+
+    order = await asyncio.to_thread(opened)
+    # The runtime's `NotificationService` sends by the Bot API over httpx: kept here instead.
+    delivered = []
+    runtime.notifications.telegram_transport = lambda *args: delivered.append(args)
+    await asyncio.to_thread(initialize_credentials)
+    app = create_webhook_app(controller)
+    app.config.update(TESTING=True)
+    client = app.test_client()
+    data, raw, signature = signed_payment("cryptobot", order["id"])
+
+    def webhook():
+        response = client.post(
+            "/cryptobot-webhook",
+            data=raw,
+            headers={"crypto-pay-api-signature": signature, "Content-Type": "application/json"},
+        )
+        assert response.status_code == 200, response.text
+
+    await asyncio.to_thread(webhook)
+    assert _sent(delivered, "Заказ оплачен") == [], "the webhook alone notifies nobody"
+    for _ in range(2):
+        await asyncio.to_thread(runtime.tick, "payments")
+        await asyncio.to_thread(runtime.tick, "notifications")
+        assert len(_sent(delivered, "Заказ оплачен")) == 1
+        await asyncio.to_thread(webhook)
+    with runtime.db.transaction() as session:
+        assert session.get(Checkout, order["id"]).state == "provisioning"
+    assert facts(runtime)[:2] == (1, 1)
+
+
+# L1 (design 3.8): the group table is built per tick from the current runtime
+
+
+def _runtime(commerce, payments, notifications=None):
+    from shop_bot.port.lifecycle import Lifecycle
+    from shop_bot.port.runtime import Runtime
+
+    rt = Runtime.__new__(Runtime)
+    rt.lock, rt.settings, rt.db, rt.instance_id = Lifecycle(), None, None, "example"
+    rt.commerce, rt.payments = commerce, payments
+    rt.notifications = notifications or SimpleNamespace(deliver_pending=lambda: None)
+    rt.events = SimpleNamespace(reconcile_pending=lambda limit: None)
+    rt.refresh_mappings = lambda: None
+    return rt
+
+
+def _commerce(calls, name):
+    return SimpleNamespace(
+        run_jobs=lambda: calls.append(f"{name}.run_jobs"),
+        retention=SimpleNamespace(
+            schedule_due=lambda: calls.append(f"{name}.schedule_due"),
+            run_jobs=lambda: calls.append(f"{name}.retention"),
+        ),
+    )
+
+
+def test_a_reload_between_ticks_is_used_by_the_next_tick(monkeypatch):
+    from sunrise_infrastructure import broadcasts, scheduler
+
+    class Quiet:
+        def __init__(self, *args):
+            pass
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    monkeypatch.setattr(scheduler, "Scheduler", Quiet)
+    monkeypatch.setattr(broadcasts, "BroadcastService", Quiet)
+    calls = []
+    rt = _runtime(
+        _commerce(calls, "old"), SimpleNamespace(recover=lambda: calls.append("old.recover"))
+    )
+    rt.tick("payments")
+    rt.tick("retention")
+    # What `Runtime.reload` swaps under the write lock.
+    rt.commerce = _commerce(calls, "new")
+    rt.payments = SimpleNamespace(recover=lambda: calls.append("new.recover"))
+    rt.tick("payments")
+    rt.tick("retention")
+    assert calls == [
+        "old.recover",
+        "old.schedule_due",
+        "old.retention",
+        "new.recover",
+        "new.schedule_due",
+        "new.retention",
+    ]
+
+
+def test_a_tick_without_commerce_does_nothing():
+    rt = _runtime(None, SimpleNamespace(recover=lambda: pytest.fail("ran without commerce")))
+    for name, _ in rt.WORK_GROUPS:
+        rt.tick(name)
+
+
+def test_work_runs_exactly_the_groups_of_the_table(monkeypatch):
+    from sunrise_infrastructure import broadcasts, scheduler
+
+    class Quiet:
+        def __init__(self, *args):
+            pass
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    monkeypatch.setattr(scheduler, "Scheduler", Quiet)
+    monkeypatch.setattr(broadcasts, "BroadcastService", Quiet)
+    rt = _runtime(_commerce([], "c"), SimpleNamespace(recover=lambda: None))
+    assert [name for name, _ in rt.WORK_GROUPS] == list(rt.groups())

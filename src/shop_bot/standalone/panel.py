@@ -68,7 +68,8 @@ from sunrise_infrastructure.panel import (
     RemnawaveTest,
 )
 from sunrise_infrastructure.panel_v3 import RemnawaveV3, instant, production_binding_key
-from vless_shopbot_core.errors import DomainError, Forbidden, NotFound, TemporaryFailure
+from sunrise_infrastructure.retention import fenced_in
+from vless_shopbot_core.errors import Conflict, DomainError, Forbidden, NotFound, TemporaryFailure
 from vless_shopbot_core.models import Device, DeviceRemoval, ShopScope
 from vless_shopbot_core.models import Subscription as CoreSubscription
 from vless_shopbot_core.operations import OperationRecord
@@ -116,6 +117,8 @@ SYNC_KINDS = ("provision", "credential_rotate")
 """Legacy jobs that bring a subscription in line with the panel."""
 LIVE_STATES = ("pending", "in_flight")
 UNKNOWN_DEVICE = "Устройство"
+HELD = "Удаление VPN-подписки требует проверки. Изменения этой подписки временно недоступны."
+"""The refusal of an unlink of a held subscription (row 3.8); the core refuses it first."""
 UNLINK_BLOCKED = "Отвязка устройств ограничена владельцем. Обратитесь в поддержку."
 """The refusal of `DeviceModeration.assert_unlink_allowed`, word for word."""
 """The name `RemnawaveV3._inventory` gives a device without model and platform."""
@@ -363,9 +366,11 @@ def request_sync_in(session: Session, commerce: Any, subscription_id: str) -> bo
 
 @dataclass(frozen=True)
 class _Target:
-    """Where a subscription lives in the panel: its numeric user id, if it has one yet."""
+    """Where a subscription lives in the panel: its numeric user id, if it has one yet, and
+    whether the engine holds it for deletion or has deleted it (row 3.8)."""
 
     user_id: int | None
+    held: bool = False
 
 
 class StandalonePanel:
@@ -389,8 +394,8 @@ class StandalonePanel:
         """Devices from the panel; none for a subscription without a device limit (spec 5.6)."""
         check_scope(self.ctx, s)
         target = await self._target(subscription)
-        if subscription.device_limit == 0 or target.user_id is None:
-            return []
+        if target.held or subscription.device_limit == 0 or target.user_id is None:
+            return []  # nothing is read from the panel for a held subscription (row 3.8)
         connection = await self._connection()
         items = await self._panel(connection.devices, target.user_id)
         return [_device(item) for item in items]
@@ -406,6 +411,8 @@ class StandalonePanel:
         """The engine's moderated revoke with a panel provider, else a direct delete (row 3.3)."""
         check_scope(self.ctx, s)
         target = await self._target(subscription)
+        if target.held:
+            raise Conflict(HELD, "subscription_held")
         account_id = await self.ctx.run(self._unlink_allowed, subscription.id)
         if target.user_id is None:
             return "done"
@@ -510,7 +517,7 @@ class StandalonePanel:
                 sub = session.get(Subscription, subscription.id)
                 if sub is None:
                     raise NotFound("Подписка не найдена.")
-                return _Target(sub.panel_user_id)
+                return _Target(sub.panel_user_id, fenced_in(session, sub, include_legacy=False))
 
         with temporary_errors():
             return await self.ctx.run(read)

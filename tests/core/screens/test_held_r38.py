@@ -290,3 +290,24 @@ async def test_a_topup_paid_order_on_review_says_so(memory_screens, monkeypatch)
         assert not any(paid in text for paid in PAID), text
     finally:
         await world.close()
+
+
+async def test_a_topup_on_review_says_received_not_credited(memory_screens, monkeypatch):
+    """A topup the backend sent to review (row 3.8, review of 7198499): the money is received
+    and waits for the owner, so the order says so instead of «Баланс пополнен»."""
+    from .test_purchase import merchant
+
+    world = await open_world(memory_screens, Fixture(subscriptions=False))
+    try:
+        await balance_on(world)
+        await to_order(world)
+        await press(world, await merchant(world))
+        await press(world, "и оплатить")
+        topup = await latest_payment(world)
+        await world.harness.provider_paid(world.scope, topup.id)
+        on_review(world, monkeypatch)
+        await press(world, "Проверить оплату")
+        text = no_error(world)
+        assert REVIEW in text and "Баланс пополнен" not in text, text
+    finally:
+        await world.close()

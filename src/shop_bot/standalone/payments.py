@@ -72,7 +72,7 @@ from shop_bot.port.payments import Payments as Transport
 from sunrise_infrastructure.billing import Billing
 from sunrise_infrastructure.commerce import Commerce as Engine
 from sunrise_infrastructure.commerce import validate_payment_methods
-from sunrise_infrastructure.db import Account, Audit, Order, PromoUse, Quote, Setting
+from sunrise_infrastructure.db import Account, Audit, Job, Order, PromoUse, Quote, Setting
 from sunrise_infrastructure.db import Payment as PaymentRecord
 from sunrise_infrastructure.db import uid as _uid
 from vless_shopbot_core.consent import NO_DOCUMENTS
@@ -138,6 +138,8 @@ OPEN_STATES = ("prepared", "creating", "pending", "unknown")
 FAILED_STATES = ("invoice_failed", "failed")
 REVIEW_STATES = ("reconciliation_required", "refund_review")
 """Engine order states that wait for the owner; an unpaid one is never paid by its link."""
+PROVISION_REVIEW = ("review", "blocked", "failed")
+"""States of a `provision:<order>` job that stopped for the owner (`Payments.fulfill`)."""
 
 
 SNAPSHOT_KEY = "standalone_payment"
@@ -1204,6 +1206,7 @@ class StandalonePayments:
         return Payment(
             id=order.id,
             kind=KINDS.get(snapshot.get("action"), "purchase"),  # type: ignore[arg-type]
+            review=_review_in(session, order, checkout, status),
             method="bonus" if checkout is None else "stars" if stars else "merchant",
             status=status,
             payer_tg_user_id=account.telegram_id if account else None,
@@ -1227,7 +1230,7 @@ class StandalonePayments:
             (r for r in records if checkout and r.provider_id == checkout.external_id),
             records[0] if records else None,
         )
-        return _status(order, checkout, main)
+        return _status(order, checkout, main, _events_in(session, checkout))
 
     def _status_in(self, session, order: Order, checkout) -> PaymentStatus:
         """With its provider refund and dispute events replayed (row 2.6)."""
@@ -1270,10 +1273,12 @@ class StandalonePayments:
             "terms": _terms(snapshot),
         }
         if order.pay_method == "balance":
+            status = balance_status(order)
             return Payment(
                 kind=KINDS.get(snapshot.get("action"), "purchase"),  # type: ignore[arg-type]
                 method="balance",
-                status=balance_status(order),
+                status=status,
+                review=_review_in(session, order, checkout, status),
                 amount_kop=kop_exact(order.amount),
                 subscription_id=order.subscription_id or snapshot.get("subscription_id"),
                 quote_id=order.quote_id,
@@ -1281,8 +1286,14 @@ class StandalonePayments:
             )
         stars = checkout is not None and checkout.provider == STARS
         status = topup_status(order, checkout)
+        if status == "pending" and checkout is not None and checkout.review:
+            # Row 3.8: a topup sent to review is never paid again by its link. Paid by the
+            # provider, it shows as received and on review (not credited: `topup_status` keeps
+            # the money state); else as failed.
+            status = "succeeded" if _paid_in_review(_events_in(session, checkout)) else "failed"
         return Payment(
             kind="topup",
+            review=_review_in(session, order, checkout, status),
             method="stars" if stars else "merchant",
             status=status,
             amount_kop=None if stars else kop_exact(order.amount),
@@ -1517,7 +1528,13 @@ def _queue(session, order_id: str, charge: str, stars: int | None, at: datetime)
     )
 
 
-def _status(order: Order, checkout: Checkout | None, record: PaymentRecord | None) -> PaymentStatus:
+def _status(
+    order: Order,
+    checkout: Checkout | None,
+    record: PaymentRecord | None,
+    events: frozenset[str] = frozenset(),
+) -> PaymentStatus:
+    """The spec 4.5 status of an order; `events` are the statuses of its `CheckoutEvent`s."""
     if record is not None and record.status == "refunded":
         return "refunded"
     if checkout is None:
@@ -1527,6 +1544,11 @@ def _status(order: Order, checkout: Checkout | None, record: PaymentRecord | Non
     if checkout.provider_status == "chargeback":
         return "charged_back"
     if order.fulfilled_at is not None or record is not None or checkout.state in PAID:
+        return "succeeded"
+    if checkout.review and _paid_in_review(events):
+        # Row 3.8 (R6, lead decision L2): the provider confirmed the payment, then the order
+        # went to review before it was recorded. A later expired or canceled event does not
+        # undo the payment; only a refund or a chargeback does.
         return "succeeded"
     if checkout.state in ("canceled", "expired"):
         return "cancelled"
@@ -1538,6 +1560,36 @@ def _status(order: Order, checkout: Checkout | None, record: PaymentRecord | Non
         # An unpaid order under review is not paid again: no link, no stars invoice (row 3.8).
         return "failed"
     return "pending"
+
+
+REVERSED_EVENTS = frozenset({"refund", "refunded", "chargeback"})
+"""Provider events that take a payment back: a paid order in review stays unpaid after one."""
+
+
+def _events_in(session, checkout: Checkout | None) -> frozenset[str]:
+    if checkout is None:
+        return frozenset()
+    query = select(CheckoutEvent.status).where(CheckoutEvent.checkout_id == checkout.id)
+    return frozenset(session.scalars(query))
+
+
+def _paid_in_review(events: frozenset[str]) -> bool:
+    """The provider confirmed the payment and took nothing back (lead decision L2)."""
+    return "paid" in events and not events & REVERSED_EVENTS
+
+
+def _review_in(session, order: Order, checkout: Checkout | None, status: str) -> bool:
+    """`Payment.review` (row 3.8): a payment the customer made whose order waits for the
+    owner: the engine's review states, a provider review after the confirmed payment, or a
+    provisioning job that stopped."""
+    if status != "succeeded":
+        return False
+    if order.status in REVIEW_STATES:
+        return True
+    if checkout is not None and checkout.review and _paid_in_review(_events_in(session, checkout)):
+        return True
+    job = session.scalar(select(Job.state).where(Job.key == "provision:" + order.id))
+    return job in PROVISION_REVIEW
 
 
 def _under_review(order: Order, checkout: Checkout) -> bool:

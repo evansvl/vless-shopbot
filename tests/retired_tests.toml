@@ -376,8 +376,8 @@ replaced_by = ["tests/core/test_render.py::test_a_paid_order_shows_the_access_in
 note = "paid order: «Оплата получена…Мы сообщим», «Мои подписки» row in the snapshot, no refresh button"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_payment_and_ready_notices_arrive_without_order_callback"]
-gap = "6"
-note = "owner: standalone sends no customer notice when a webhook or the recheck job settles a link order; render.purchase_success exists but nothing queues it. Proposal: build: after a fresh settlement in StandalonePayments (webhook/_fulfil) queue Outbox.to_customer(render.purchase_success or the paid order message), key paid:<payment id>, once; plus a test webhook→worker→one notice; ~1 commit in standalone/payments.py. Cite: vless-shopbot-plan.md l.387-389 (render.py: handle_event renders, Outbox sends); spec.md 8.3 l.3894"
+replaced_by = ["tests/standalone/test_switch_payments_r38.py::test_a_link_payment_webhook_gives_one_paid_notice_through_the_runtime_groups", "tests/standalone/test_switch_payments_r38.py::test_a_reload_between_ticks_is_used_by_the_next_tick", "tests/standalone/test_switch_payments_r38.py::test_work_runs_exactly_the_groups_of_the_table"]
+note = "FIXED by pinning: the webhook only records; the runtime's payments group fulfils and its notifications group delivers the engine's «Заказ оплачен» once (key payment:<order>), repeats add nothing"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[local_test-canceled]"]
 replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_closed_or_expired_order_never_promises_a_link_or_offers_to_pay", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[canceled]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[expired]"]
@@ -619,8 +619,8 @@ note = "upgrade quotes and pays the same subscription; a repeated «Создат
 
 # --- tests/port_reference/test_entry_refresh_help.py
 ["tests/port_reference/test_entry_refresh_help.py::test_deleted_subscription_notice_and_archived_agreement_have_no_active_target_actions"]
-gap = "6"
-note = "owner: no «Подписка была удалена» notice: standalone lists an archived subscription as an ordinary card (its link now hidden); no autopay screens. Proposal: build: deletion notice line in «Мои подписки» from the engine archive state (archive:<id>, deletion_notice_dismissed) via a Subscription field (models.py) + text, S-M; retire the autopay half (К15/К16): autopay comes later. Cite: shipap-borrow.md:241-250 (К15/К16); spec.md:1414 «Автопродление подписок появится позже»"
+replaced_by = ["tests/standalone/test_held_r38.py::test_the_held_card_on_standalone", "tests/standalone/test_held_r38.py::test_retention_follows_the_engine_phase_and_its_fence[archived]", "tests/core/screens/test_held_r38.py::test_a_held_card_shows_the_state_and_offers_support_only[archived]"]
+note = "an archived subscription's card says «VPN-подписка удалена из панели» with «Архив» and offers no link, renewal, devices or tariff change; the «Удалена: дата» line is owner question 2, autopay comes later (spec 1.4)"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_first_connection_and_finite_traffic_use_server_projection_and_clear_unknown_warning"]
 gap = "6"
@@ -1247,16 +1247,16 @@ note = "keep: engine-only, move out of port_reference"
 
 # --- tests/port_reference/test_panel_freshness_display.py
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[None]"]
-replaced_by = ["tests/core/screens/test_held_r38.py::test_a_link_order_on_review_says_so_not_preparing", "tests/core/screens/test_held_r38.py::test_a_balance_order_on_review_says_so", "tests/core/screens/test_held_r38.py::test_a_topup_paid_order_on_review_says_so"]
-note = "a paid order on review says «Оплата получена. Подключение требует проверки», before a pending settlement or link; the standalone mapping lands in 4e"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_link_order_on_review_says_so_not_preparing", "tests/core/screens/test_held_r38.py::test_a_balance_order_on_review_says_so", "tests/core/screens/test_held_r38.py::test_a_topup_paid_order_on_review_says_so", "tests/standalone/test_paid_review_r38.py::test_a_late_expiry_never_fails_a_paid_order_on_review[review_then_expired]", "tests/standalone/test_paid_review_r38.py::test_a_paid_order_the_engine_sent_to_review[reconciliation_required]", "tests/standalone/test_paid_review_r38.py::test_a_stopped_provisioning_job_is_a_review[review]", "tests/standalone/test_paid_review_r38.py::test_provider_events_in_any_order_match_the_reference_table"]
+note = "a paid order on review says «Оплата получена. Подключение требует проверки», before a pending settlement or link; standalone sets Payment.review from the engine's review states, a provider review after the paid event and a stopped provisioning job"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[pending]"]
 replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_paid_order_whose_link_is_still_prepared_is_not_ready", "tests/core/screens/test_orders_r38.py::test_a_paid_order_whose_settlement_is_pending_is_not_ready"]
 note = "paid order with link_pending or a pending settlement says «подключаем», never «Доступ выдан»"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[review]"]
-replaced_by = ["tests/core/screens/test_held_r38.py::test_a_link_order_on_review_says_so_not_preparing", "tests/core/screens/test_held_r38.py::test_a_balance_order_on_review_says_so", "tests/core/screens/test_held_r38.py::test_a_topup_paid_order_on_review_says_so"]
-note = "a paid order on review says «Оплата получена. Подключение требует проверки», before a pending settlement or link; the standalone mapping lands in 4e"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_link_order_on_review_says_so_not_preparing", "tests/core/screens/test_held_r38.py::test_a_balance_order_on_review_says_so", "tests/core/screens/test_held_r38.py::test_a_topup_paid_order_on_review_says_so", "tests/standalone/test_paid_review_r38.py::test_a_late_expiry_never_fails_a_paid_order_on_review[review_then_expired]", "tests/standalone/test_paid_review_r38.py::test_a_paid_order_the_engine_sent_to_review[reconciliation_required]", "tests/standalone/test_paid_review_r38.py::test_a_stopped_provisioning_job_is_a_review[review]", "tests/standalone/test_paid_review_r38.py::test_provider_events_in_any_order_match_the_reference_table"]
+note = "a paid order on review says «Оплата получена. Подключение требует проверки», before a pending settlement or link; standalone sets Payment.review from the engine's review states, a provider review after the paid event and a stopped provisioning job"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts0-\\u0423\\u0441\\u0442\\u0440\\u043e\\u0439\\u0441\\u0442\\u0432: \\u0411\\u0435\\u0437 \\u043e\\u0433\\u0440\\u0430\\u043d\\u0438\\u0447\\u0435\\u043d\\u0438\\u044f]"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_a_subscription_without_a_device_limit"]
@@ -1664,8 +1664,8 @@ replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscri
 note = "held subscription: «Докупить устройство» refused «…требует проверки», no order"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[devices]"]
-replaced_by = ["tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[archived]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[in_flight]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[pending]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[review]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[example-unknown]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_one-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_all-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_confirm-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate_confirm-retention]"]
-note = "an old «Устройства» of a held subscription lists nothing and never asks the panel; old unlink and reset buttons are refused before the port"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[archived]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[in_flight]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[pending]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[review]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[example-unknown]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_one-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_all-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_confirm-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate_confirm-retention]", "tests/standalone/test_held_r38.py::test_a_held_subscription_never_asks_the_panel_and_refuses_changes[pending]", "tests/standalone/test_held_r38.py::test_a_held_subscription_never_asks_the_panel_and_refuses_changes[review]", "tests/standalone/test_held_r38.py::test_a_held_subscription_never_asks_the_panel_and_refuses_changes[archived]"]
+note = "an old «Устройства» of a held subscription lists nothing and never asks the panel; old unlink and reset buttons are refused before the port; standalone panel lists nothing and refuses the unlink and a new link of a held subscription"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[enroll_confirm]"]
 gap = "6"
@@ -1803,8 +1803,8 @@ replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_a
 note = "provider fails: order shows no link, two more views make no provider call, order stays awaiting_payment"
 
 ["tests/port_reference/test_shared_backend.py::test_bot_payment_failure_preserves_order_without_retrying_invoice[untrusted_url]"]
-gap = "6"
-note = "owner: standalone accepts any https provider URL as «Оплатить» (Invoice checks scheme/userinfo only); the old per-provider checkout host allowlist is gone. Proposal: build: per-provider checkout hosts (platega, cryptobot, heleket) checked in StandalonePayments before a url becomes confirmation_url / InvoiceState ready, as sunrise_infrastructure.providers.checkout_url; test with https://evil.example; ~1 commit; hosts need the owner's confirmation. Cite: src/shop_bot/integrations/payments/common.py Invoice; src/sunrise_infrastructure/providers.py checkout_url"
+reason = "behaviour not carried over: no per-provider checkout host allowlist is in effect (Invoice checks scheme and userinfo only); the hosts wait for the owner"
+cite = "design-3.8-regressions.md §4.6 and owner question 1; src/shop_bot/integrations/payments/common.py Invoice; src/sunrise_infrastructure/providers.py checkout_url"
 
 ["tests/port_reference/test_shared_backend.py::test_bot_quote_matches_shared_pricing_and_payment_pending"]
 replaced_by = ["tests/core/screens/test_payments.py::test_link_order", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[checkout]", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[checkout_paid]"]

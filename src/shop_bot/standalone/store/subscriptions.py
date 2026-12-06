@@ -34,6 +34,8 @@ from vless_shopbot_core.models import (
     ClaimResult,
     ConnectionInfo,
     ProfileStats,
+    Retention,
+    Rotation,
     SalesStatus,
     ShopScope,
     Subscription,
@@ -111,6 +113,8 @@ class StandaloneSubscriptions:
             url = sub.connection_url if (sub.connection_url or "").startswith("https://") else None
             if url is not None and fenced_in(session, sub, include_legacy=False):
                 url = None
+            if url is not None and rotation_in(session, sub) != "none":
+                url = None  # the link is being replaced: the old one is revoked (row 3.8)
             return ConnectionInfo(subscription_id=sub.id, url=url)
 
         return await self.store.run(work)
@@ -217,8 +221,15 @@ class StandaloneSubscriptions:
         self.store.check(s)
 
         def bound(session: Session) -> bool:
+            from sunrise_infrastructure.retention import assert_mutation_allowed_in
+
             account = self.store.account_in(session, customer_id)
             sub = self.row_in(session, account, subscription_id)
+            try:
+                # A held subscription gets no new link, bound to the panel or not (row 3.8).
+                assert_mutation_allowed_in(session, sub, include_legacy=False)
+            except DomainError as error:
+                raise engine_error(error) from None
             return sub.panel_user_id is not None or sub.panel_uuid is not None
 
         if not await self.store.run(bound):
@@ -352,6 +363,8 @@ class StandaloneSubscriptions:
             link_pending=sub.connection_url is None,
             # The engine's default name means none was given (row 3.3: «Подписка #N»).
             name=sub.name if sub.name and sub.name != "Моя подписка" else None,
+            retention=retention_in(session, sub),
+            rotation=rotation_in(session, sub),
         )
 
     def trial_allowed_in(self, session: Session, account: Account) -> bool:
@@ -402,3 +415,41 @@ class StandaloneSubscriptions:
             return True
         marker = session.get(Setting, "trial:" + str(sub.account_id))
         return marker is not None and all(s.kind == "owner_gift" for s in segments)
+
+
+RETENTION_PHASES = ("pending", "in_flight", "review", "archived")
+"""Engine retention phases the core knows by name; "unknown" and the rest read as review."""
+
+
+def retention_in(session: Session, sub: SubscriptionRow) -> Retention:
+    """`Subscription.retention` from the engine (row 3.8): held exactly when
+    `fenced_in(include_legacy=False)` holds; an unreadable record is a review."""
+    from sunrise_infrastructure.retention import state_in as retention_state_in
+    from sunrise_infrastructure.subscription_archive import (
+        is_retired_local_fixture,
+    )
+    from sunrise_infrastructure.subscription_archive import (
+        state_in as archive_state_in,
+    )
+
+    if is_retired_local_fixture(sub):
+        return "review"
+    try:
+        if archive_state_in(session, sub) is not None:
+            return "archived"
+        state = retention_state_in(session, sub)
+    except DomainError:
+        return "review"
+    if state is None or state.phase == "canceled":
+        return "none"
+    return state.phase if state.phase in RETENTION_PHASES else "review"  # type: ignore[return-value]
+
+
+def rotation_in(session: Session, sub: SubscriptionRow) -> Rotation:
+    """`Subscription.rotation` from the newest open `credential_rotate` job (row 3.8)."""
+    from sunrise_infrastructure.commerce import credential_rotation_state_in
+
+    state = credential_rotation_state_in(session, sub.id)
+    if state in ("pending", "in_flight"):
+        return "pending"
+    return "review" if state == "review" else "none"

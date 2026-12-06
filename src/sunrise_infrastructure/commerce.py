@@ -162,6 +162,22 @@ def deletion_notice_dismissed_in(session, sub, archive):
     return value.get("subscription_id") == sub.id and value.get("proof_id") == archive.proof_id
 
 
+def credential_rotation_state_in(session, subscription_id):
+    """The state of the newest open «новая ссылка» job of the subscription: pending, in_flight
+    or review; None when no rotation is open."""
+    rotation = session.scalar(
+        select(Job)
+        .where(
+            Job.kind == "credential_rotate",
+            Job.payload["subscription_id"].as_string() == subscription_id,
+            Job.state.in_(["pending", "in_flight", "review"]),
+        )
+        .order_by(Job.id.desc())
+        .limit(1)
+    )
+    return rotation.state if rotation else None
+
+
 def account_dto(a):
     return {
         "id": str(a.id),
@@ -2855,17 +2871,8 @@ class Commerce:
                         "LIMITED": "limited",
                         "EXPIRED": "expired",
                     }.get(confirmed_status, subs[-1]["status"])
-                rotation = s.scalar(
-                    select(Job)
-                    .where(
-                        Job.kind == "credential_rotate",
-                        Job.payload["subscription_id"].as_string() == sub.id,
-                        Job.state.in_(["pending", "in_flight", "review"]),
-                    )
-                    .order_by(Job.id.desc())
-                    .limit(1)
-                )
-                subs[-1]["credential_rotation_state"] = rotation.state if rotation else None
+                rotation = credential_rotation_state_in(s, sub.id)
+                subs[-1]["credential_rotation_state"] = rotation
                 if self.scoped_payments and sub.environment in {"local_test", "sandbox"}:
                     subs[-1].update({"retention_state": "none", "cleanup_at": None, "archived_at": None})
                 else:
