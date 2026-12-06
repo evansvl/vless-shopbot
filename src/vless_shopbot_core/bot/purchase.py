@@ -543,10 +543,12 @@ async def _quote_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
     """«Проверьте заказ» for the chosen method."""
     if draft.method is None:
         raise NotFound()
-    if ctx.settings.balance.enabled and draft.method != "balance":
-        # A method button from before the balance was turned on: with it on, orders are paid
-        # only from the balance (spec 4.13), so the step of methods decides again. The trail
-        # loses that step: the step adds it again, as when it is reached by «Продолжить».
+    stale_balance = ctx.settings.balance.enabled and draft.method != "balance"
+    # A method button from before the balance was turned on: with it on, orders are paid only
+    # from the balance (spec 4.13). A merchant method the shop no longer offers is not quoted
+    # either (as the current bot). The step of methods decides again; the trail loses that
+    # step: the step adds it again, as when it is reached by «Продолжить».
+    if stale_balance or (draft.method == "merchant" and not await _offered(ctx, draft.merchant)):
         trail = draft.trail[:-1] if draft.trail and draft.trail[-1] == PAY_METHOD else draft.trail
         again = replace(draft, method=None, merchant=None, topup=None, trail=trail)
         await forward(ctx, again, PAY_METHOD)
@@ -565,6 +567,13 @@ async def _quote_step(ctx: UpdateContext, draft: Draft) -> Draft | None:
         return None
     await show_quote(ctx, draft, quote)
     return None
+
+
+async def _offered(ctx: UpdateContext, method_id: str | None) -> bool:
+    """Whether the step of methods offers this merchant method now."""
+    if not (await ctx.backends.storefront.status(ctx.scope)).merchant_ok:
+        return False
+    return any(method.id == method_id for method in await ctx.backends.merchant.methods(ctx.scope))
 
 
 async def _balance_route(ctx: UpdateContext, draft: Draft) -> PaymentRoute | None:
@@ -765,7 +774,11 @@ def _line(ctx: UpdateContext, line: QuoteLine) -> str:
     texts = ctx.texts
     if line.kind == "promo" and line.detail:
         title = texts("quote_line_promo", code=line.detail)
-    elif line.kind in ("promo", "discount"):
+    elif line.kind == "discount":
+        # The secondary discount the port chose (renewal, campaign), named as the current bot
+        # names it; the method discount is in the method line, not here.
+        title = texts("quote_other_discounts")
+    elif line.kind == "promo":
         title = texts("quote_discount")
     else:
         title = texts(_LINE_TEXTS.get(line.kind, "quote_line_other"))
@@ -858,9 +871,10 @@ def _period_label(ctx: UpdateContext, option: TariffOption) -> str:
         text = f"{option.months} {plural(option.months, _MONTH_FORMS)} ({text})"
     if option.discount_percent > 0:
         text += f" · {ctx.texts('period_discount', percent=option.discount_percent)}"
-    if option.price_kop is not None:
+    # A negative price is no price: the quote prices the order, as in the current bot.
+    if option.price_kop is not None and option.price_kop >= 0:
         return f"{text} · {rub(option.price_kop)}"
-    if option.price_stars is not None:
+    if option.price_stars is not None and option.price_stars >= 0:
         return f"{text} · {option.price_stars} ⭐"
     return f"{text} · {ctx.texts('period_price_pending')}"
 

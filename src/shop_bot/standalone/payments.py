@@ -136,6 +136,8 @@ REUSE_WINDOW = timedelta(minutes=15)
 OPEN_STATES = ("prepared", "creating", "pending", "unknown")
 """Checkout states of an invoice nobody has cancelled or paid yet."""
 FAILED_STATES = ("invoice_failed", "failed")
+REVIEW_STATES = ("reconciliation_required", "refund_review")
+"""Engine order states that wait for the owner; an unpaid one is never paid by its link."""
 
 
 SNAPSHOT_KEY = "standalone_payment"
@@ -1098,6 +1100,8 @@ class StandalonePayments:
             # The account first, then the checkout: the order of `apply` and `Billing.accept`.
             self.engine()._lock_accounts_in(session, [order.account_id])
             checkout = self._locked_checkout(session, payment_id)
+            if _under_review(order, checkout):
+                return InvoiceState(status="failed", reason="review")
             if checkout.url and checkout.state not in CHECK_STATES:
                 return InvoiceState(status="ready", url=checkout.url)
             stalled = checkout.external_id is None and (
@@ -1526,11 +1530,19 @@ def _status(order: Order, checkout: Checkout | None, record: PaymentRecord | Non
         return "succeeded"
     if checkout.state in ("canceled", "expired"):
         return "cancelled"
-    if checkout.state in FAILED_STATES or (
-        checkout.state == "unknown" and checkout.external_id is None
+    if (
+        checkout.state in FAILED_STATES
+        or (checkout.state == "unknown" and checkout.external_id is None)
+        or _under_review(order, checkout)
     ):
+        # An unpaid order under review is not paid again: no link, no stars invoice (row 3.8).
         return "failed"
     return "pending"
+
+
+def _under_review(order: Order, checkout: Checkout) -> bool:
+    """The provider (`apply`: review, locked, refund) or the engine sent the order to review."""
+    return checkout.review or order.status in REVIEW_STATES
 
 
 def save_terms(quote: Any, terms: LegalEdition | None) -> None:

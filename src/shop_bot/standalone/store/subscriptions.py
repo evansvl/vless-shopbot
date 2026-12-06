@@ -96,13 +96,21 @@ class StandaloneSubscriptions:
     async def connection(
         self, s: ShopScope, customer_id: str, subscription_id: str
     ) -> ConnectionInfo:
-        """The link the panel issued, while it is an https link; else None (spec 4.12)."""
+        """The link the panel issued, while it is an https link; else None (spec 4.12).
+
+        None too while the engine holds the subscription for panel deletion or keeps it in its
+        archive: its dashboard drops that link and `connection_instructions` refuses it.
+        """
+        from sunrise_infrastructure.retention import fenced_in
+
         self.store.check(s)
 
         def work(session: Session) -> ConnectionInfo:
             account = self.store.account_in(session, customer_id)
             sub = self.row_in(session, account, subscription_id)
             url = sub.connection_url if (sub.connection_url or "").startswith("https://") else None
+            if url is not None and fenced_in(session, sub, include_legacy=False):
+                url = None
             return ConnectionInfo(subscription_id=sub.id, url=url)
 
         return await self.store.run(work)

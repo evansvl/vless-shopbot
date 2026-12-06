@@ -336,6 +336,10 @@ class ShopMiddleware(BaseMiddleware):
             return None  # the shop bot talks to its users in private chats only
         if sender is not None and sender.is_bot:
             return None
+        if chat is not None and sender is not None and chat.id != sender.id:
+            # A private chat is the sender's own: another chat is not this person's activity,
+            # and a screen must not reach someone else (old private-chat check).
+            return None
         # Building the context only reads (settings, customer, state): any error here escapes,
         # so the update is repeated rather than lost, a payment included.
         ctx = await self._context(shop, bot, event, data, sender, chat.id if chat else None)
@@ -362,7 +366,18 @@ class ShopMiddleware(BaseMiddleware):
         finally:
             # Menu buttons may already be in a sent message: always kept. The awaited input is
             # kept only when the update is done, so a repeat starts from the same input.
-            await ctx.conversation.save(keep_input=done)
+            try:
+                await ctx.conversation.save(keep_input=done)
+            except Exception as error:
+                # The update may be done already (a payment taken, a code applied): the error
+                # escapes so Telegram repeats it, ports give the first result again. Only the
+                # type is logged: the storage's error text may carry its address.
+                log.warning(
+                    "operation=conversation_save result=failed done=%s error_type=%s",
+                    done,
+                    type(error).__name__,
+                )
+                raise
 
     async def _dispatch(
         self,

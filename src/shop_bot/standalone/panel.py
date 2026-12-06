@@ -14,7 +14,8 @@
   worker records the unlink for moderation (`DeviceModeration.complete`: `v9_device_unlinks`,
   the owner's notice «Удалено устройство», the counters behind `unlink_blocked`). Without a
   panel provider (an installation that cannot provision, and tests) it deletes directly with
-  `POST hwid/devices/delete`. The owner's ban (`v5_accounts.unlink_blocked`) refuses both.
+  `POST hwid/devices/delete`. The owner's ban (`v5_accounts.unlink_blocked`) refuses both, and
+  so does a panel that cannot be read when the unlink is confirmed (nothing is queued).
 
 Panel address and token come from `install.panel` of the settings port (row 2.1); the HTTP
 transport is `ctx.panel_transport`. The provisioning payload needs the installation's live
@@ -135,6 +136,16 @@ def _not_configured() -> DomainError:
 def _unverified() -> DomainError:
     return DomainError(
         "panel_unavailable", "Панель ответила неожиданно. Попробуйте позже.", 503, retryable=True
+    )
+
+
+def _panel_down() -> DomainError:
+    """An unlink confirmed while the panel cannot be read: nothing is sent (as the old bot)."""
+    return DomainError(
+        "panel_unavailable",
+        "Панель временно недоступна. Отвязка не отправлена, попробуйте позже.",
+        503,
+        retryable=True,
     )
 
 
@@ -450,8 +461,11 @@ class StandalonePanel:
         from sunrise_infrastructure.customer_operations import CustomerOperations
 
         commerce = self.commerce()
-        # The old screen refreshed the inventory first: `v5_devices` follow the panel.
-        commerce._refresh_panel(account_id, subscription_id)
+        # The old screen refreshed the inventory first: `v5_devices` follow the panel. A panel
+        # that cannot be read now gets no unlink chosen from the stored list.
+        refreshed = commerce._refresh_panel(account_id, subscription_id)
+        if any(result.get("status") == "error" for result in refreshed.values()):
+            raise _panel_down()
         with self.ctx.transaction() as session:
             rows = session.scalars(
                 select(DeviceRow).where(

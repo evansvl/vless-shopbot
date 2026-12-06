@@ -105,16 +105,16 @@ replaced_by = ["tests/standalone/telegram_admin/test_flow.py::test_a_period_pick
 note = "real runtime: menu, statistics, calendar period; non-owner sections hidden; removed admin refused"
 
 ["tests/port_reference/test_admin_dispatcher.py::test_shared_utm_start_records_repeat_entry_without_fake_customer_data"]
-gap = "4a"
-note = "two /start utm_ of one user: starts 2, unique_users 1 in bot_utm_stats; test_utm checks one start only"
+replaced_by = ["tests/standalone/telegram_admin/test_utm_r38.py::test_two_starts_of_one_customer_are_two_starts_and_one_user"]
+note = "two /start utm_ of one customer: starts 2, unique_users 1, main menu both times, admin link stats say so"
 
 ["tests/port_reference/test_admin_dispatcher.py::test_telegram_only_admin_opens_menu_with_current_canonical_account_without_email"]
 replaced_by = ["tests/standalone/telegram_admin/test_identity.py::test_an_admin_opens_the_admin_panel_from_the_main_menu", "tests/standalone/telegram_admin/test_identity.py::test_a_removed_admin_is_refused_on_the_next_update"]
 note = "admin without email opens the menu; removal from the list refuses the next press"
 
 ["tests/port_reference/test_admin_dispatcher.py::test_v9_owner_alert_warning_flow_uses_durable_shared_state_and_preserves_paid_access"]
-gap = "4a"
-note = "2 revokes->1 alert sent once; 2 warns->unlink blocked, warnings reset, paid sub kept; add to test_moderation"
+replaced_by = ["tests/standalone/telegram_admin/test_moderation_r38.py::test_two_warnings_from_an_alert_block_unlinks_and_keep_the_paid_subscription"]
+note = "unlink recorded twice = 1 owner notice; 2 warns (hw1 + card, each saved twice): blocked, warnings 0/2, sub unchanged, unlink refused"
 
 # --- tests/port_reference/test_admin_flow.py
 ["tests/port_reference/test_admin_flow.py::test_admin_menu_groups_all_operational_sections"]
@@ -126,8 +126,8 @@ replaced_by = ["tests/standalone/telegram_admin/test_flow.py::test_statistics_to
 note = "«Всё время» asks bot_statistics from 1900-01-01"
 
 ["tests/port_reference/test_admin_flow.py::test_broadcast_custom_emoji_preserved_after_utf16_surrogate"]
-gap = "4a"
-note = "custom_emoji entity after a surrogate pair kept as an emoji node in a broadcast; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_custom_emoji_after_a_surrogate_pair_is_kept_in_a_text_broadcast"]
+note = "text «😀 🎁 Привет», custom_emoji at UTF-16 offset 3: saved broadcast keeps the emoji node and the plain text"
 
 ["tests/port_reference/test_admin_flow.py::test_catalog_intro_goes_directly_to_confirmation"]
 reason = "behaviour intentionally removed: catalog intro editing in the Telegram admin («Товары» read-only)"
@@ -198,12 +198,12 @@ reason = "behaviour intentionally removed: legal document editing in the Telegra
 cite = "design-3.7 Q4a, telegram_admin/flow.py DECISIONS"
 
 ["tests/port_reference/test_admin_flow.py::test_local_broadcast_results_do_not_claim_telegram_delivery"]
-gap = "4a"
-note = "broadcast card without durable delivery says «Локально обработано», never «Доставлено»; untested"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_card_without_durable_delivery_never_claims_telegram_delivery[False]", "tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_card_without_durable_delivery_never_claims_telegram_delivery[True]"]
+note = "non-durable card: «Локально обработано», «Реальная отправка не выполнялась», no «Доставлено»; durable says «Доставлено»"
 
 ["tests/port_reference/test_admin_flow.py::test_product_catalog_pagination_keeps_every_product_reachable"]
-gap = "4a"
-note = "read-only «Товары» list pages by 20: product 21+ reachable via «Следующая»; untested"
+replaced_by = ["tests/standalone/telegram_admin/test_flow_r38.py::test_every_product_of_a_long_catalog_is_reachable_by_pages"]
+note = "«Товары» pages by 20: 31 products, products 21-31 reached via «Следующая»"
 
 ["tests/port_reference/test_admin_flow.py::test_product_change_needs_reason_confirmation_and_rejects_old_save"]
 reason = "behaviour intentionally removed: product price editing in the Telegram admin"
@@ -218,44 +218,44 @@ reason = "behaviour intentionally removed: product name/description editing in t
 cite = "design-3.7 Q5a, telegram_admin/flow.py DECISIONS"
 
 ["tests/port_reference/test_admin_flow.py::test_referral_sort_controls_have_distinct_semantic_icons"]
-gap = "4a"
-note = "top referrers: «Начисленные вознаграждения» text, two sort buttons with distinct icons; untested"
+replaced_by = ["tests/standalone/telegram_admin/test_flow_r38.py::test_referral_sort_controls_have_distinct_icons_and_name_the_rewards"]
+note = "top referrers: «Начисленные вознаграждения», no 15%, two sort buttons with distinct icons"
 
 ["tests/port_reference/test_admin_flow.py::test_revoked_admin_cannot_save_current_draft"]
 replaced_by = ["tests/standalone/telegram_admin/test_users.py::test_a_removed_admin_typing_into_a_draft_reaches_no_console", "tests/standalone/telegram_admin/test_identity.py::test_a_removed_admin_is_refused_on_the_next_update"]
 note = "an admin removed mid-draft reaches no console call and no write"
 
 ["tests/port_reference/test_admin_flow.py::test_statistics_names_unknown_fees_without_fabricating_profit"]
-gap = "4a"
-note = "statistics body: today/all time, «Комиссия неизвестна», «Не определён», no «прибыль»; extend test_flow"
+replaced_by = ["tests/standalone/telegram_admin/test_flow_r38.py::test_statistics_name_unknown_fees_and_methods_without_fabricating_profit"]
+note = "today/all time, «После эквайринга», «Комиссия неизвестна: 1», «Не определён: 1», 100%, no «прибыль»"
 
 ["tests/port_reference/test_admin_flow.py::test_statistics_sales_title_server_period_russian_dates_and_referral_navigation"]
-gap = "4a"
-note = "statistics period «01.10.2026 — 08.10.2026 · МСК» from server, referrals button; extend test_flow"
+replaced_by = ["tests/standalone/telegram_admin/test_flow_r38.py::test_statistics_title_shows_the_server_period_in_russian_dates_and_leads_to_referrals"]
+note = "«Статистика продаж», server period 01.10.2026 - 08.10.2026 · МСК (plain dash), referrals button, distinct icons"
 
 ["tests/port_reference/test_admin_flow.py::test_statistics_uses_actual_dto_method_percent_and_unknown_net"]
-gap = "4a"
-note = "statistics show method and product counts with server percents, unknown net; extend test_flow"
+replaced_by = ["tests/standalone/telegram_admin/test_flow_r38.py::test_statistics_show_the_method_label_server_percents_and_an_unknown_net"]
+note = "«Platega: 3 · 75.00%», «Универсальный: 4 · 100.00%», unknown net «неизвестно», «Комиссия неизвестна: 2»"
 
 ["tests/port_reference/test_admin_flow.py::test_test_to_self_sends_separate_preview_and_preserves_current_confirmation"]
-gap = "4a"
-note = "«Тест себе» keeps the draft's «Сохранить» valid; test_broadcasts checks the sent photo only"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_a_separate_message_and_keeps_save_working"]
+note = "«Тест себе» sends a new message with the draft, creates nothing, and the review's «Сохранить» still saves it"
 
 ["tests/port_reference/test_admin_flow.py::test_text_on_review_preserves_working_confirmation_button"]
-gap = "4a"
-note = "a text sent on a review screen keeps its «Сохранить» working; check on a message or broadcast draft"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_text_sent_on_the_review_keeps_its_save_working"]
+note = "a text «Сохранить» sent on the broadcast review does not break the review's «Сохранить» button"
 
 ["tests/port_reference/test_admin_flow.py::test_user_detail_section_buttons_have_distinct_semantic_icons"]
-gap = "4a"
-note = "user card: 11 section buttons with distinct icons; extend test_users"
+replaced_by = ["tests/standalone/telegram_admin/test_users_r38.py::test_the_eleven_section_buttons_have_distinct_icons"]
+note = "user card shows 11 section buttons with 11 distinct icons"
 
 ["tests/port_reference/test_admin_flow.py::test_user_section_pagination_uses_largest_selected_section_and_safe_bonus_field"]
-gap = "4a"
-note = "user card section pages (subscriptions page 2) and bonus balance «12,34 RUB»; extend test_users"
+replaced_by = ["tests/standalone/telegram_admin/test_users_r38.py::test_section_pages_follow_the_selected_section_and_the_bonus_is_money"]
+note = "summary pages by biggest section; «Подписки» page 2 asked with the section kept; «Бонусы: 12,34 RUB»"
 
 ["tests/port_reference/test_admin_flow.py::test_user_summary_is_compact_and_exposes_safe_credit_identity_and_audit"]
-gap = "4a"
-note = "user card: credit «120,00 EUR», aliases, «Подписки: 25», long names cut, audit section; extend test_users"
+replaced_by = ["tests/standalone/telegram_admin/test_users_r38.py::test_the_summary_is_compact_with_credit_aliases_totals_and_the_audit"]
+note = "«120,00 EUR», «Прежние ID», «Подписки: 25», no rows in summary, rows cut at 80, audit section button"
 
 # --- tests/port_reference/test_admin_media_flow.py
 ["tests/port_reference/test_admin_media_flow.py::test_bot_photo_upload_caption_preview_and_create_keep_registered_reference"]
@@ -263,8 +263,8 @@ replaced_by = ["tests/standalone/telegram_admin/test_broadcasts.py::test_a_photo
 note = "photo with caption registered through the guard, test send by sendPhoto, broadcast saved with media"
 
 ["tests/port_reference/test_admin_media_flow.py::test_bot_real_synthetic_video_upload_and_registered_preview"]
-gap = "4a"
-note = "video upload stored as video/mp4 and «Тест себе» sends sendVideo; test_broadcasts has photo only"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_video_is_stored_as_mp4_and_test_self_sends_it_as_a_video"]
+note = "synthetic MP4 through the guard: «Вложение: видео MP4», «Тест себе» is sendVideo with the bytes, saved mime video/mp4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_bot_upload_denied_before_getfile_for_bad_context[capability_revoked]"]
 replaced_by = ["tests/standalone/telegram_admin/test_broadcasts.py::test_the_guard_asks_the_server_before_the_download"]
@@ -275,88 +275,88 @@ replaced_by = ["tests/standalone/telegram_admin/test_broadcasts.py::test_a_file_
 note = "photo without a caption refused before getFile"
 
 ["tests/port_reference/test_admin_media_flow.py::test_bot_upload_denied_before_getfile_for_bad_context[review_step]"]
-gap = "4a"
-note = "a photo sent while the draft is on review is refused before getFile; untested"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_photo_sent_on_the_review_is_refused_before_getfile"]
+note = "photo sent on the review: no getFile, no download, no caption check, no register_media"
 
 ["tests/port_reference/test_admin_media_flow.py::test_bot_upload_denied_before_getfile_for_bad_context[wrong_user]"]
 replaced_by = ["tests/standalone/telegram_admin/test_broadcasts.py::test_a_removed_admin_s_photo_reaches_no_guard_and_no_console", "tests/standalone/telegram_admin/test_identity.py::test_every_admin_handler_is_behind_is_admin"]
 note = "a photo from a non-admin never reaches getFile; drafts live in the sender's own conversation"
 
 ["tests/port_reference/test_admin_media_flow.py::test_media_caption_preserves_utf16_custom_emoji"]
-gap = "4a"
-note = "custom_emoji in a photo caption kept as an emoji node; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_custom_emoji_after_a_surrogate_pair_is_kept_in_a_photo_caption"]
+note = "photo caption «😀 🎁 Привет» with custom_emoji at UTF-16 offset 3 saved as the emoji node"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-cancelled]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: a cancel during an in-flight «Тест себе» cannot stop it: cancel is another update, the handler holds its own copy. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; entry cancel tested by test_test_self_after_start_cleared_the_draft_sends_nothing, capability re-checked at each step. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-capability_revoked]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_once_the_server_refuses_broadcasts_write[actual_send]"]
+note = "server refuses broadcasts_write from the actual_send step: no sendPhoto, guard has no scope"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-expired]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_once_the_send_scope_expired", "tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_after_the_menu_expired_sends_nothing"]
+note = "after resolve the only clock is the guard's 30 s send scope: expired at the send, nothing sent; draft TTL at entry"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-media_changed]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_when_the_media_changes[actual_send]"]
+note = "another file in the sendPhoto: guard refuses, nothing sent"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-replaced]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: an older review's «Тест себе»/«Сохранить» still works after a newer draft is reviewed (no 'current draft'). Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; only the owner's own media to the owner's chat, local_test only. Alternative build: keep a draft id in the conversation and refuse older review buttons in broadcasts.py, ~1 commit. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-revision]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: no draft revision exists: the reviewed draft cannot be edited, a change is a new review with new buttons. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-cancelled]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_after_start_cleared_the_draft_sends_nothing"]
+note = "/start clears the menu: the old «Тест себе» is stale, no resolve, no send"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-capability_revoked]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_once_the_server_refuses_broadcasts_write[authorized]"]
+note = "server refuses broadcasts_write from the authorized step: no sendPhoto, guard has no scope"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-expired]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_after_the_menu_expired_sends_nothing"]
+note = "the review's «Тест себе» after the 15-min menu TTL: stale button, no resolve, no send"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-media_changed]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_when_the_media_changes[authorized]"]
+note = "stored file changed after review: no send (store, guard resolve and send sha checks)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-replaced]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: an older review's «Тест себе»/«Сохранить» still works after a newer draft is reviewed (no 'current draft'). Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; only the owner's own media to the owner's chat, local_test only. Alternative build: keep a draft id in the conversation and refuse older review buttons in broadcasts.py, ~1 commit. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-revision]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: no draft revision exists: the reviewed draft cannot be edited, a change is a new review with new buttons. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-cancelled]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: a cancel during an in-flight «Тест себе» cannot stop it: cancel is another update, the handler holds its own copy. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; entry cancel tested by test_test_self_after_start_cleared_the_draft_sends_nothing, capability re-checked at each step. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-capability_revoked]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_once_the_server_refuses_broadcasts_write[resolve_media]"]
+note = "server refuses broadcasts_write from the resolve_media step: no sendPhoto, guard has no scope"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-expired]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_once_the_send_scope_expired", "tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_after_the_menu_expired_sends_nothing"]
+note = "after resolve the only clock is the guard's 30 s send scope: expired at the send, nothing sent; draft TTL at entry"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-media_changed]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_when_the_media_changes[resolve_media]"]
+note = "server resolves another asset_id: guard refuses, nothing sent"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-replaced]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: an older review's «Тест себе»/«Сохранить» still works after a newer draft is reviewed (no 'current draft'). Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; only the owner's own media to the owner's chat, local_test only. Alternative build: keep a draft id in the conversation and refuse older review buttons in broadcasts.py, ~1 commit. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-revision]"]
-gap = "4a"
-note = "«Тест себе»: stale draft, lost capability or changed media between steps sends nothing; add to test_broadcasts"
+gap = "6"
+note = "owner: no draft revision exists: the reviewed draft cannot be edited, a change is a new review with new buttons. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
 
 # --- tests/port_reference/test_automatic_order_updates.py
 ["tests/port_reference/test_automatic_order_updates.py::test_order_screen_has_payment_history_button[False]"]
@@ -376,45 +376,45 @@ replaced_by = ["tests/core/test_render.py::test_a_paid_order_shows_the_access_in
 note = "paid order: «Оплата получена…Мы сообщим», «Мои подписки» row in the snapshot, no refresh button"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_payment_and_ready_notices_arrive_without_order_callback"]
-gap = "4a"
-note = "one «оплачен/готов» notice reaches the customer by webhook+worker without a tap; core tests only «Проверить оплату»"
+gap = "6"
+note = "owner: standalone sends no customer notice when a webhook or the recheck job settles a link order; render.purchase_success exists but nothing queues it. Proposal: build: after a fresh settlement in StandalonePayments (webhook/_fulfil) queue Outbox.to_customer(render.purchase_success or the paid order message), key paid:<payment id>, once; plus a test webhook→worker→one notice; ~1 commit in standalone/payments.py. Cite: vless-shopbot-plan.md l.387-389 (render.py: handle_event renders, Outbox sends); spec.md 8.3 l.3894"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[local_test-canceled]"]
-gap = "4a"
-note = "cancelled/expired order must not promise a link («пришлём», order_link_pending); extend tests/core/test_render.py"
+replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_closed_or_expired_order_never_promises_a_link_or_offers_to_pay", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[canceled]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[expired]"]
+note = "cancelled/expired/failed order: no «Оплатить», no «пришлём», no stars invoice (hypothesis); store keeps old link, screen shows none"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[local_test-expired]"]
-gap = "4a"
-note = "cancelled/expired order must not promise a link («пришлём», order_link_pending); extend tests/core/test_render.py"
+replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_closed_or_expired_order_never_promises_a_link_or_offers_to_pay", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[canceled]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[expired]"]
+note = "cancelled/expired/failed order: no «Оплатить», no «пришлём», no stars invoice (hypothesis); store keeps old link, screen shows none"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[local_test-reconciliation_required]"]
-gap = "4a"
-note = "standalone _status ignores engine review states: test such an order shows no link or «Оплатить»"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[reconciliation_required]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[provider_review]"]
+note = "FIXED standalone _status: unpaid order under review shows no «Оплатить»/«пришлём», status failed, order kept"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[local_test-refund_review]"]
-gap = "4a"
-note = "standalone _status ignores engine review states: test such an order shows no link or «Оплатить»"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[refund_review]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[provider_review]"]
+note = "FIXED standalone _status: unpaid order under review shows no «Оплатить»/«пришлём», status failed, order kept"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[sandbox-canceled]"]
-gap = "4a"
-note = "cancelled/expired order must not promise a link («пришлём», order_link_pending); extend tests/core/test_render.py"
+replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_closed_or_expired_order_never_promises_a_link_or_offers_to_pay", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[canceled]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[expired]"]
+note = "cancelled/expired/failed order: no «Оплатить», no «пришлём», no stars invoice (hypothesis); store keeps old link, screen shows none"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[sandbox-expired]"]
-gap = "4a"
-note = "cancelled/expired order must not promise a link («пришлём», order_link_pending); extend tests/core/test_render.py"
+replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_closed_or_expired_order_never_promises_a_link_or_offers_to_pay", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[canceled]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_a_cancelled_or_expired_invoice_offers_no_link[expired]"]
+note = "cancelled/expired/failed order: no «Оплатить», no «пришлём», no stars invoice (hypothesis); store keeps old link, screen shows none"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[sandbox-reconciliation_required]"]
-gap = "4a"
-note = "standalone _status ignores engine review states: test such an order shows no link or «Оплатить»"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[reconciliation_required]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[provider_review]"]
+note = "FIXED standalone _status: unpaid order under review shows no «Оплатить»/«пришлём», status failed, order kept"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_terminal_or_review_order_never_announces_future_checkout_link[sandbox-refund_review]"]
-gap = "4a"
-note = "standalone _status ignores engine review states: test such an order shows no link or «Оплатить»"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[refund_review]", "tests/standalone/screens/test_purchase_standalone_r38.py::test_an_order_under_review_offers_no_link[provider_review]"]
+note = "FIXED standalone _status: unpaid order under review shows no «Оплатить»/«пришлём», status failed, order kept"
 
 # --- tests/port_reference/test_broadcast_environment_ui.py
 ["tests/port_reference/test_broadcast_environment_ui.py::test_broadcast_review_offers_test_self_only_on_test_runtime[False]"]
-gap = "4a"
-note = "no «Тест себе» on review without local_test; test_broadcasts checks local_test=True only"
+replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_the_review_offers_test_self_only_with_local_test[False]", "tests/standalone/telegram_admin/test_broadcasts_r38.py::test_the_review_offers_test_self_only_with_local_test[True]"]
+note = "review has «Сохранить» always and «Тест себе» only when settings.local_test is on"
 
 ["tests/port_reference/test_broadcast_environment_ui.py::test_broadcast_review_offers_test_self_only_on_test_runtime[True]"]
 replaced_by = ["tests/standalone/telegram_admin/test_broadcasts.py::test_a_local_test_sends_the_photo_to_the_owner_through_the_guard"]
@@ -519,12 +519,12 @@ replaced_by = ["tests/core/screens/test_balance.py::test_leftovers_with_balance_
 note = "credit is the main balance now (spec 4.13): without bonuses money left still pays via «С баланса»"
 
 ["tests/port_reference/test_checkout_moscow.py::test_quote_dates_are_readable_moscow_including_day_rollover"]
-gap = "4a"
-note = "quote dates in МСК are covered (test_upgrade_and_downgrade); no test of a UTC time that rolls over to the next МСК day"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_quote_dates_are_moscow_time_across_the_day_rollover"]
+note = "23:15 UTC end shows 07.12 02:15 МСК, validity 13:00 МСК, no ISO in the quote"
 
 ["tests/port_reference/test_checkout_moscow.py::test_return_from_skipped_sources_rechecks_balance_and_restores_source_navigation"]
-gap = "4a"
-note = "Back from methods after bonuses appear must show the skipped bonus step; test_purchase covers the no-bonus path only"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_back_after_bonuses_appear_returns_to_the_bonus_step"]
+note = "bonus step skipped without bonuses is asked once they appear; «Назад» from methods returns to it"
 
 # --- tests/port_reference/test_connection_guide.py
 ["tests/port_reference/test_connection_guide.py::test_connection_guide_callbacks_are_opaque_owner_bound_and_recheck_subscription"]
@@ -561,24 +561,24 @@ replaced_by = ["tests/core/test_texts.py::test_subscriptions_snapshot", "tests/c
 note = "a finite device limit is shown as its number on the card and devices screen"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_capacity_copy_preserves_unknown_finite_and_explicit_zero[None-\\u041b\\u0438\\u043c\\u0438\\u0442 \\u043d\\u0435 \\u0437\\u0430\\u0434\\u0430\\u043d \\u0432 \\u043f\\u0430\\u043d\\u0435\\u043b\\u0438]"]
-gap = "4a"
-note = "unknown limit (devices_limit NULL) must not read as unlimited; core maps NULL to 0"
+gap = "6"
+note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[0-devices]"]
-gap = "4a"
-note = "card/devices: unknown device limit shows «Лимит не задан в панели», never «Без ограничения»"
+gap = "6"
+note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[0-subscription]"]
-gap = "4a"
-note = "card/devices: unknown device limit shows «Лимит не задан в панели», never «Без ограничения»"
+gap = "6"
+note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[None-devices]"]
-gap = "4a"
-note = "card/devices: unknown device limit shows «Лимит не задан в панели», never «Без ограничения»"
+gap = "6"
+note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[None-subscription]"]
-gap = "4a"
-note = "card/devices: unknown device limit shows «Лимит не задан в панели», never «Без ограничения»"
+gap = "6"
+note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
 
 # --- tests/port_reference/test_dispatcher.py
 ["tests/port_reference/test_dispatcher.py::test_cash_source_passes_server_available_decimal_to_shared_quote"]
@@ -586,8 +586,8 @@ replaced_by = ["tests/core/screens/test_balance.py::test_pay_from_balance", "tes
 note = "main balance replaces the cash credit source: shown on the quote, charged once only on the tap"
 
 ["tests/port_reference/test_dispatcher.py::test_editable_product_semantic_emoji_and_text_use_same_nodes"]
-gap = "4a"
-note = "periods screen escapes a tariff title and description with < and & (purchase.py:328-331), description shown after the pick; emoji part owner Q4"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_periods_screen_escapes_the_tariff_title_and_description"]
+note = "periods screen escapes title «<» and description «&», description only after the pick; custom emoji left to owner Q4"
 
 ["tests/port_reference/test_dispatcher.py::test_foreign_callback_and_unknown_recipient_cannot_mutate"]
 replaced_by = ["tests/core/test_app.py::test_conversation_state_round_trip", "tests/core/test_app.py::test_stable_button_checks_the_owner_of_its_id", "tests/standalone/test_session_guard.py::test_session_denies_restored_recipient_without_network"]
@@ -619,56 +619,56 @@ note = "upgrade quotes and pays the same subscription; a repeated «Создат
 
 # --- tests/port_reference/test_entry_refresh_help.py
 ["tests/port_reference/test_entry_refresh_help.py::test_deleted_subscription_notice_and_archived_agreement_have_no_active_target_actions"]
-gap = "4a"
-note = "deleted-subscription notice and cancelling autopay of deleted subscriptions (К15/К16) not in core"
+gap = "6"
+note = "owner: no «Подписка была удалена» notice: standalone lists an archived subscription as an ordinary card (its link now hidden); no autopay screens. Proposal: build: deletion notice line in «Мои подписки» from the engine archive state (archive:<id>, deletion_notice_dismissed) via a Subscription field (models.py) + text, S-M; retire the autopay half (К15/К16): autopay comes later. Cite: shipap-borrow.md:241-250 (К15/К16); spec.md:1414 «Автопродление подписок появится позже»"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_first_connection_and_finite_traffic_use_server_projection_and_clear_unknown_warning"]
-gap = "4a"
-note = "card lines: first connection date, traffic %, near-limit warning, cleared when unknown"
+gap = "6"
+note = "owner: card has traffic and limit but no first-connection date, traffic % or near-limit warning. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M. Cite: shipap-borrow.md:1305-1309 (К17 template)"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_help_warning_uses_server_indicator_only[False]"]
-gap = "4a"
-note = "card shows the no-first-connection hint only when the server says so (text connection_help unused)"
+gap = "6"
+note = "owner: card has no «первого подключения пока нет» hint driven by the engine's connection_help_due. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M (same commit as first connection). Cite: shipap-borrow.md:820, 1305"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_help_warning_uses_server_indicator_only[None]"]
-gap = "4a"
-note = "card shows the no-first-connection hint only when the server says so (text connection_help unused)"
+gap = "6"
+note = "owner: card has no «первого подключения пока нет» hint driven by the engine's connection_help_due. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M (same commit as first connection). Cite: shipap-borrow.md:820, 1305"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_help_warning_uses_server_indicator_only[True]"]
-gap = "4a"
-note = "card shows the no-first-connection hint only when the server says so (text connection_help unused)"
+gap = "6"
+note = "owner: card has no «первого подключения пока нет» hint driven by the engine's connection_help_due. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M (same commit as first connection). Cite: shipap-borrow.md:820, 1305"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_notification_renewal_action_uses_authoritative_offer_and_normal_order_confirmation"]
-gap = "4a"
-note = "reminder renewal names the campaign discount and creates no order; only navigation is tested"
+gap = "6"
+note = "owner: reminder «Продлить» opens the normal renewal (navigation tested: tests/core/screens/test_purchase.py::test_a_reminder_renews_from_the_subscription_card_back); no test that the quote names the campaign discount source; purchase/render are not this package's files. Proposal: build: check that the quote screen names the discount line by its source (catalog.py passes detail=selected_secondary.source; render the name «Кампания продления: N%»), S, in the purchase package; or retire if renewal campaigns are not configurable in 3.0.0. Cite: shipap-borrow.md:2184 (1.1)"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_operation_entry_refreshes_selected_subscription_before_choices[device_quote-devices]"]
-gap = "4a"
-note = "device_quote-devices: panel refresh of the subscription before offering choices; core has none"
+replaced_by = ["tests/standalone/test_quote_refresh_r38.py::test_a_paid_change_reads_only_its_subscription[extra_devices]"]
+note = "extra_devices quote reads only the chosen subscription from the panel first (at the quote, not before choices); new purchase reads none"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_operation_entry_refreshes_selected_subscription_before_choices[periods-renew]"]
-gap = "4a"
-note = "periods-renew: panel refresh of the subscription before offering choices; core has none"
+replaced_by = ["tests/standalone/test_quote_refresh_r38.py::test_a_paid_change_reads_only_its_subscription[renew]"]
+note = "renew quote reads only the chosen subscription from the panel first (at the quote, not before choices); new purchase reads none"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_operation_entry_refreshes_selected_subscription_before_choices[products-downgrade]"]
-gap = "4a"
-note = "products-downgrade: panel refresh of the subscription before offering choices; core has none"
+replaced_by = ["tests/standalone/test_quote_refresh_r38.py::test_a_paid_change_reads_only_its_subscription[downgrade]"]
+note = "downgrade quote reads only the chosen subscription from the panel first (at the quote, not before choices); new purchase reads none"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_operation_entry_refreshes_selected_subscription_before_choices[products-upgrade]"]
-gap = "4a"
-note = "products-upgrade: panel refresh of the subscription before offering choices; core has none"
+replaced_by = ["tests/standalone/test_quote_refresh_r38.py::test_a_paid_change_reads_only_its_subscription[upgrade]"]
+note = "upgrade quote reads only the chosen subscription from the panel first (at the quote, not before choices); new purchase reads none"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_operation_entry_rejects_failed_panel_refresh_without_stale_choices"]
-gap = "4a"
-note = "failed panel refresh refuses renew/upgrade (panel_sync_required) without stale choices"
+replaced_by = ["tests/standalone/test_quote_refresh_r38.py::test_a_failed_panel_read_refuses_the_price[renew]", "tests/standalone/test_quote_refresh_r38.py::test_a_failed_panel_read_refuses_the_price[upgrade]", "tests/standalone/test_quote_refresh_r38.py::test_a_failed_panel_read_refuses_the_price[extra_devices]", "tests/standalone/test_quote_refresh_r38.py::test_a_failed_panel_read_refuses_the_price[downgrade]"]
+note = "unreadable panel: renew/upgrade/downgrade/devices quote refused panel_sync_required, no order"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_other_customer_actions_read_local_projection_without_panel_refresh[bonuses]"]
-gap = "4a"
-note = "«bonuses» must not trigger a panel refresh; pin which core screens refresh (none tested)"
+replaced_by = ["tests/core/screens/test_panel_reads_r38.py::test_bonuses_read_no_panel"]
+note = "«Бонусы» and the referral screen make no PanelBackend call and queue no message"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_other_customer_actions_read_local_projection_without_panel_refresh[connect]"]
-gap = "4a"
-note = "«connect» must not trigger a panel refresh; pin which core screens refresh (none tested)"
+replaced_by = ["tests/core/screens/test_panel_reads_r38.py::test_connect_and_qr_read_no_panel"]
+note = "«Подключить» and QR make no PanelBackend call and queue no message"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_other_customer_actions_read_local_projection_without_panel_refresh[connection_platform]"]
 gap = "6"
@@ -679,25 +679,25 @@ gap = "6"
 note = "owner Q5: «История платежей» (К32), strict xfail"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_profile_entry_requests_authoritative_panel_refresh"]
-gap = "4a"
-note = "profile entry requests a panel refresh; core profile has no refresh, no test"
+gap = "6"
+note = "owner: core list, card and profile read the store (card: the panel's last report with its time, store/card.py: no panel call); no panel refresh on entry. Proposal: retire: by design the screens show the stored projection with «Данные панели: <время>»; facts a price depends on are re-read at the quote (test_quote_refresh_r38). Alternative build: PanelBackend.request_sync on card/list entry in bot/subscriptions.py, S. Cite: src/shop_bot/standalone/store/card.py:1-5 (row 3.3 design)"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_selected_subscription_entry_refreshes_only_that_target"]
-gap = "4a"
-note = "card entry refreshes only that subscription from the panel; core has no refresh, no test"
+gap = "6"
+note = "owner: core list, card and profile read the store (card: the panel's last report with its time, store/card.py: no panel call); no panel refresh on entry. Proposal: retire: by design the screens show the stored projection with «Данные панели: <время>»; facts a price depends on are re-read at the quote (test_quote_refresh_r38). Alternative build: PanelBackend.request_sync on card/list entry in bot/subscriptions.py, S. Cite: src/shop_bot/standalone/store/card.py:1-5 (row 3.3 design)"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_start_reads_no_dashboard_or_push"]
-gap = "4a"
-note = "/start triggers no panel refresh and no push; no core test pins it"
+replaced_by = ["tests/core/screens/test_panel_reads_r38.py::test_start_makes_no_panel_call_and_no_push"]
+note = "/start makes no PanelBackend call (sync, devices, removal) and queues no outbox message"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_subscriptions_entry_refreshes_once_and_reuses_single_target"]
-gap = "4a"
-note = "«Мои подписки» entry refreshes panel facts once; core reads the store only, no test"
+gap = "6"
+note = "owner: core list, card and profile read the store (card: the panel's last report with its time, store/card.py: no panel call); no panel refresh on entry. Proposal: retire: by design the screens show the stored projection with «Данные панели: <время>»; facts a price depends on are re-read at the quote (test_quote_refresh_r38). Alternative build: PanelBackend.request_sync on card/list entry in bot/subscriptions.py, S. Cite: src/shop_bot/standalone/store/card.py:1-5 (row 3.3 design)"
 
 # --- tests/port_reference/test_instance_brand.py
 ["tests/port_reference/test_instance_brand.py::test_admin_console_uses_same_configured_brand"]
-gap = "4a"
-note = "admin menu subtitle «<brand> · управление» (telegram_admin/texts.py:95, flow.py:138) has no test"
+replaced_by = ["tests/standalone/telegram_admin/test_flow_r38.py::test_the_admin_menu_names_the_configured_brand"]
+note = "service_name «Новый магазин» -> admin menu «Новый магазин · управление», no «sunrise»"
 
 ["tests/port_reference/test_instance_brand.py::test_configured_name_survives_legal_gate_and_opens_compact_menu[A <VPN> & Shop]"]
 replaced_by = ["tests/core/test_start.py::test_start_without_consent_shows_documents_and_accepting_opens_the_menu", "tests/core/test_texts.py::test_start_legal_snapshot", "tests/core/test_start.py::test_main_menu_rows_follow_the_current_bot", "tests/core/test_texts.py::test_params_are_escaped_in_html_and_not_in_plain_texts", "tests/core/test_settings_schema.py::test_brand_name_limits"]
@@ -720,12 +720,12 @@ reason = "behaviour intentionally removed: separate InstanceConfig injection; th
 cite = "plan 5.2 (one settings schema); spec 8.4"
 
 ["tests/port_reference/test_instance_brand.py::test_format_failure_preserves_configured_brand_and_working_buttons"]
-gap = "4a"
-note = "decide: core screens have no plaintext retry on a parse error (test_app permanent errors); remove or add"
+gap = "6"
+note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
 
 ["tests/port_reference/test_instance_brand.py::test_neutral_default_without_assets_has_clean_text_and_unicode_menu"]
-gap = "4a"
-note = "empty brand.name (default ''): menu title and storefront no_brand refusal untested; old default «VLESS VPN Shop»"
+replaced_by = ["tests/core/test_app_r38.py::test_without_a_brand_the_menu_works_and_nothing_is_sold"]
+note = "empty brand.name: menu works (callbacks, 🌐, no custom emoji), catalog sells nothing (no_brand); title reads «Меню » without a fallback"
 
 ["tests/port_reference/test_instance_brand.py::test_optional_missing_assets_do_not_trigger_media_delivery"]
 reason = "behaviour intentionally removed: logo and hero media of the menu; the core sends text screens only"
@@ -752,8 +752,8 @@ reason = "behaviour intentionally removed: upstream entry point sunrise_bot/runt
 cite = "plan 4; design-3.8 section 1"
 
 ["tests/port_reference/test_instance_brand.py::test_two_concurrent_objects_keep_frozen_brand_and_semantic_premium_headers"]
-gap = "4a"
-note = "no test that two bots of one ShopApp show their own brand (test_two_bots_keep… checks menus); emoji: Q4"
+replaced_by = ["tests/core/test_app_r38.py::test_two_bots_of_one_app_show_their_own_brand_at_the_same_time"]
+note = "two bots of one ShopApp, concurrent: each consent/menu shows its own brand; a late rename reaches only that bot"
 
 # --- tests/port_reference/test_instance_terminology.py
 ["tests/port_reference/test_instance_terminology.py::test_configured_connection_screen_preserves_action_and_semantic_header_on_format_fallback[False]"]
@@ -761,8 +761,8 @@ gap = "6"
 note = "owner Q4: custom emoji on core buttons/headers; connect header; terminology became text overrides (spec 8.4)"
 
 ["tests/port_reference/test_instance_terminology.py::test_configured_connection_screen_preserves_action_and_semantic_header_on_format_fallback[True]"]
-gap = "4a"
-note = "decide: core screens have no plaintext retry on a parse error (test_app permanent errors); remove or add"
+gap = "6"
+note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
 
 ["tests/port_reference/test_instance_terminology.py::test_configured_structured_guide_uses_private_phrases_and_preserves_real_application_name"]
 gap = "6"
@@ -773,8 +773,8 @@ reason = "behaviour intentionally changed: an empty text override is refused, th
 cite = "spec 8.4; tests/core/test_texts.py::test_empty_unknown_and_too_long_overrides"
 
 ["tests/port_reference/test_instance_terminology.py::test_private_connection_keeps_database_instructions_without_blanket_word_replacement"]
-gap = "4a"
-note = "no test that an owner override of connect_instructions reaches the connect screen"
+replaced_by = ["tests/core/test_screens_r38.py::test_owner_connection_instructions_reach_the_connect_screen"]
+note = "owner override of connect_instructions shows on «Подключить подписку» with the link"
 
 ["tests/port_reference/test_instance_terminology.py::test_private_welcome_and_provisioning_status_use_configured_complete_phrases"]
 replaced_by = ["tests/standalone/test_settings_store.py::test_texts_go_both_ways_between_the_old_keys_and_the_form", "tests/core/test_app.py::test_update_reaches_a_registered_screen_with_its_context", "tests/core/test_render.py::test_a_paid_order_shows_the_access_instead_of_the_summary"]
@@ -782,20 +782,20 @@ note = "welcome and order texts are overridable keys (spec 8.4) that reach the b
 
 # --- tests/port_reference/test_internal_cash_method.py
 ["tests/port_reference/test_internal_cash_method.py::test_empty_gateway_catalog_explicit_cash_uses_only_authoritative_internal_quote[0.00-0.00-False-False]"]
-gap = "4a"
-note = "no merchant methods: balance covers → «С баланса» from the port quote; short → no pay button; test_balance"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_without_methods_money_left_pays_only_an_order_it_covers"]
+note = "no method fits: money left ≥ port total → «С баланса» with that total; short (incl. 0) → no pay button (hypothesis, boundary)"
 
 ["tests/port_reference/test_internal_cash_method.py::test_empty_gateway_catalog_explicit_cash_uses_only_authoritative_internal_quote[0.00-75.00-False-True]"]
-gap = "4a"
-note = "no merchant methods: balance covers → «С баланса» from the port quote; short → no pay button; test_balance"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_without_methods_money_left_pays_only_an_order_it_covers"]
+note = "no merchant method: money left covering the port total gives «С баланса» and Итого = port total (hypothesis)"
 
 ["tests/port_reference/test_internal_cash_method.py::test_empty_gateway_catalog_explicit_cash_uses_only_authoritative_internal_quote[0.00-75.00-True-False]"]
-gap = "4a"
-note = "no merchant methods: balance covers → «С баланса» from the port quote; short → no pay button; test_balance"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_without_methods_money_left_pays_only_an_order_it_covers", "tests/core/screens/test_purchase_r38.py::test_without_methods_no_quote_is_asked"]
+note = "short of money with no method: no button to pay, «Способы оплаты временно недоступны»; min-payment flag has no core analog"
 
 ["tests/port_reference/test_internal_cash_method.py::test_empty_gateway_catalog_explicit_cash_uses_only_authoritative_internal_quote[1.00-74.00-False-False]"]
-gap = "4a"
-note = "no merchant methods: balance covers → «С баланса» from the port quote; short → no pay button; test_balance"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_without_methods_money_left_pays_only_an_order_it_covers"]
+note = "money left 1 kopeck short of the port total: no «С баланса», no «Создать заказ» (explicit boundary example)"
 
 # --- tests/port_reference/test_media_guard.py
 ["tests/port_reference/test_media_guard.py::test_active_media_scope_never_falls_back_to_qr_and_denies_child_task"]
@@ -1025,12 +1025,12 @@ note = "an old «Новости серверов» button is unknown and opens t
 
 # --- tests/port_reference/test_owner_alert_delivery.py
 ["tests/port_reference/test_owner_alert_delivery.py::test_owner_success_notice_shows_device_identity_and_warning_threshold_without_credentials"]
-gap = "4a"
-note = "alert shows device name and «Предупреждения: n/2», omits hwid and connection_url; payload lacks them"
+replaced_by = ["tests/standalone/test_device_alerts_r38.py::test_an_alert_names_the_device_and_threshold_but_never_the_hwid_or_a_link"]
+note = "DeviceAlerts text: @user, device name, «Предупреждения: 1/2»; payload hwid and connection_url never shown"
 
 ["tests/port_reference/test_owner_alert_delivery.py::test_send_then_ack_crash_does_not_resend_on_next_tick"]
-gap = "4a"
-note = "ack failing after a sent alert leaves it in_flight and the next round does not resend; DeviceAlerts"
+replaced_by = ["tests/standalone/test_device_alerts_r38.py::test_an_alert_whose_acknowledgement_failed_is_never_sent_again"]
+note = "ack raising after the send: error escapes, job stays in_flight, next round sends nothing"
 
 ["tests/port_reference/test_owner_alert_delivery.py::test_transport_failure_persists_owner_delivery_outcome[429]"]
 replaced_by = ["tests/standalone/test_compose.py::test_a_failed_device_alert_keeps_the_old_outcomes"]
@@ -1041,8 +1041,8 @@ replaced_by = ["tests/standalone/test_compose.py::test_a_failed_device_alert_kee
 note = "send failure: 403/guard->blocked, 429->pending, other (timeout)->review; DeviceAlerts"
 
 ["tests/port_reference/test_owner_alert_delivery.py::test_transport_failure_persists_owner_delivery_outcome[timeout]"]
-gap = "4a"
-note = "a timeout while sending a device alert leaves the outcome review (DeviceAlerts); add a timeout param to the failed-alert test"
+replaced_by = ["tests/standalone/test_device_alerts_r38.py::test_a_send_that_timed_out_leaves_the_alert_for_review[timeout]", "tests/standalone/test_device_alerts_r38.py::test_a_send_that_timed_out_leaves_the_alert_for_review[aiogram-timeout]"]
+note = "TimeoutError or aiogram timeout on send: job review, not resent (new code returns 0, no raise)"
 
 # --- tests/port_reference/test_owner_catalog_rendering.py
 ["tests/port_reference/test_owner_catalog_rendering.py::test_lot_button_uses_first_authored_premium_emoji_unless_explicit_icon[False-False]"]
@@ -1062,8 +1062,8 @@ gap = "6"
 note = "owner Q4: tariff button icon from authored custom emoji or explicit icon, tags stripped"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_owner_catalog_introduction_has_no_generated_product_text"]
-gap = "4a"
-note = "owner catalog intro is now the catalog_title override: test it replaces the heading, no tariff text added"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_owner_catalog_heading_replaces_the_title_and_adds_no_tariff_text"]
+note = "catalog_title override is the whole catalog text; tariffs are only buttons plus nav"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_payable_order_retains_green_configured_payment_button[sandbox]"]
 replaced_by = ["tests/core/test_render.py::test_a_link_order_shows_the_link_its_end_and_the_check"]
@@ -1082,8 +1082,8 @@ gap = "6"
 note = "owner Q4: authored custom emoji in tariff name (button icon) and description"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_quote_itemizes_actual_promo_other_and_payment_discounts"]
-gap = "4a"
-note = "quote lines «Промокод CODE», «Скидка за период», other discount, «Скидка за способ оплаты» untested in test_purchase"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_quote_names_promo_period_other_and_method_discounts"]
+note = "FIXED purchase._line: secondary discount is «Другие скидки» (was «Скидка»); promo, period, method discount amounts as given"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_scoped_order_reentry_reads_same_order_without_manual_refresh_or_new_order[awaiting_payment]"]
 replaced_by = ["tests/core/screens/test_payments.py::test_link_order", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[checkout_paid]"]
@@ -1095,8 +1095,8 @@ note = "re-entry shows the same order, no new one; paid shows «Оплата п�
 
 # --- tests/port_reference/test_owner_flow_regressions.py
 ["tests/port_reference/test_owner_flow_regressions.py::test_bonus_menu_keeps_reserved_wallet_and_coupon_discount_separate"]
-gap = "4a"
-note = "core Бонусы has no «reserved in orders» line though bonuses are reserved (spec 4.5); decide and test"
+gap = "6"
+note = "owner: Бонусы has no «Зарезервировано в заказах» line; BalanceAccount has no reserved amount (spec 4.5 reserves by lowering bonus_balance_kop). Proposal: build: BalanceAccount.bonus_reserved_kop in models/ports + both stores, text bonuses_reserved in texts.py, one line in info.bonuses_screen; ~1 commit. Or retire: balance already excludes the reserve. Cite: vpn.supply docs/spec.md:2434-2438; tests/core/screens/test_info_promo.py::test_bonuses_show_the_waiting_code (wallet and coupon separate)"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_bonus_menu_percent_coupon_is_concise_and_not_added_as_money"]
 replaced_by = ["tests/core/screens/test_info_promo.py::test_bonuses_show_the_waiting_code", "tests/core/screens/test_info_promo.py::test_promo_rewards"]
@@ -1127,24 +1127,24 @@ replaced_by = ["tests/core/screens/test_screens.py::test_screens_match_snapshot_
 note = "payment method buttons have no style; the snapshot compares styles exactly"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_profile_device_picker_keeps_origin_for_multiple_subscriptions[False]"]
-gap = "4a"
-note = "profile «Устройства» with several subscriptions: picker and Back to profile untested in the core"
+gap = "6"
+note = "owner: profile «Устройства» opens «Мои подписки» without an origin: «Назад» goes card → list → main menu, never back to the profile. Proposal: build: the profile button carries origin=profile (bot/info.py) and show_list/show_card keep it in «Назад» (bot/subscriptions.py), as referrals do with origin=profile; S, 1 commit + core screen test. Or retire if the owner accepts list → main. Cite: tests/core/screens/deviations.toml [[profile]] keyboard, row 3.6 (button «🗂 Устройства» opens the subscriptions list)"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_profile_device_picker_keeps_origin_for_multiple_subscriptions[True]"]
-gap = "4a"
-note = "profile «Устройства» with several subscriptions: picker and Back to profile untested in the core"
+gap = "6"
+note = "owner: profile «Устройства» opens «Мои подписки» without an origin: «Назад» goes card → list → main menu, never back to the profile. Proposal: build: the profile button carries origin=profile (bot/info.py) and show_list/show_card keep it in «Назад» (bot/subscriptions.py), as referrals do with origin=profile; S, 1 commit + core screen test. Or retire if the owner accepts list → main. Cite: tests/core/screens/deviations.toml [[profile]] keyboard, row 3.6 (button «🗂 Устройства» opens the subscriptions list)"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_profile_devices_back_preserves_profile_origin"]
-gap = "4a"
-note = "core profile «Устройства» opens the list without origin; Back to profile untested (decide and test)"
+gap = "6"
+note = "owner: profile «Устройства» opens «Мои подписки» without an origin: «Назад» goes card → list → main menu, never back to the profile. Proposal: build: the profile button carries origin=profile (bot/info.py) and show_list/show_card keep it in «Назад» (bot/subscriptions.py), as referrals do with origin=profile; S, 1 commit + core screen test. Or retire if the owner accepts list → main. Cite: tests/core/screens/deviations.toml [[profile]] keyboard, row 3.6 (button «🗂 Устройства» opens the subscriptions list)"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_quote_labels_wallet_spend_separately_from_named_coupon[fixed_rub-5-]"]
-gap = "4a"
-note = "quote line «Промокод CODE» (quote_line_promo) beside «Бонусы со счёта» has no screen test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_bonuses_and_a_named_coupon_are_separate_lines"]
+note = "«Промокод COUPON» and «Бонусы со счёта» are separate lines with the port's amounts; zero bonus line omitted by design"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_quote_labels_wallet_spend_separately_from_named_coupon[percent-5- (\\u22125%)]"]
-gap = "4a"
-note = "quote line «Промокод CODE» (quote_line_promo) beside «Бонусы со счёта» has no screen test"
+gap = "6"
+note = "owner: a percent promo line has no «(−5%)» suffix: QuoteLine carries kind, amount and code only; the separate-lines rule is tested by the fixed_rub test. Proposal: retire: the core quote shows the code and the amount the port gives, not its percent (spec 8.5: the port prices, lines by kind); or build: percent in QuoteLine.detail and quote_line_promo text, models.py + texts.py + both ports. Cite: spec.md 8.5 l.3950; models.py QuoteLine"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_referral_copy_uses_native_copy_text_without_callback"]
 replaced_by = ["tests/core/screens/test_referrals.py::test_section_like_the_old_bot"]
@@ -1184,8 +1184,8 @@ replaced_by = ["tests/core/test_render.py::test_a_paid_order_shows_the_access_in
 note = "paid, access pending: order_paid_pending text, «Мои подписки», no refresh"
 
 ["tests/port_reference/test_owner_payment_ui.py::test_single_subscription_back_opens_list_then_exits_to_main"]
-gap = "4a"
-note = "one subscription: card → «Назад» → list → «Назад» opens the main menu, not the card again"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_one_subscription_back_opens_the_list_then_the_main_menu"]
+note = "one subscription: card, «Назад» opens the list, «Назад» again the main menu (not the card)"
 
 ["tests/port_reference/test_owner_payment_ui.py::test_subscription_picker_and_detail_use_database_product_name_and_premium_emoji"]
 gap = "6"
@@ -1209,8 +1209,8 @@ gap = "6"
 note = "owner Q4 (custom emoji on core buttons); notification icons gone with shipap-borrow 2.4"
 
 ["tests/port_reference/test_owner_ui_round4.py::test_regular_callback_does_not_require_notice_signing_settings"]
-gap = "4a"
-note = "core callbacks work with no notice secret_key (hw1 parsed only in the admin router); untested"
+replaced_by = ["tests/standalone/test_conversations_r38.py::test_a_regular_button_works_with_the_admin_router_without_a_secret"]
+note = "admin router built with secret=None: an admin's «Профиль» works, a forged hw1: button gives no error"
 
 ["tests/port_reference/test_owner_ui_round4.py::test_shared_default_connection_fallback_omits_removed_notice_only"]
 gap = "6"
@@ -1221,8 +1221,8 @@ replaced_by = ["tests/standalone/telegram_admin/test_moderation.py::test_signed_
 note = "hw1 p/w/b resolve the event on the server and open card or draft, no change; tampered: nothing"
 
 ["tests/port_reference/test_owner_ui_round4.py::test_verified_admin_can_remove_warning_without_owner_security_or_backups"]
-gap = "4a"
-note = "non-owner admin with device_unlinks_manage: remove_warning goes to review; add to test_moderation"
+replaced_by = ["tests/standalone/telegram_admin/test_moderation_r38.py::test_an_admin_with_device_unlinks_manage_removes_a_warning_after_a_review"]
+note = "admin with users_read+device_unlinks_manage: warn/block/remove buttons, review w/o reason prompt, saves 1->0, no backups"
 
 # --- tests/port_reference/test_panel28_workflow.py
 ["tests/port_reference/test_panel28_workflow.py::test_panel28_workflow_generation_race_prevents_device_delete"]
@@ -1247,16 +1247,16 @@ note = "keep: engine-only, move out of port_reference"
 
 # --- tests/port_reference/test_panel_freshness_display.py
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[None]"]
-gap = "4a"
-note = "paid order with provisioning None: «требует проверки», not «Доступ выдан»; core has no review state"
+gap = "6"
+note = "owner: a paid order the engine sent to reconciliation shows «Оплата получена, подключаем VPN… сообщим», not «требует проверки»; Settlement has only applied/pending. Proposal: build: Settlement.state 'review' (models.py) set by standalone _First when order.status is reconciliation_required/refund_review; bot/payments._paid_state → existing unused text order_paid_review; ~1 commit. Cite: texts.py order_paid_review (defined, unused); spec.md 8.5"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[pending]"]
-gap = "4a"
-note = "paid order with link/settlement pending says «доступ готовится», not «выдан» (_paid_state untested)"
+replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_paid_order_whose_link_is_still_prepared_is_not_ready", "tests/core/screens/test_orders_r38.py::test_a_paid_order_whose_settlement_is_pending_is_not_ready"]
+note = "paid order with link_pending or a pending settlement says «подключаем», never «Доступ выдан»"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[review]"]
-gap = "4a"
-note = "paid order with provisioning review: «требует проверки», not «Доступ выдан»; core has no review state"
+gap = "6"
+note = "owner: same as [None]: no review state of a paid order in the core, so «требует проверки» is never shown. Proposal: build: Settlement.state 'review' + _paid_state → order_paid_review (one change with [None]). Cite: texts.py order_paid_review; spec.md 8.5"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts0-\\u0423\\u0441\\u0442\\u0440\\u043e\\u0439\\u0441\\u0442\\u0432: \\u0411\\u0435\\u0437 \\u043e\\u0433\\u0440\\u0430\\u043d\\u0438\\u0447\\u0435\\u043d\\u0438\\u044f]"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_a_subscription_without_a_device_limit"]
@@ -1267,24 +1267,24 @@ replaced_by = ["tests/core/test_texts.py::test_subscriptions_snapshot"]
 note = "a finite panel limit is shown as «Устройств: N»"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts2-\\u041b\\u0438\\u043c\\u0438\\u0442 \\u043f\\u0430\\u043d\\u0435\\u043b\\u0438 \\u043d\\u0435 \\u043e\\u043f\\u0440\\u0435\\u0434\\u0435\\u043b\\u0451\\u043d]"]
-gap = "4a"
-note = "card explains panel facts: unknown panel limit line «Лимит панели не определён»; core card has no such line"
+gap = "6"
+note = "owner: card has no panel-facts line: unknown panel device limit «Лимит панели не определён». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts3-\\u041f\\u043e\\u043a\\u0430\\u0437\\u0430\\u043d\\u044b \\u0441\\u043e\\u0445\\u0440\\u0430\\u043d\\u0451\\u043d\\u043d\\u044b\\u0435 \\u0434\\u0430\\u043d\\u043d\\u044b\\u0435]"]
-gap = "4a"
-note = "card explains panel facts: stale panel sync: «Показаны сохранённые данные»; core card has no such line"
+gap = "6"
+note = "owner: card has no panel-facts line: stale sync «Показаны сохранённые данные». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts4-\\u041f\\u043e\\u043a\\u0430\\u0437\\u0430\\u043d\\u044b \\u0441\\u043e\\u0445\\u0440\\u0430\\u043d\\u0451\\u043d\\u043d\\u044b\\u0435 \\u0434\\u0430\\u043d\\u043d\\u044b\\u0435]"]
-gap = "4a"
-note = "card explains panel facts: denied panel sync: «Показаны сохранённые данные»; core card has no such line"
+gap = "6"
+note = "owner: card has no panel-facts line: denied sync «Показаны сохранённые данные». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts5-\\u0418\\u0437\\u043c\\u0435\\u043d\\u0435\\u043d\\u0438\\u044f \\u043f\\u043e\\u0434\\u043a\\u043b\\u044e\\u0447\\u0435\\u043d\\u0438\\u044f \\u0432\\u044b\\u043f\\u043e\\u043b\\u043d\\u044f\\u044e\\u0442\\u0441\\u044f]"]
-gap = "4a"
-note = "card explains panel facts: pending panel sync: «Изменения подключения выполняются»; core card has no such line"
+gap = "6"
+note = "owner: card has no panel-facts line: pending sync «Изменения подключения выполняются». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts6-\\u0422\\u0430\\u0440\\u0438\\u0444 \\u043f\\u0430\\u043d\\u0435\\u043b\\u0438 \\u0442\\u0440\\u0435\\u0431\\u0443\\u0435\\u0442 \\u043f\\u0440\\u043e\\u0432\\u0435\\u0440\\u043a\\u0438]"]
-gap = "4a"
-note = "card explains panel facts: ambiguous panel tariff: «Тариф панели требует проверки»; core card has no such line"
+gap = "6"
+note = "owner: card has no panel-facts line: ambiguous panel tariff «Тариф панели требует проверки». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
 
 # --- tests/port_reference/test_payment_fee_currency_display.py
 ["tests/port_reference/test_payment_fee_currency_display.py::test_payment_history_never_infers_fee_currency_from_customer_payment[None-\\u0412\\u0430\\u043b\\u044e\\u0442\\u0430 \\u043a\\u043e\\u043c\\u0438\\u0441\\u0441\\u0438\\u0438 \\u043d\\u0435\\u0438\\u0437\\u0432\\u0435\\u0441\\u0442\\u043d\\u0430]"]
@@ -1297,24 +1297,24 @@ cite = "shipap-borrow.md, К32 row of the comparison table: «Взять его 
 
 # --- tests/port_reference/test_payment_method_choice.py
 ["tests/port_reference/test_payment_method_choice.py::test_bot_method_change_requotes_same_product_period_and_bonus_source"]
-gap = "4a"
-note = "«Изменить способ оплаты» re-quotes the same tariff, period, devices and bonus choice"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_changing_the_method_requotes_the_same_order"]
+note = "«Изменить способ оплаты» re-quotes the same tariff, period, devices and bonus choice; only merchant_method differs"
 
 ["tests/port_reference/test_payment_method_choice.py::test_bot_requires_method_before_quote_and_uses_authoritative_discounted_total"]
-gap = "4a"
-note = "method-before-quote is covered; a merchant method with a discount (port total, «Скидка за способ оплаты») is not"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_method_discount_gives_the_ports_total"]
+note = "no quote before a method; discounted method shows port Итого 183,17 and its discount; «(−7,5%)» method labels have no core analog"
 
 ["tests/port_reference/test_payment_method_choice.py::test_method_becoming_unavailable_and_empty_catalog_never_request_quote"]
-gap = "4a"
-note = "no methods: «Способы оплаты временно недоступны», no quote; stale method button asks no quote"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_without_methods_no_quote_is_asked", "tests/core/screens/test_purchase_r38.py::test_a_stale_method_button_asks_no_quote_and_shows_the_methods"]
+note = "FIXED purchase._quote_step: a dropped method's button asks no quote, shows methods again; no method → «временно недоступны»"
 
 ["tests/port_reference/test_payment_method_choice.py::test_old_callback_queued_during_failed_requote_rechecks_generation_inside_lock"]
-gap = "4a"
-note = "concurrent old «Создать заказ» during a failing re-quote creates no order; no core race test"
+gap = "6"
+note = "owner: the core has no checkout generation or per-user lock: an old «Создать заказ» opens the order of its own quote, whatever a later re-quote did. Proposal: retire: «Создать заказ» carries its own quote id; the order is the quote the customer saw, the port checks owner, expiry and versions (Stale), and a repeat gives the same payment. Cite: vless-shopbot src/vless_shopbot_core/bot/purchase.py docstring l.23-27, bot/payments.py docstring l.3-6; spec.md 4.5 l.2380 (repeat invoice by the same quote inputs)"
 
 ["tests/port_reference/test_payment_method_choice.py::test_old_confirm_cannot_create_order_after_failed_method_change_but_fresh_confirm_can"]
-gap = "4a"
-note = "old «Создать заказ» after a failed method change: core binds it to its quote id; decide and test"
+gap = "6"
+note = "owner: after a failed method change the old «Создать заказ» still opens its own (still valid) quote; the fresh-confirm and repeat-tap parts are in test_payments.py::test_link_order. Proposal: retire: «Создать заказ» carries its own quote id; the order is the quote the customer saw, the port checks owner, expiry and versions (Stale), and a repeat gives the same payment. Cite: vless-shopbot src/vless_shopbot_core/bot/purchase.py docstring l.23-27, bot/payments.py docstring l.3-6; spec.md 4.5 l.2380 (repeat invoice by the same quote inputs)"
 
 # --- tests/port_reference/test_period_upfront_price.py
 ["tests/port_reference/test_period_upfront_price.py::test_buttons_show_exact_server_period_price_currency_and_unchanged_callbacks[EUR]"]
@@ -1322,101 +1322,101 @@ reason = "behaviour intentionally removed: catalog prices in a currency other th
 cite = "spec 3.1 (Соглашения: валюта платежей одна, RUB)"
 
 ["tests/port_reference/test_period_upfront_price.py::test_buttons_show_exact_server_period_price_currency_and_unchanged_callbacks[RUB]"]
-gap = "4a"
-note = "a period button shows the tariff option's own price_kop when it differs from monthly × months × discount"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_period_button_shows_the_options_own_price", "tests/core/screens/test_purchase_r38.py::test_period_buttons_carry_no_price_and_ask_no_quote"]
+note = "period button shows the port's price_kop exactly (hypothesis), 731,27 not 267,30; button data has no price; no quote asked"
 
 ["tests/port_reference/test_period_upfront_price.py::test_old_product_button_never_opens_periods_for_unavailable_lot[disabled]"]
-gap = "4a"
-note = "stale tariff button (missing/hidden) shows «Тариф недоступен», no periods; no core test"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_an_old_tariff_button_of_a_withdrawn_product_opens_no_periods[disabled]"]
+note = "product switched off after the catalog: old button «Тариф недоступен», only nav to catalog, no periods (Postgres)"
 
 ["tests/port_reference/test_period_upfront_price.py::test_old_product_button_never_opens_periods_for_unavailable_lot[hidden]"]
-gap = "4a"
-note = "stale tariff button (missing/hidden) shows «Тариф недоступен», no periods; no core test"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_an_old_tariff_button_of_a_withdrawn_product_opens_no_periods[hidden]"]
+note = "product hidden from the bot (visible_bot false): old button «Тариф недоступен», no periods (Postgres)"
 
 ["tests/port_reference/test_period_upfront_price.py::test_old_product_button_never_opens_periods_for_unavailable_lot[missing]"]
-gap = "4a"
-note = "stale tariff button (missing/hidden) shows «Тариф недоступен», no periods; no core test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_an_old_tariff_button_opens_no_periods_for_a_tariff_no_longer_sold[missing]", "tests/core/screens/test_purchase_r38.py::test_an_old_tariff_button_opens_no_periods_for_a_tariff_no_longer_sold[replaced]"]
+note = "tariff gone from the catalog: old button «Тариф недоступен», back to catalog, no periods, no quote"
 
 ["tests/port_reference/test_period_upfront_price.py::test_real_callbacks_keep_prices_on_back_and_never_start_payment"]
-gap = "4a"
-note = "after «Назад» from the method screen the periods screen still shows prices, and no payment starts"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_back_from_the_methods_keeps_the_period_prices_and_pays_nothing"]
+note = "«Назад» from methods to periods keeps «267,30 ₽», then catalog and menu; no quote, no payment"
 
 ["tests/port_reference/test_period_upfront_price.py::test_unknown_or_invalid_price_is_never_inferred_from_monthly_product[-1]"]
-gap = "4a"
-note = "period without a price shows period_price_pending, never a derived price (purchase._period_label); no test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_period_without_a_valid_price_is_never_given_one", "tests/core/screens/test_purchase_r38.py::test_a_period_without_a_price_on_the_screen"]
+note = "FIXED purchase._period_label: negative price shows «цена уточняется», not -0,01 ₽ (hypothesis)"
 
 ["tests/port_reference/test_period_upfront_price.py::test_unknown_or_invalid_price_is_never_inferred_from_monthly_product[NaN]"]
-gap = "4a"
-note = "period without a price shows period_price_pending, never a derived price (purchase._period_label); no test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_period_price_that_is_not_kopecks_is_refused_by_the_model[nan]"]
+note = "a non-integer period price (NaN) cannot reach the screens: TariffOption refuses it (TypeError)"
 
 ["tests/port_reference/test_period_upfront_price.py::test_unknown_or_invalid_price_is_never_inferred_from_monthly_product[None]"]
-gap = "4a"
-note = "period without a price shows period_price_pending, never a derived price (purchase._period_label); no test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_period_without_a_valid_price_is_never_given_one", "tests/core/screens/test_purchase_r38.py::test_a_period_without_a_price_on_the_screen"]
+note = "period without price: «цена уточняется в расчёте», never 99,00 derived from monthly; no quote"
 
 ["tests/port_reference/test_period_upfront_price.py::test_unknown_or_invalid_price_is_never_inferred_from_monthly_product[True]"]
-gap = "4a"
-note = "period without a price shows period_price_pending, never a derived price (purchase._period_label); no test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_period_price_that_is_not_kopecks_is_refused_by_the_model[True]"]
+note = "a non-integer period price (True) cannot reach the screens: TariffOption refuses it (TypeError)"
 
 ["tests/port_reference/test_period_upfront_price.py::test_unknown_or_invalid_price_is_never_inferred_from_monthly_product[bad]"]
-gap = "4a"
-note = "period without a price shows period_price_pending, never a derived price (purchase._period_label); no test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_period_price_that_is_not_kopecks_is_refused_by_the_model[bad]"]
+note = "a non-integer period price (bad) cannot reach the screens: TariffOption refuses it (TypeError)"
 
 # --- tests/port_reference/test_polished_flow.py
 ["tests/port_reference/test_polished_flow.py::test_admin_promo_wizard_infinity_requires_review_and_audited_shared_save"]
-gap = "4a"
-note = "test_promos covers review-then-save; «Без лимита» (no total, 1 per account) and audit reason untested"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_without_a_limit_the_review_comes_first_and_the_save_is_audited"]
+note = "«Без лимита»: review first (120,50, one per account), then total_limit None, 1 per account, audit reason"
 
 ["tests/port_reference/test_polished_flow.py::test_catalog_primary_action_purchases_and_admin_has_separate_last_row"]
 replaced_by = ["tests/core/test_start.py::test_main_menu_rows_follow_the_current_bot", "tests/core/screens/test_purchase.py::test_purchase_with_extra_devices", "tests/standalone/telegram_admin/test_identity.py::test_an_admin_opens_the_admin_panel_from_the_main_menu"]
 note = "«Каталог» first and primary opens tariffs; admins get the admin entry; its last-row place unchecked"
 
 ["tests/port_reference/test_polished_flow.py::test_free_promo_requires_explicit_target_selection_with_multiple_active_subscriptions"]
-gap = "4a"
-note = "free days with two subscriptions: pick the second; no expiry changes before «Подтвердить»; after it only the picked one gains"
+replaced_by = ["tests/core/test_screens_r38.py::test_free_days_go_only_to_the_subscription_picked_after_the_confirmation"]
+note = "two subscriptions: pick the second; no expiry change before «Подтвердить»; after it only the picked one gains 7 days"
 
 ["tests/port_reference/test_polished_flow.py::test_free_promo_targets_include_pending_and_follow_shared_eligibility_ids"]
-gap = "4a"
-note = "free-days targets: pending included, expired excluded, one target confirmed by id: no core test"
+replaced_by = ["tests/core/test_screens_r38.py::test_free_days_offer_only_running_subscriptions_and_confirm_the_picked_id", "tests/core/test_screens_r38.py::test_a_single_running_subscription_is_confirmed_without_a_choice"]
+note = "running subs offered, expired excluded, confirm carries the picked sid; core has no pending status (standalone: by expiry)"
 
 ["tests/port_reference/test_polished_flow.py::test_profile_displays_bonus_and_referral_and_keeps_email_plain_safe"]
-gap = "4a"
-note = "profile email escaping untested; bonus line and «Реферальная система» are in snapshot[profile]"
+replaced_by = ["tests/core/test_screens_r38.py::test_profile_shows_the_email_as_plain_text"]
+note = "profile escapes an email with <b>&; bonus line and «Реферальная система» button present"
 
 ["tests/port_reference/test_polished_flow.py::test_promo_waiting_state_cannot_cross_account_change_or_navigation"]
-gap = "4a"
-note = "no test that the main menu ends the awaited promo input (start.show_main finishes it)"
+replaced_by = ["tests/core/test_screens_r38.py::test_the_main_menu_ends_the_awaited_code"]
+note = "«Главное меню» and /start end the awaited code: the code sent next is not activated"
 
 ["tests/port_reference/test_polished_flow.py::test_screen_uses_semantic_heading_back_main_and_preserves_configured_ids"]
 gap = "6"
 note = "owner Q4: custom emoji on core buttons/headers; heading, Back and Main icons"
 
 ["tests/port_reference/test_polished_flow.py::test_stale_admin_save_cannot_save_a_different_current_draft"]
-gap = "4a"
-note = "an older «Сохранить» creates only the draft it showed, never the newer one; old 'saves nothing' changed on purpose (create-only, promos.py docstring)"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_an_older_save_creates_only_the_draft_it_showed"]
+note = "older «Сохранить» creates only its own draft (create-only by design), never the newer; newer saved by its own"
 
 ["tests/port_reference/test_polished_flow.py::test_standalone_promo_input_activates_for_account_without_creating_quote"]
 replaced_by = ["tests/core/screens/test_info_promo.py::test_bad_codes_keep_the_bot_waiting", "tests/standalone/screens/test_info_promo_standalone.py::test_bad_codes_keep_the_bot_waiting_on_standalone"]
 note = "a typed code becomes the stored waiting promo, no quote; trimming spaces is not checked"
 
 ["tests/port_reference/test_polished_flow.py::test_start_referral_forwarding_and_invite_uses_current_guarded_bot_username"]
-gap = "4a"
-note = "no test that /start ref_X through ShopApp reaches customers.touch; link and stats: test_section_like_the_old_bot"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_start_with_a_referral_code_binds_the_referrer_once", "tests/core/screens/test_referrals.py::test_section_like_the_old_bot"]
+note = "/start ref_X and /start@bot ref_X through ShopApp bind the referrer once on Postgres; link and stats in the referral test"
 
 ["tests/port_reference/test_polished_flow.py::test_stray_text_keeps_current_draft_buttons_usable[review]"]
-gap = "4a"
-note = "stray text during an admin promo draft keeps its buttons usable: no test in telegram_admin"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_a_stray_message_keeps_the_draft_buttons_usable[review]"]
+note = "stray text after the review: «Сохранить промокод» still saves the draft"
 
 ["tests/port_reference/test_polished_flow.py::test_stray_text_keeps_current_draft_buttons_usable[type]"]
-gap = "4a"
-note = "stray text during an admin promo draft keeps its buttons usable: no test in telegram_admin"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_a_stray_message_keeps_the_draft_buttons_usable[type]"]
+note = "stray text before the reward kind: the kind button still works, the draft saves"
 
 ["tests/port_reference/test_polished_flow.py::test_telegram_admin_allowlist_rechecks_stale_callback_after_removal"]
 replaced_by = ["tests/standalone/telegram_admin/test_identity.py::test_a_removed_admin_is_refused_on_the_next_update"]
 note = "an admin removed from the list is refused on an old admin button"
 
 ["tests/port_reference/test_polished_flow.py::test_unavailable_promo_preserves_code_and_allows_normal_catalog"]
-gap = "4a"
-note = "core has no 'code cannot be used now' state on Промокод; decide and test"
+gap = "6"
+note = "owner: no «code cannot be used now» state on «Промокод»: Promos.active returns only a usable code, an expired one is dropped. Proposal: retire: spec 4.5 step 3 applies free_days at once (never pending), step 4 re-checks percent/fixed at the invoice; «Промокод» then shows the guide and the catalog is normal. Cite: vpn.supply docs/spec.md:2463-2479; src/shop_bot/standalone/store/promos.py:43-58"
 
 # --- tests/port_reference/test_premium_presentation.py
 ["tests/port_reference/test_premium_presentation.py::test_back_navigation_uses_configured_icon_without_changing_action[False]"]
@@ -1477,16 +1477,16 @@ note = "owner Q4: custom emoji on core buttons/headers; Presenter capability sta
 
 # --- tests/port_reference/test_presentation.py
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[42-False]"]
-gap = "4a"
-note = "decide: core screens have no plaintext retry on a parse error (test_app permanent errors); remove or add"
+gap = "6"
+note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
 
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[42-True]"]
 reason = "behaviour intentionally removed: native rich messages (render_rich, SendRichMessage); prod never enabled them"
 cite = "design-3.8 section 1 (content.py, presentation.py deleted); port/runtime.py:275 passed only custom_emoji"
 
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[None-False]"]
-gap = "4a"
-note = "decide: core screens have no plaintext retry on a parse error (test_app permanent errors); remove or add"
+gap = "6"
+note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
 
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[None-True]"]
 reason = "behaviour intentionally removed: native rich messages (render_rich, SendRichMessage); prod never enabled them"
@@ -1525,16 +1525,16 @@ gap = "6"
 note = "keep: engine-only, move out of port_reference; drop the render_rich line (rich messages removed)"
 
 ["tests/port_reference/test_presentation.py::test_parse_error_retries_only_delivery_in_plaintext"]
-gap = "4a"
-note = "decide: core screens have no plaintext retry on a parse error (test_app permanent errors); remove or add"
+gap = "6"
+note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
 
 ["tests/port_reference/test_presentation.py::test_presenter_disables_link_previews_on_supported_send_and_edit_methods[False-42]"]
-gap = "4a"
-note = "core ctx.show edit disables link previews (middleware.py:253); no core test checks it"
+replaced_by = ["tests/core/test_app_r38.py::test_screens_send_and_edit_without_link_previews"]
+note = "ctx.send and ctx.show (edit) send link_preview_options.is_disabled=True; preview=True turns it off"
 
 ["tests/port_reference/test_presentation.py::test_presenter_disables_link_previews_on_supported_send_and_edit_methods[False-None]"]
-gap = "4a"
-note = "core ctx.send/show disable link previews (middleware.py:235,253); no core test checks it"
+replaced_by = ["tests/core/test_app_r38.py::test_screens_send_and_edit_without_link_previews"]
+note = "ctx.send and ctx.show (edit) send link_preview_options.is_disabled=True; preview=True turns it off"
 
 ["tests/port_reference/test_presentation.py::test_presenter_disables_link_previews_on_supported_send_and_edit_methods[True-42]"]
 reason = "behaviour intentionally removed: native rich messages (render_rich, SendRichMessage); prod never enabled them"
@@ -1591,12 +1591,12 @@ note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.se
 
 # --- tests/port_reference/test_promo_admin_management.py
 ["tests/port_reference/test_promo_admin_management.py::test_delete_cancel_returns_to_detail_and_original_list_page"]
-gap = "4a"
-note = "cancelling a promo delete returns to its detail and list page, deletes nothing; extend test_promos"
+gap = "6"
+note = "owner: «Назад» on the delete confirmation and on the promo card leads to the list's page 1; the old bot went back to the card and its list page (back_data). Deleting nothing on «Назад»/stray text is tested: tests/standalone/telegram_admin/test_promos_r38.py::test_leaving_the_delete_confirmation_deletes_nothing. Proposal: build: «Назад» with data: AdminHost.show/footer take back=(action, data) (host.py) and promos.py passes code+page to DETAIL and page to PROMOS; ~15 lines + 1 test, no snapshot touched. Cite: "
 
 ["tests/port_reference/test_promo_admin_management.py::test_fixed_discount_reservation_is_separate_from_completed_use"]
-gap = "4a"
-note = "fixed promo detail: «Резервы неоплаченных заказов» apart from «Использовано»; extend test_promos"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_reserves_of_unpaid_orders_are_apart_from_completed_uses"]
+note = "list «111TEST (Скидка 2 222,00 ₽) (0/1)» without reserves; card «Использовано: 0», «Осталось: 0», reserves line apart"
 
 ["tests/port_reference/test_promo_admin_management.py::test_promo_creation_limit_goes_directly_to_review_without_reason[3]"]
 replaced_by = ["tests/standalone/telegram_admin/test_promos.py::test_a_percent_promo_is_created_once_even_when_saved_twice", "tests/standalone/telegram_admin/test_promos.py::test_free_days_and_fixed_rubles"]
@@ -1607,105 +1607,105 @@ replaced_by = ["tests/standalone/telegram_admin/test_promos.py::test_a_percent_p
 note = "a limit or «Без лимита» goes straight to review with «Сохранить промокод», no reason step"
 
 ["tests/port_reference/test_promo_admin_management.py::test_promo_delete_requires_current_confirmation_and_retains_history_notice"]
-gap = "4a"
-note = "delete: history notice and a repeated confirmation deleting once; test_promos checks the confirm only"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_a_delete_warns_that_history_stays_and_a_repeated_confirmation_deletes_once"]
+note = "confirmation says history stays, nothing deleted before it; confirm pressed twice: one delete audit"
 
 ["tests/port_reference/test_promo_admin_management.py::test_promo_list_is_compact_and_detail_shows_accurate_usage"]
-gap = "4a"
-note = "promo list row «CODE (Скидка 10%) (7/20)», detail «Активировали/Использовано/Осталось/На аккаунт»"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_the_list_is_compact_and_the_card_shows_accurate_usage"]
+note = "list «GIFT (Скидка 10%) (7/20)», card «Активировали: 5», «Использовано: 7», «Осталось: 13», «На аккаунт: 1»"
 
 ["tests/port_reference/test_promo_admin_management.py::test_revoked_admin_cannot_confirm_promo_deletion"]
 replaced_by = ["tests/standalone/telegram_admin/test_identity.py::test_a_removed_admin_is_refused_on_the_next_update", "tests/standalone/telegram_admin/test_identity.py::test_every_admin_handler_is_behind_is_admin"]
 note = "a removed admin's press is refused by IsAdmin on every admin handler (structural walk)"
 
 ["tests/port_reference/test_promo_admin_management.py::test_unlimited_promo_and_pagination_do_not_hide_older_codes"]
-gap = "4a"
-note = "promo list pages keep code 7 reachable, «без лимита» shown, detail back to its page; extend test_promos"
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_pages_keep_older_codes_reachable_and_unlimited_codes_say_so"]
+note = "7 codes by 5: P5,P6 on page 2 «(0/без лимита)», card «Осталось: без лимита», «На аккаунт: 2»; back-to-page: see delete_cancel"
 
 # --- tests/port_reference/test_retention_display.py
 ["tests/port_reference/test_retention_display.py::test_archived_subscription_offers_new_purchase"]
-gap = "4a"
-note = "standalone test of the real behaviour: archived subscription, new purchase offered"
+replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_an_archived_subscription_leaves_a_new_purchase_open"]
+note = "archived subscription blocks no new order: catalog checkout creates a new order for a new subscription"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[archived]"]
-gap = "4a"
-note = "retention state archived: card hides connect/renew/devices/upgrade; core has no held state"
+gap = "6"
+note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[in_flight]"]
-gap = "4a"
-note = "retention state in_flight: card hides connect/renew/devices/upgrade; core has no held state"
+gap = "6"
+note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[pending]"]
-gap = "4a"
-note = "retention state pending: card hides connect/renew/devices/upgrade; core has no held state"
+gap = "6"
+note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[review]"]
-gap = "4a"
-note = "retention state review: card hides connect/renew/devices/upgrade; core has no held state"
+gap = "6"
+note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[unknown]"]
-gap = "4a"
-note = "retention state unknown: card hides connect/renew/devices/upgrade; core has no held state"
+gap = "6"
+note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
 
 ["tests/port_reference/test_retention_display.py::test_held_target_never_offers_new_enrollment_even_when_enrollment_is_enabled"]
 reason = "behaviour intentionally removed: autopay enrollment in the customer bot"
 cite = "spec 1.4 «Позже» (автопродление подписок пользователей), plan 10.14 item 8, core bot/info.py docstring"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[connect]"]
-gap = "4a"
-note = "standalone: a subscription with retention_state pending/unknown/review/archived shows no link in card, connect or QR, refuses renew and devices (engine commerce.py:2874); likely a fix in store/subscriptions.py"
+replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[pending]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[in_flight]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[unknown]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[review]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[archived]", "tests/standalone/test_retention_hold_r38.py::test_an_unreadable_marker_also_holds_the_link[retention]", "tests/standalone/test_retention_hold_r38.py::test_an_unreadable_marker_also_holds_the_link[archive]", "tests/standalone/test_retention_hold_r38.py::test_a_canceled_deletion_keeps_the_link", "tests/standalone/test_retention_hold_r38.py::test_connect_and_qr_of_a_held_subscription_show_no_link"]
+note = "held (all phases, unreadable marker) subscription: store, connect and old QR button give no link; canceled keeps it. FIXED"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[connection_qr]"]
-gap = "4a"
-note = "standalone: a subscription with retention_state pending/unknown/review/archived shows no link in card, connect or QR, refuses renew and devices (engine commerce.py:2874); likely a fix in store/subscriptions.py"
+replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[pending]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[in_flight]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[unknown]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[review]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_gives_no_link[archived]", "tests/standalone/test_retention_hold_r38.py::test_an_unreadable_marker_also_holds_the_link[retention]", "tests/standalone/test_retention_hold_r38.py::test_an_unreadable_marker_also_holds_the_link[archive]", "tests/standalone/test_retention_hold_r38.py::test_a_canceled_deletion_keeps_the_link", "tests/standalone/test_retention_hold_r38.py::test_connect_and_qr_of_a_held_subscription_show_no_link"]
+note = "held (all phases, unreadable marker) subscription: store, connect and old QR button give no link; canceled keeps it. FIXED"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[device_quote]"]
-gap = "4a"
-note = "standalone: a subscription with retention_state pending/unknown/review/archived shows no link in card, connect or QR, refuses renew and devices (engine commerce.py:2874); likely a fix in store/subscriptions.py"
+replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_is_not_sold[extra_devices]"]
+note = "held subscription: «Докупить устройство» refused «…требует проверки», no order"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[devices]"]
-gap = "4a"
-note = "standalone: a subscription with retention_state pending/unknown/review/archived shows no link in card, connect or QR, refuses renew and devices (engine commerce.py:2874); likely a fix in store/subscriptions.py"
+gap = "6"
+note = "owner: standalone devices screen of a held subscription still lists panel devices and offers «Отключить» and «Докупить»; PanelBackend.devices reads the panel without the engine fence. Proposal: build: in src/shop_bot/standalone/panel.py devices() return [] (or refuse subscription_cleanup_pending) when fenced_in, S, panel.py owner; card button hiding comes with the hold-state build. Cite: src/sunrise_infrastructure/commerce.py:2874 (dashboard drops devices of a held subscription)"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[enroll_confirm]"]
-gap = "4a"
-note = "standalone: a subscription with retention_state pending/unknown/review/archived shows no link in card, connect or QR, refuses renew and devices (engine commerce.py:2874); likely a fix in store/subscriptions.py"
+gap = "6"
+note = "owner: no autopay in the core. Proposal: retire: autopay comes later with recurring payments. Cite: spec.md:1414"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[products]"]
-gap = "4a"
-note = "standalone: a subscription with retention_state pending/unknown/review/archived shows no link in card, connect or QR, refuses renew and devices (engine commerce.py:2874); likely a fix in store/subscriptions.py"
+replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_is_not_sold[renew]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_is_not_sold[upgrade]"]
+note = "held subscription: renew and upgrade refused «Удаление VPN-подписки требует проверки», no order"
 
 ["tests/port_reference/test_retention_display.py::test_quote_identifies_the_selected_discount_without_promising_other_candidate[near_expiry_renewal-10-\\u0421\\u043a\\u0438\\u0434\\u043a\\u0430 \\u043d\\u0430 \\u043f\\u0440\\u043e\\u0434\\u043b\\u0435\\u043d\\u0438\\u0435: 10%]"]
-gap = "4a"
-note = "quote names the chosen secondary discount (renewal/campaign) only; core shows a generic line"
+gap = "6"
+note = "owner: the quote names the chosen secondary discount only as «Другие скидки» (after this row's fix), without its source and percent. Proposal: build: texts quote_line_discount_<source> («Скидка на продление», «Кампания продления») with {percent}; QuoteLine.detail already has the source, percent needs a field; purchase._line + texts.py + models.py, ~1 commit. Cite: standalone/store/catalog.py translate (detail=selected_secondary.source); texts.py quote_other_discounts"
 
 ["tests/port_reference/test_retention_display.py::test_quote_identifies_the_selected_discount_without_promising_other_candidate[renewal_campaign-20-\\u041a\\u0430\\u043c\\u043f\\u0430\\u043d\\u0438\\u044f \\u043f\\u0440\\u043e\\u0434\\u043b\\u0435\\u043d\\u0438\\u044f: 20%]"]
-gap = "4a"
-note = "quote names the chosen secondary discount (renewal/campaign) only; core shows a generic line"
+gap = "6"
+note = "owner: the quote names the chosen secondary discount only as «Другие скидки» (after this row's fix), without its source and percent. Proposal: build: texts quote_line_discount_<source> («Скидка на продление», «Кампания продления») with {percent}; QuoteLine.detail already has the source, percent needs a field; purchase._line + texts.py + models.py, ~1 commit. Cite: standalone/store/catalog.py translate (detail=selected_secondary.source); texts.py quote_other_discounts"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[1-1 \\u0434\\u0435\\u043d\\u044c]"]
-gap = "4a"
-note = "card shows the panel deletion date with policy days and renewal discount; core card has none"
+gap = "6"
+note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[14-14 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "4a"
-note = "card shows the panel deletion date with policy days and renewal discount; core card has none"
+gap = "6"
+note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[21-21 \\u0434\\u0435\\u043d\\u044c]"]
-gap = "4a"
-note = "card shows the panel deletion date with policy days and renewal discount; core card has none"
+gap = "6"
+note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[3-3 \\u0434\\u043d\\u044f]"]
-gap = "4a"
-note = "card shows the panel deletion date with policy days and renewal discount; core card has none"
+gap = "6"
+note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[7-7 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "4a"
-note = "card shows the panel deletion date with policy days and renewal discount; core card has none"
+gap = "6"
+note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[None-7 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "4a"
-note = "card shows the panel deletion date with policy days and renewal discount; core card has none"
+gap = "6"
+note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
 
 # --- tests/port_reference/test_runtime.py
 ["tests/port_reference/test_runtime.py::test_premium_capability_is_off_until_explicitly_verified"]
@@ -1742,24 +1742,24 @@ cite = "plan 4; design-3.8 section 1"
 
 # --- tests/port_reference/test_service_v9.py
 ["tests/port_reference/test_service_v9.py::test_compact_pagination_keeps_both_directions_on_one_row"]
-gap = "4a"
-note = "admin pages put «Предыдущая» and «Следующая» on one row (flow._pages); no test"
+replaced_by = ["tests/standalone/telegram_admin/test_flow_r38.py::test_previous_and_next_share_one_row"]
+note = "page 2 of 3: «Предыдущая» and «Следующая» in one row, in that order"
 
 ["tests/port_reference/test_service_v9.py::test_configured_owner_receives_alert_without_stale_email_instruction"]
 replaced_by = ["tests/standalone/test_compose.py::test_device_alerts_go_to_the_owner_with_stable_buttons", "tests/standalone/telegram_admin/test_moderation.py::test_non_admins_and_admins_without_owner_rights_moderate_nothing"]
 note = "owner without email gets the fixed alert text; a press the server denies moderates nothing"
 
 ["tests/port_reference/test_service_v9.py::test_connect_exposes_open_control_and_html_copyable_url_without_preview"]
-gap = "4a"
-note = "snapshot covers QR order and <code> url; missing: «&» escaped in the url, link preview disabled"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_connect_escapes_the_link_and_disables_the_preview"]
+note = "connect: «&» escaped inside <code>, link preview off, QR (primary) above the open-link button"
 
 ["tests/port_reference/test_service_v9.py::test_faq_starts_with_current_legal_urls_and_shared_links_then_topic_controls"]
 replaced_by = ["tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[help]", "tests/standalone/screens/test_screens.py::test_screens_match_snapshot_on_standalone[help]", "tests/core/screens/test_info_promo.py::test_about_shows_the_channel_and_the_documents"]
 note = "FAQ topics and support rows; documents in «О проекте»; one-click topic gone (10.14 item 8); promo channels and autorenewal topic dropped (owner 2.12.2026, deviations help)"
 
 ["tests/port_reference/test_service_v9.py::test_owner_alert_acknowledges_after_delivery_without_raw_hardware_or_credentials[False]"]
-gap = "4a"
-note = "sent alert acknowledged; text has «По одному», «Все устройства», no hwid or connection_url"
+replaced_by = ["tests/standalone/test_device_alerts_r38.py::test_an_alert_names_the_device_and_threshold_but_never_the_hwid_or_a_link"]
+note = "sent alert acknowledged (job done); «По одному», «Все устройства», month; no hwid, no connection_url"
 
 ["tests/port_reference/test_service_v9.py::test_owner_alert_acknowledges_after_delivery_without_raw_hardware_or_credentials[True]"]
 replaced_by = ["tests/standalone/test_compose.py::test_a_failed_device_alert_keeps_the_old_outcomes"]
@@ -1774,37 +1774,37 @@ reason = "behaviour intentionally removed: legal document editing in the Telegra
 cite = "design-3.7 Q4a, telegram_admin/flow.py DECISIONS"
 
 ["tests/port_reference/test_service_v9.py::test_renewal_quote_renders_authoritative_device_months_and_amount_without_recalculating"]
-gap = "4a"
-note = "renewal quote with extra devices shows the port's amounts as given; no core quote test"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_renewal_quote_shows_the_ports_amounts_without_recalculating"]
+note = "renewal with devices shows the port's base, devices, method discount and Итого even if they don't add up (hypothesis); no months lines"
 
 ["tests/port_reference/test_service_v9.py::test_telegram_username_refresh_comes_only_from_trusted_update_user"]
-gap = "4a"
-note = "customers.touch stores the username of the update's from_user only; no test"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_the_username_comes_from_the_sender_of_the_update"]
+note = "standalone touch stores from_user's username; a callback on another author's message clears it; bad name ignored"
 
 ["tests/port_reference/test_service_v9.py::test_user_summary_includes_referral_inviter_unlink_state_and_separate_invitees"]
-gap = "4a"
-note = "user card: inviter, referral balance/earned, active subs, unlink counts, invitees list; extend test_users"
+replaced_by = ["tests/standalone/telegram_admin/test_users_r38.py::test_the_summary_shows_inviter_referrals_moderation_and_the_invitees"]
+note = "card: @user, inviter, referral balance/earned, active subs, unlink counts, blocked; «Приглашённые» lists invitee"
 
 # --- tests/port_reference/test_shared_backend.py
 ["tests/port_reference/test_shared_backend.py::test_backend_stale_quote_rejected_and_bot_shows_error"]
-gap = "4a"
-note = "a renewal quote made stale by a subscription change is refused at «Создать заказ» with an error screen"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_a_quote_made_stale_by_a_subscription_change_is_refused", "tests/core/screens/test_purchase_r38.py::test_a_stale_quote_is_refused_at_create_order"]
+note = "renewal quote stale after a subscription version change: «Создать заказ» shows the stale screen, no new payment"
 
 ["tests/port_reference/test_shared_backend.py::test_bot_bonus_redemption_is_calculated_by_shared_service"]
-gap = "4a"
-note = "bonuses above the cap: «Бонусы со счёта» and «Итого» equal the capped port quote, memory and standalone [M]"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_bonuses_above_the_cap_show_the_capped_ports_quote", "tests/standalone/screens/test_purchase_standalone_r38.py::test_bonuses_above_the_cap_show_the_capped_engine_quote"]
+note = "bonuses above the cap: «Бонусы со счёта» and Итого = port split (hypothesis, memory); engine 50% of 249 = 124,50 (Postgres)"
 
 ["tests/port_reference/test_shared_backend.py::test_bot_cash_only_checkout_uses_shared_ledger_without_external_payment"]
 replaced_by = ["tests/core/screens/test_balance.py::test_pay_from_balance", "tests/standalone/screens/test_balance_standalone.py::test_pay_from_balance_on_standalone"]
 note = "money on the balance covers the order: debited once, no external payment, one subscription"
 
 ["tests/port_reference/test_shared_backend.py::test_bot_payment_failure_preserves_order_without_retrying_invoice[unknown]"]
-gap = "4a"
-note = "failed/unknown provider: no link shown and repeated order views do not ask the provider again"
+replaced_by = ["tests/standalone/screens/test_purchase_standalone_r38.py::test_a_failed_provider_shows_no_link_and_is_not_asked_again"]
+note = "provider fails: order shows no link, two more views make no provider call, order stays awaiting_payment"
 
 ["tests/port_reference/test_shared_backend.py::test_bot_payment_failure_preserves_order_without_retrying_invoice[untrusted_url]"]
-gap = "4a"
-note = "a provider URL outside the allowed checkout hosts never becomes «Оплатить»; no standalone test"
+gap = "6"
+note = "owner: standalone accepts any https provider URL as «Оплатить» (Invoice checks scheme/userinfo only); the old per-provider checkout host allowlist is gone. Proposal: build: per-provider checkout hosts (platega, cryptobot, heleket) checked in StandalonePayments before a url becomes confirmation_url / InvoiceState ready, as sunrise_infrastructure.providers.checkout_url; test with https://evil.example; ~1 commit; hosts need the owner's confirmation. Cite: src/shop_bot/integrations/payments/common.py Invoice; src/sunrise_infrastructure/providers.py checkout_url"
 
 ["tests/port_reference/test_shared_backend.py::test_bot_quote_matches_shared_pricing_and_payment_pending"]
 replaced_by = ["tests/core/screens/test_payments.py::test_link_order", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[checkout]", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[checkout_paid]"]
@@ -1819,20 +1819,20 @@ gap = "6"
 note = "owner Q4: custom emoji/HTML failure falls back and is reported to the admin status"
 
 ["tests/port_reference/test_shared_backend.py::test_owner_edited_main_menu_content_is_visible_without_restart"]
-gap = "4a"
-note = "owner's edited menu text (texts.overrides) shows on the next /start without restart"
+replaced_by = ["tests/core/test_app_r38.py::test_owner_edited_menu_text_shows_on_the_next_start_without_restart"]
+note = "texts.overrides welcome changed between two /start: the second shows the new text, same app"
 
 ["tests/port_reference/test_shared_backend.py::test_real_device_revoke_and_off_agreement_cancellation"]
 replaced_by = ["tests/standalone/test_store_devices.py::test_removal_queues_the_engines_moderated_revoke"]
 note = "device removal is queued, not done; autopay cancel dropped: autopay is «Позже» (spec 1.4)"
 
 ["tests/port_reference/test_shared_backend.py::test_real_link_exact_pair_moves_single_subscription_and_rejects_replay"]
-gap = "4a"
-note = "rewrite against Accounts directly (engine stays, design-3.8 Q6)"
+replaced_by = ["tests/standalone/test_account_link_r38.py::test_an_exact_pair_moves_the_single_subscription_and_the_proof_works_once", "tests/standalone/test_account_link_r38.py::test_a_forged_or_foreign_proof_links_nothing"]
+note = "Accounts.request_link + confirm_telegram_link: email account takes the Telegram id with its one sub; replay refused"
 
 ["tests/port_reference/test_shared_backend.py::test_real_link_exact_pair_with_two_subscriptions_is_refused_and_preserves_both"]
-gap = "4a"
-note = "rewrite against Accounts directly (engine stays, design-3.8 Q6)"
+replaced_by = ["tests/standalone/test_account_link_r38.py::test_a_pair_with_a_subscription_on_both_sides_is_refused_and_keeps_both"]
+note = "subscription on both sides: subscription_merge_review, Telegram id and both subscriptions stay"
 
 ["tests/port_reference/test_shared_backend.py::test_sandbox_order_has_payment_button_once_checkout_link_exists[False]"]
 replaced_by = ["tests/core/test_render.py::test_a_link_still_being_prepared_says_it_comes_later", "tests/core/test_render.py::test_a_link_order_shows_the_link_its_end_and_the_check", "tests/standalone/test_payments_ports.py::test_link_invoice_is_created_once_and_repeats", "tests/core/screens/test_payments.py::test_link_order"]
@@ -1843,8 +1843,8 @@ replaced_by = ["tests/core/test_render.py::test_a_link_still_being_prepared_says
 note = "no «Оплатить» until the link exists, then one; repeat views and taps keep one order and one invoice"
 
 ["tests/port_reference/test_shared_backend.py::test_stale_promo_input_does_not_activate_or_create_quote"]
-gap = "4a"
-note = "text after the promo input expired (MENU_TTL) activates nothing and makes no quote"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_a_stale_promo_input_activates_nothing_and_quotes_nothing"]
+note = "code sent after MENU_TTL: not activated, no quote; the same code while waiting is activated"
 
 ["tests/port_reference/test_shared_backend.py::test_standalone_promo_is_persisted_then_used_by_shared_quote"]
 replaced_by = ["tests/standalone/screens/test_info_promo_standalone.py::test_bad_codes_keep_the_bot_waiting_on_standalone", "tests/standalone/test_balance_store.py::test_a_balance_payment_uses_the_promo_code"]
@@ -1855,8 +1855,8 @@ gap = "6"
 note = "owner Q4: edited emoji registry in the menu without restart"
 
 ["tests/port_reference/test_shared_backend.py::test_v6_real_first_use_records_versions_source_and_requires_url_reacceptance"]
-gap = "4a"
-note = "consent screen is tested; missing: consent source/context record and access to a subscription while re-consent waits"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_consent_is_recorded_from_telegram_and_new_documents_keep_the_subscription"]
+note = "accept records offer+privacy with source telegram/first_use, version, url; moved URLs ask again; sub card still opens"
 
 # --- tests/port_reference/test_subscription_remaining.py
 ["tests/port_reference/test_subscription_remaining.py::test_remaining_days_preserves_less_than_day_and_expired[-1-\\u0438\\u0441\\u0442\\u0435\\u043a\\u043b\\u0430]"]
@@ -1884,13 +1884,13 @@ replaced_by = ["tests/core/test_look.py::test_days_left_words"]
 note = "the same hours and words on the core look.days_left"
 
 ["tests/port_reference/test_subscription_remaining.py::test_unknown_remaining_is_not_guessed"]
-gap = "4a"
-note = "a subscription without expires_at must not read «истекла»: the store substitutes the start or now (store/subscriptions.py:330)"
+gap = "6"
+note = "owner: without expires_at the store substitutes first segment start or now: list «Стандартный (истекла)», card «Срок: <сейчас>», «Состояние: Срок истёк» (probed). Proposal: retire: in 3.0.0 every engine path sets expires_at (commerce.py:2410 orders, admin_operations.py grant, promos.py:846 gifts); only legacy import (legacy.py:175, legacy_review) leaves it empty and import from 2.x is cancelled. Else build: Subscription.expires_at optional (models.py) + «срок уточняется» text, S. Cite: vless-shopbot-plan.md 10.15 п.1, п.5"
 
 # --- tests/port_reference/test_support_faq.py
 ["tests/port_reference/test_support_faq.py::test_bot_displays_database_faq_with_structured_answer_and_action"]
-gap = "4a"
-note = "core FAQ shows no owner entries of public_content.faq (only about/support texts); decide port or removal"
+gap = "6"
+note = "owner: core FAQ shows fixed topics and «О проекте»/support texts only; owner FAQ entries (question, structured answer, action button) are absent. Proposal: build: a settings list of owner FAQ entries (question, Telegram-HTML answer, optional action) rendered as topics in bot/info.py, form field + texts; ~1-2 commits. Or retire if fixed topics suffice. Cite: vpn.supply docs/shipap-borrow.md:416-430 (К47 п.5, К48)"
 
 ["tests/port_reference/test_support_faq.py::test_custom_owner_faq_keeps_generic_theme_and_back_main_navigation"]
 gap = "6"
@@ -2016,20 +2016,20 @@ gap = "6"
 note = "keep: engine-only, move out of port_reference"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_owner_gift_and_premium_message_require_review_before_real_service_write"]
-gap = "4a"
-note = "gift onto a paid sub of the same tariff extends it once; custom emoji in admin message kept"
+replaced_by = ["tests/standalone/telegram_admin/test_gift_r38.py::test_a_gift_of_the_same_tariff_extends_the_paid_subscription_once", "tests/standalone/telegram_admin/test_gift_r38.py::test_an_admin_message_keeps_its_custom_emoji"]
+note = "gift of own tariff saved twice: same paid sub +7 days once, version+1, one free owner_gift; message keeps custom emoji"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_photo_transport_accepts_only_local_png_and_same_guarded_recipient"]
 replaced_by = ["tests/standalone/test_session_guard.py::test_photo_transport_accepts_only_local_png_and_same_guarded_recipient"]
 note = "same guard rules on GuardedSession directly, plus a non-PNG photo"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_qr_is_generated_locally_for_owned_connection_only"]
-gap = "4a"
-note = "QR is a local PNG; connection_qr of a foreign sid refused (not-found test omits QR)"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_qr_is_a_local_png_for_an_owned_subscription_only"]
+note = "QR sent as a local PNG with its caption; a forged QR button with another customer's sid: not found, no photo"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_unknown_traffic_stays_unknown_and_observed_zero_is_real_zero"]
-gap = "4a"
-note = "subscriptions._traffic: None/negative «недоступен», 0 «0 Б», 1 GiB «1,0 ГиБ»; no unit test"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_unknown_traffic_stays_unknown_and_zero_is_zero[unknown]", "tests/core/screens/test_card_devices_r38.py::test_unknown_traffic_stays_unknown_and_zero_is_zero[negative]", "tests/core/screens/test_card_devices_r38.py::test_unknown_traffic_stays_unknown_and_zero_is_zero[zero]", "tests/core/screens/test_card_devices_r38.py::test_unknown_traffic_stays_unknown_and_zero_is_zero[bytes]", "tests/core/screens/test_card_devices_r38.py::test_unknown_traffic_stays_unknown_and_zero_is_zero[kib]", "tests/core/screens/test_card_devices_r38.py::test_unknown_traffic_stays_unknown_and_zero_is_zero[gib]", "tests/standalone/test_devices_panel_r38.py::test_card_traffic_is_the_last_report_and_zero_stays_zero"]
+note = "traffic None/negative «недоступен», 0 «0 Б», 1 GiB «1,0 ГиБ» on card and devices; store keeps observed 0 as 0"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_unlink_requires_explicit_actual_sender_confirmation_and_never_recreates_account"]
 gap = "6"
@@ -2037,8 +2037,8 @@ note = "owner Q6"
 
 # --- tests/port_reference/test_v6.py
 ["tests/port_reference/test_v6.py::test_admin_catalog_order_visibility_highlight_and_price_without_local_math"]
-gap = "4a"
-note = "hidden tariff (visible_bot, store/catalog.py:256) untested; tariff highlight and rename absent in core"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_a_tariff_hidden_from_the_bot_is_not_offered"]
+note = "presentation.visible_bot=False hides the tariff from the bot catalog; owner highlight has no core counterpart (decision)"
 
 ["tests/port_reference/test_v6.py::test_admin_requires_canonical_allowlisted_telegram_and_rechecks_old_button"]
 replaced_by = ["tests/standalone/telegram_admin/test_identity.py::test_a_customer_sees_no_admin_entry_and_reaches_nothing", "tests/standalone/telegram_admin/test_identity.py::test_an_admin_opens_the_admin_panel_from_the_main_menu", "tests/standalone/telegram_admin/test_identity.py::test_a_removed_admin_is_refused_on_the_next_update"]
@@ -2053,8 +2053,8 @@ replaced_by = ["tests/core/test_start.py::test_start_without_consent_shows_docum
 note = "consent: policy, terms, green accept; stale accept after a new edition shows the new documents"
 
 ["tests/port_reference/test_v6.py::test_legal_gate_blocks_old_shopping_but_preserves_paid_access_and_cancel"]
-gap = "4a"
-note = "no screen test that new documents stop an old «Создать заказ» while connect still works"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_new_documents_stop_an_old_create_order_but_not_the_access"]
+note = "after new documents an old «Создать заказ» opens no payment; «Подключить подписку» still shows the link; old cancel has no core analog"
 
 ["tests/port_reference/test_v6.py::test_rejected_custom_emoji_strips_button_icons_without_repeating_business_action"]
 gap = "6"
@@ -2074,44 +2074,44 @@ replaced_by = ["tests/standalone/test_store_devices.py::test_removal_queues_the_
 note = "confirmed unlink: foreign refused, repeat sends one request, screen says queued not done"
 
 ["tests/port_reference/test_v7_device_parity.py::test_devices_use_owned_inventory_and_unknown_traffic_not_cached_names"]
-gap = "4a"
-note = "devices screen: panel names HTML-escaped, unknown traffic «недоступен»; listing alone is tested"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_devices_show_escaped_panel_names_and_reread_the_panel", "tests/core/screens/test_card_devices_r38.py::test_unknown_traffic_stays_unknown_and_zero_is_zero[unknown]"]
+note = "devices: panel names HTML-escaped, unknown traffic «недоступен», refresh carries no ids and rereads the panel"
 
 ["tests/port_reference/test_v7_device_parity.py::test_direct_old_revoke_without_service_fails_closed"]
-gap = "4a"
-note = "a revoke button without a confirmation key or fresh selection fails closed; untested"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_an_unlink_without_its_confirmation_fails_closed[no-key]", "tests/core/screens/test_card_devices_r38.py::test_an_unlink_without_its_confirmation_fails_closed[key-not-text]", "tests/core/screens/test_card_devices_r38.py::test_an_unlink_without_its_confirmation_fails_closed[no-selection]", "tests/core/screens/test_card_devices_r38.py::test_an_unlink_without_its_confirmation_fails_closed[selection-not-a-list]"]
+note = "revoke button without a confirmation key or a valid selection: not found, devices untouched"
 
 ["tests/port_reference/test_v7_device_parity.py::test_generation_change_after_confirmation_requires_new_selection"]
-gap = "4a"
-note = "device generation changed after confirmation needs a new selection; core reads it at revoke"
+gap = "6"
+note = "owner: the confirmation does not pin device generations: standalone reads them at the confirm tap right after a panel refresh, so a HWID that re-registered after the confirmation screen is unlinked again. Proposal: retire: spec 5.6 removes devices by userId + hwid directly and a repeat is safe; the HWID is what the customer chose. A change between the read and the engine's lock is still refused (tests/standalone/test_devices_panel_r38.py::test_a_selection_changed_before_the_lock_queues_nothing). Cite: vpn.supply docs/spec.md:3169-3172 (5.6 «Устройства»)"
 
 ["tests/port_reference/test_v7_device_parity.py::test_generation_race_between_bot_validation_and_locked_queue_never_targets_new_device"]
-gap = "4a"
-note = "generation changes between bot check and locked queue: nothing queued, «изменился» shown"
+replaced_by = ["tests/standalone/test_devices_panel_r38.py::test_a_selection_changed_before_the_lock_queues_nothing", "tests/core/screens/test_card_devices_r38.py::test_a_selection_the_panel_saw_change_is_refused_with_its_reason"]
+note = "generation bumped between store check and engine lock: device_selection_changed, nothing queued, no panel write; screen «изменился»"
 
 ["tests/port_reference/test_v7_device_parity.py::test_history_uses_moscow_snapshot_details_and_paired_navigation_beyond_twenty"]
 gap = "6"
 note = "owner Q5: «История платежей» (К32), strict xfail"
 
 ["tests/port_reference/test_v7_device_parity.py::test_missing_current_rank_never_invents_upgrade_or_downgrade"]
-gap = "4a"
-note = "current tariff absent from the catalog: card offers no upgrade/downgrade (_tariff_moves)"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog", "tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change"]
+note = "current tariff not in the catalog: card has no upgrade/downgrade, stable a:upgrade|downgrade offer no tariff"
 
 ["tests/port_reference/test_v7_device_parity.py::test_old_upgrade_callback_cannot_offer_tariffs_without_known_current_rank"]
-gap = "4a"
-note = "a:upgrade:<id> with unknown current tariff offers no tariffs; no core test"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog", "tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change"]
+note = "current tariff not in the catalog: card has no upgrade/downgrade, stable a:upgrade|downgrade offer no tariff"
 
 ["tests/port_reference/test_v7_device_parity.py::test_real_panel28_dispatcher_queues_once_then_preserves_paid_rights[bulk]"]
-gap = "4a"
-note = "bulk: bot confirm queues once with no provider IO, worker preflights, paid expiry kept"
+replaced_by = ["tests/standalone/test_devices_panel_r38.py::test_confirmed_unlink_queues_once_then_the_worker_preflights[bulk]"]
+note = "2 confirm taps queue once, panel GETs only; worker GETs user+devices before each delete; unlinks recorded, expiry kept"
 
 ["tests/port_reference/test_v7_device_parity.py::test_real_panel28_dispatcher_queues_once_then_preserves_paid_rights[individual]"]
-gap = "4a"
-note = "individual: bot confirm queues once with no provider IO, worker preflights, paid expiry kept"
+replaced_by = ["tests/standalone/test_devices_panel_r38.py::test_confirmed_unlink_queues_once_then_the_worker_preflights[individual]"]
+note = "2 confirm taps queue once, panel GETs only; worker GETs user+devices before each delete; unlinks recorded, expiry kept"
 
 ["tests/port_reference/test_v7_device_parity.py::test_real_panel28_dispatcher_queues_once_then_preserves_paid_rights[rotation]"]
-gap = "4a"
-note = "rotation: bot confirm queues once with no provider IO, worker preflights, paid expiry kept"
+replaced_by = ["tests/standalone/test_devices_panel_r38.py::test_link_reset_queues_once_then_the_worker_preflights"]
+note = "link reset: 2 taps queue 1 job, no panel write; worker GETs the user before revoke; expiry kept, new link"
 
 ["tests/port_reference/test_v7_device_parity.py::test_rotate_has_explicit_warning_and_never_claims_completion_on_queue"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_a_second_tap_of_the_reset_confirmation_resets_once", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[devices]", "tests/standalone/screens/test_screens.py::test_screens_match_snapshot_on_standalone[devices]"]
@@ -2122,16 +2122,16 @@ replaced_by = ["tests/standalone/test_panel_backend.py::test_panel_without_addre
 note = "no panel configured: devices refuse with a clear error, no destructive buttons"
 
 ["tests/port_reference/test_v7_device_parity.py::test_unavailable_inventory_or_rotation_does_not_offer_destructive_actions[rotation]"]
-gap = "4a"
-note = "link rotation under review hides unlink and reset buttons (text rotation_in_progress unused)"
+gap = "6"
+note = "owner: a link rotation under review does not hide «Отключить» and «Сбросить ссылку»; texts rotation_review / rotation_in_progress exist but are unused; Subscription has no rotation state. Proposal: build: Subscription gets the rotation state (standalone: latest credential_rotate job, as Commerce.dashboard derives credential_rotation_state) in models.py + store/subscriptions.py view_in; bot/subscriptions.py hides unlink/reset and shows rotation_review or rotation_in_progress; S-M, 1-2 commits. Cite: src/vless_shopbot_core/texts.py:774, :892; src/sunrise_infrastructure/commerce.py:2868"
 
 ["tests/port_reference/test_v7_device_parity.py::test_unavailable_inventory_or_rotation_does_not_offer_destructive_actions[snapshot_error]"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_a_panel_outage_reaches_the_webhook", "tests/standalone/test_panel_backend.py::test_panel_outage_is_temporary"]
 note = "panel outage on devices: no screen with fake empty list or unlink buttons, error escapes"
 
 ["tests/port_reference/test_v7_device_parity.py::test_unavailable_panel_after_self_confirmation_never_submits_unlink_or_asks_owner_approval"]
-gap = "4a"
-note = "panel down at confirmation on the provider path (_revoke after _refresh_panel) submits nothing"
+replaced_by = ["tests/standalone/test_devices_panel_r38.py::test_panel_down_at_confirmation_submits_no_unlink"]
+note = "fixed in panel.py: panel unreadable at confirm queued unlinks from stale rows; now refused, nothing sent"
 
 # --- tests/standalone/test_compose.py
 ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in[HTTPS://T.ME/example_vpn-0]"]
@@ -2193,8 +2193,8 @@ note = "ported to the core through application_for; emoji asserts dropped (Q4), 
 
 # --- tests/test_membership_gate.py
 ["tests/test_membership_gate.py::test_a_handler_error_after_the_check_is_not_swallowed"]
-gap = "4a"
-note = "core gate: an error of the handler after a passed check escapes, no channel screen"
+replaced_by = ["tests/core/test_app_r38.py::test_an_error_of_a_screen_after_a_passed_check_is_not_a_channel_screen", "tests/core/test_app_r38.py::test_a_temporary_failure_after_a_passed_check_reaches_the_webhook"]
+note = "member passes; a screen's PermissionError is the error screen + alert, not the channel screen; TemporaryFailure escapes"
 
 ["tests/test_membership_gate.py::test_a_refused_check_shows_the_failed_check_screen"]
 replaced_by = ["tests/core/test_start.py::test_a_check_the_session_guard_refuses_shows_the_failed_check_screen"]
@@ -2202,12 +2202,12 @@ note = "a PermissionError of the guard shows «Не удалось провер�
 
 # --- tests/test_port_conversations.py
 ["tests/test_port_conversations.py::test_ambiguous_redis_save_does_not_report_a_committed_operation_as_failed"]
-gap = "4a"
-note = "core: a failed state save after a committed handler does not show an error screen for the committed action; the log names operation=conversation_save without the Redis error text"
+replaced_by = ["tests/standalone/test_conversations_r38.py::test_a_failed_save_after_a_done_update_is_no_error_screen"]
+note = "save fails after the code was taken: no error screen, TemporaryFailure escapes, log operation=conversation_save w/o Redis text"
 
 ["tests/test_port_conversations.py::test_concurrent_updates_preserve_checkout_generation"]
-gap = "4a"
-note = "ConversationLock: two concurrent updates of one user over one Redis are serialized; a busy lock is TemporaryFailure"
+replaced_by = ["tests/standalone/test_conversations_r38.py::test_concurrent_updates_of_one_user_are_serialized_over_redis", "tests/standalone/test_conversations_r38.py::test_a_lock_held_too_long_is_a_temporary_failure"]
+note = "10 concurrent updates via two apps over one Redis keep all increments; a busy lock is TemporaryFailure"
 
 ["tests/test_port_conversations.py::test_expiration_uses_wall_clock_and_authorization_is_not_persisted"]
 replaced_by = ["tests/core/test_app.py::test_conversation_state_round_trip", "tests/standalone/test_compose.py::test_conversation_keys_carry_the_installation_and_the_bot"]
@@ -2218,12 +2218,12 @@ replaced_by = ["tests/core/test_app.py::test_conversation_state_round_trip", "te
 note = "another user's menu or stable button never reaches the handler"
 
 ["tests/test_port_conversations.py::test_menus_and_mutable_admin_drafts_survive_new_process_instances"]
-gap = "4a"
-note = "a new ShopApp over the same Redis keeps the menu buttons, the awaited input and its draft"
+replaced_by = ["tests/standalone/test_conversations_r38.py::test_a_new_process_keeps_the_awaited_code_the_buttons_and_their_data"]
+note = "a new ShopApp over the same Redis takes the awaited code and old menu buttons with their data"
 
 ["tests/test_port_conversations.py::test_real_dispatcher_keeps_old_buttons_and_checkout_identity_after_restart"]
-gap = "4a"
-note = "a new ShopApp over the same Redis keeps the menu buttons, the awaited input and its draft"
+replaced_by = ["tests/standalone/test_conversations_r38.py::test_a_new_process_keeps_the_awaited_code_the_buttons_and_their_data"]
+note = "«Подтвердить» from an old process works after restart; its repeat in another process adds the days once"
 
 ["tests/test_port_conversations.py::test_redis_failure_blocks_handler_before_any_business_mutation"]
 replaced_by = ["tests/standalone/test_compose.py::test_redis_outage_repeats_the_update"]
@@ -2235,12 +2235,12 @@ replaced_by = ["tests/core/screens/test_screens.py::test_screens_match_snapshot_
 note = "a customer without a subscription opens the catalog and checks out"
 
 ["tests/test_port_single_subscription_ui.py::test_existing_subscription_has_no_second_purchase_button[2020-01-01T00:00:00Z]"]
-gap = "4a"
-note = "no second-purchase rule is gone (10.14 item 1), but an expired card must still offer «Продлить» and have no empty rows"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_the_card_offers_renewal_and_has_no_empty_rows[expired]"]
+note = "expired card: «Продлить» present, no «Добавить подписку», no empty keyboard rows"
 
 ["tests/test_port_single_subscription_ui.py::test_existing_subscription_has_no_second_purchase_button[2030-01-01T00:00:00Z]"]
-gap = "4a"
-note = "no second-purchase rule is gone (10.14 item 1), but an expired card must still offer «Продлить» and have no empty rows"
+replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_the_card_offers_renewal_and_has_no_empty_rows[active]"]
+note = "active card: «Продлить» present, no «Добавить подписку», no empty keyboard rows"
 
 ["tests/test_port_single_subscription_ui.py::test_old_catalog_purchase_callback_opens_existing_subscription"]
 reason = "one subscription per customer is gone: a second subscription can be bought"
@@ -2248,20 +2248,20 @@ cite = "plan 10.14 item 1 (shop_0028_subscription_seq)"
 
 # --- tests/test_retention_days.py
 ["tests/test_retention_days.py::test_bot_notice_names_the_policy_days[1-1 \\u0434\\u0435\\u043d\\u044c]"]
-gap = "4a"
-note = "the card names the planned deletion from the panel (copy.retention_notice), or a declared deviation"
+gap = "6"
+note = "owner: card has no «Удаление VPN-подписки из панели запланировано через N дней» line. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M (same commit as cleanup date). Cite: shipap-borrow.md:856-860; vless-shopbot-plan.md 10.4 п.2"
 
 ["tests/test_retention_days.py::test_bot_notice_names_the_policy_days[3-3 \\u0434\\u043d\\u044f]"]
-gap = "4a"
-note = "the card names the planned deletion from the panel (copy.retention_notice), or a declared deviation"
+gap = "6"
+note = "owner: card has no «Удаление VPN-подписки из панели запланировано через N дней» line. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M (same commit as cleanup date). Cite: shipap-borrow.md:856-860; vless-shopbot-plan.md 10.4 п.2"
 
 ["tests/test_retention_days.py::test_bot_notice_names_the_policy_days[30-30 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "4a"
-note = "the card names the planned deletion from the panel (copy.retention_notice), or a declared deviation"
+gap = "6"
+note = "owner: card has no «Удаление VPN-подписки из панели запланировано через N дней» line. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M (same commit as cleanup date). Cite: shipap-borrow.md:856-860; vless-shopbot-plan.md 10.4 п.2"
 
 ["tests/test_retention_days.py::test_regression_guard_bot_notice_omits_deletion_when_off"]
-gap = "4a"
-note = "the card has no «Удаление… запланировано» line when retention_state is none or retention is off; with a planned deletion it names it, or a declared deviation"
+gap = "6"
+note = "owner: the card never has a deletion line, so «off: no line» holds trivially; «planned: line names it» is absent. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M; its test pins both sides (none/off: no line). Cite: shipap-borrow.md:856-860"
 
 ["tests/test_retention_days.py::test_regression_guard_remaining_days_text_is_unchanged"]
 replaced_by = ["tests/core/test_look.py::test_days_left_words", "tests/core/test_look.py::test_days_left_is_the_whole_day_count_with_its_form"]
@@ -2342,64 +2342,64 @@ note = "the same scenario through the core ShopApp against the stage-0 snapshot 
 
 # --- tests/test_shipap_renewal_errors_bot.py
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[access]"]
-gap = "4a"
-note = "after a fresh panel read, renewal is refused with «Доступ к подписке ограничен. Обратитесь в поддержку.»"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[capacity]"]
-gap = "4a"
-note = "after a fresh panel read, renewal is refused with «Лимит устройств требует проверки. Обратитесь в поддержку.»"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[no-code]"]
-gap = "4a"
-note = "after a fresh panel read, renewal is refused with «Не удалось проверить данные панели. Обновите подписку перед выбранным действием.»"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[pending]"]
-gap = "4a"
-note = "after a fresh panel read, renewal is refused with «Изменения подключения выполняются. Дождитесь завершения операции.»"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[product]"]
-gap = "4a"
-note = "after a fresh panel read, renewal is refused with «Тариф панели требует проверки. Обратитесь в поддержку.»"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[stale]"]
-gap = "4a"
-note = "after a fresh panel read, renewal is refused with «Не удалось проверить данные панели. Обновите подписку перед выбранным действием.»"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[devices]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[downgrade]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[renew]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[upgrade]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[devices]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[downgrade]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[renew]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[upgrade]"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_pending_sync_without_error_code_still_says_the_change_is_running"]
-gap = "4a"
-note = "the core names why renewal, tariff change or extra devices is unavailable (Ф 1.6)"
+gap = "6"
+note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
 
 # --- tests/test_shipap_renewal_reminders.py
 ["tests/test_shipap_renewal_reminders.py::test_formats_match_the_bot"]
@@ -2408,8 +2408,8 @@ note = "reminder money, percent and dates equal the core look; USD and EUR pinne
 
 # --- tests/test_shipap_renewal_reminders_bot.py
 ["tests/test_shipap_renewal_reminders_bot.py::test_reminder_renew_button_opens_renewal_of_that_subscription_for_the_clicker"]
-gap = "4a"
-note = "notice:renew:<id> opens renewal for the owner (test_app old_reminders); parse_stable refuses empty, space, extra ':', 51 chars, trailing newline"
+replaced_by = ["tests/core/test_app_r38.py::test_old_renew_button_takes_only_a_clean_id", "tests/core/test_app.py::test_buttons_of_old_reminders_still_work"]
+note = "notice:renew:<id> opens renew for the owner only; parse_stable refuses empty, space, ':', 51 chars, newline"
 
 ["tests/test_shipap_renewal_reminders_bot.py::test_renew_button_of_someone_elses_subscription_opens_nothing"]
 replaced_by = ["tests/core/test_app.py::test_buttons_of_old_reminders_still_work"]
@@ -2417,25 +2417,25 @@ note = "another customer's notice:renew opens «Страница не найде
 
 # --- tests/test_shipap_telegram_delivery_bot.py
 ["tests/test_shipap_telegram_delivery_bot.py::test_failed_resume_never_turns_an_update_into_an_error[callback]"]
-gap = "4a"
-note = "standalone: private activity of the owner resumes Telegram delivery; a failed resume never shows an error"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_a_failed_lift_shows_no_error_and_the_repeat_lifts_it[callback]"]
+note = "lift fails (DB): no error screen, TemporaryFailure, still blocked; the repeat lifts it and shows the screen"
 
 ["tests/test_shipap_telegram_delivery_bot.py::test_failed_resume_never_turns_an_update_into_an_error[message]"]
-gap = "4a"
-note = "standalone: private activity of the owner resumes Telegram delivery; a failed resume never shows an error"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_a_failed_lift_shows_no_error_and_the_repeat_lifts_it[message]"]
+note = "lift fails (DB): no error screen, TemporaryFailure, still blocked; the repeat lifts it and shows the screen"
 
 ["tests/test_shipap_telegram_delivery_bot.py::test_only_fresh_private_owner_activity_resumes_telegram_delivery[callback]"]
-gap = "4a"
-note = "standalone: private activity of the owner resumes Telegram delivery; a failed resume never shows an error"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_only_fresh_private_activity_lifts_the_telegram_block[callback]"]
+note = "private message/callback of the customer lifts the block (new generation); group or foreign chat do not"
 
 ["tests/test_shipap_telegram_delivery_bot.py::test_only_fresh_private_owner_activity_resumes_telegram_delivery[foreign_chat]"]
-gap = "4a"
-note = "standalone: private activity of the owner resumes Telegram delivery; a failed resume never shows an error"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_only_fresh_private_activity_lifts_the_telegram_block[foreign_chat]"]
+note = "private message/callback of the customer lifts the block (new generation); group or foreign chat do not"
 
 ["tests/test_shipap_telegram_delivery_bot.py::test_only_fresh_private_owner_activity_resumes_telegram_delivery[group]"]
-gap = "4a"
-note = "standalone: private activity of the owner resumes Telegram delivery; a failed resume never shows an error"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_only_fresh_private_activity_lifts_the_telegram_block[group]"]
+note = "private message/callback of the customer lifts the block (new generation); group or foreign chat do not"
 
 ["tests/test_shipap_telegram_delivery_bot.py::test_only_fresh_private_owner_activity_resumes_telegram_delivery[message]"]
-gap = "4a"
-note = "standalone: private activity of the owner resumes Telegram delivery; a failed resume never shows an error"
+replaced_by = ["tests/standalone/test_customers_r38.py::test_only_fresh_private_activity_lifts_the_telegram_block[message]"]
+note = "private message/callback of the customer lifts the block (new generation); group or foreign chat do not"
