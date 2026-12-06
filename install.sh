@@ -22,6 +22,22 @@ if [[ -z "${PROJECT_DIR:-}" ]]; then
     fi
 fi
 [[ "$PROJECT_DIR" = /* && "$PROJECT_DIR" != / ]] || { echo 'PROJECT_DIR должен быть абсолютным путём проекта.' >&2; exit 1; }
+# v3.0.0 is a new project on Remnawave: 2.x (3x-ui) is never upgraded or imported. This check only
+# reads PROJECT_DIR and runs before anything is installed, pulled, written or stopped.
+# Every 3.0.0 install has .stores-initialized; 2.x never wrote it. 2.x keeps its database in
+# users.db at the project root (3.0.0 uses data/users.db) and has code 3.0.0 does not have.
+# A 2.x database copied into data/ still names its tables in sqlite_master.
+legacy_2x_found() {
+    [[ ! -e "$PROJECT_DIR/.stores-initialized" ]] || return 1
+    [[ -e "$PROJECT_DIR/users.db" ]] && return 0
+    [[ -e "$PROJECT_DIR/src/shop_bot/data_manager/database.py" ]] && return 0
+    [[ -e "$PROJECT_DIR/src/shop_bot/modules/xui_api.py" ]] && return 0
+    [[ -f "$PROJECT_DIR/data/users.db" ]] && grep -aqE 'CREATE TABLE (xui_hosts|vpn_keys)\b' "$PROJECT_DIR/data/users.db"
+}
+if legacy_2x_found; then
+    echo 'v3.0.0 — новая версия на Remnawave, обновление с 2.x (3x-ui) не поддерживается. Поставьте 3.0.0 в новую папку с новой базой. 2.x продолжит работать как есть.' >&2
+    exit 1
+fi
 if (( EUID != 0 )); then
     echo 'Запустите установщик через sudo; PROJECT_DIR указывает существующий каталог при обновлении.' >&2
     exit 1
@@ -202,7 +218,7 @@ mv -- "$env_backup_temp" "backups/environment-$(date -u +%Y%m%dT%H%M%S%NZ)-$(ope
 docker compose config --quiet
 docker compose build
 docker compose run --rm --no-deps bot python -c "from shop_bot.core.config import get_settings; s=get_settings(); s.validate_startup(); from shop_bot.port.stores import StoreSettings; StoreSettings(); assert str(s.database_path)=='/app/data/users.db', 'Installer requires DATABASE_PATH=/app/data/users.db'"
-docker compose run --rm --no-deps -v "$PROJECT_DIR:/legacy:ro" bot python -m shop_bot.port.preflight
+docker compose run --rm --no-deps bot python -m shop_bot.port.preflight
 # A logical PostgreSQL backup stays consistent while the running app is online.
 if [[ -n "$(docker compose ps --status running -q postgres)" ]]; then
     pg_backup=$(mktemp "$PROJECT_DIR/backups/.postgres.XXXXXXXX")
