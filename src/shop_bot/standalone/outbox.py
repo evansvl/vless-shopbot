@@ -24,6 +24,9 @@ message may arrive twice and is never lost. Telegram answers:
   from the customer in between (`NotificationService.resume_telegram`) wins.
 - Every message that fails, and an owner event the owner's chat refused, is a `delivery` record
   of the operations queue, so a lost payment link is visible to the owner.
+- An owner event older than `OWNER_EVENT_TTL` when claimed is `expired` and not sent: one log
+  line per row and one `delivery` record per day with counts by kind (row 3.7). Customer messages
+  never expire: every customer kind today stays true when late.
 
 Owner events go to the owner of the running process (`OWNER_KEY`) while that ID is still in
 `install.telegram.admin_ids`, otherwise to the first ID of the list (row 3.7, L5).
@@ -70,6 +73,11 @@ log = logging.getLogger(__name__)
 
 KIND = "outbox_message"
 QUEUED, SENDING, SENT, BLOCKED, FAILED = "queued", "sending", "sent", "blocked", "failed"
+EXPIRED = "expired"
+OWNER_EVENT_TTL = timedelta(hours=24)
+"""An owner event older than this when claimed is stale news: it is counted, not sent."""
+SEND_TIMEOUT = 10
+"""Seconds one `sendMessage` may take, well inside `LEASE`."""
 LEASE = timedelta(minutes=5)
 NO_OWNER_DELAY = timedelta(hours=1)
 """How long an owner event waits when no admin Telegram ID is set yet."""
@@ -84,6 +92,10 @@ PAUSE_RECORD = "outbox:paused"
 FAILED_HINT = (
     "Сообщение не доставлено и больше не отправляется. Если в нём была ссылка на оплату или "
     "подписку, передайте её пользователю сами."
+)
+EXPIRED_HINT = (
+    "Эти события владельцу не отправлены: за сутки бот их так и не доставил, и они устарели. "
+    "Проверьте заявки, обращения и операции в панели."
 )
 PAUSE_HINT = (
     "Отправка сообщений бота приостановлена: Telegram не принимает токен бота. Укажите верный "
@@ -143,6 +155,12 @@ def _outgoing(payload: dict[str, Any]) -> Outgoing:
         ),
         disable_preview=payload.get("disable_preview", True),
     )
+
+
+def expired(payload: dict[str, Any], moment: datetime) -> bool:
+    """Whether a queued message is too old to send: only owner events expire."""
+    accepted = utc(datetime.fromisoformat(payload["accepted_at"]))
+    return payload["to"] == "owner" and moment - accepted > OWNER_EVENT_TTL
 
 
 def _account_id(customer_id: str) -> int:
@@ -386,7 +404,7 @@ class StandaloneOutbox:
 
     def _claim(self, limit: int, owner: int | None) -> list[_Claim]:
         moment = self.ctx.clock.now()
-        claims = []
+        claims, stale = [], {}
         with self.ctx.transaction() as session:
             rows = session.scalars(
                 select(Job)
@@ -401,6 +419,17 @@ class StandaloneOutbox:
             ).all()
             for row in rows:
                 generation = None
+                if expired(row.payload, moment):
+                    kind = row.payload["event"]["kind"]
+                    age = moment - utc(datetime.fromisoformat(row.payload["accepted_at"]))
+                    row.state, row.last_error = EXPIRED, "owner_event_expired"
+                    stale[kind] = stale.get(kind, 0) + 1
+                    log.info(
+                        "operation=outbox result=expired kind=%s age_h=%d",
+                        kind,
+                        age // timedelta(hours=1),
+                    )
+                    continue
                 if row.payload["to"] == "owner":
                     chat_id = owner
                 else:
@@ -420,6 +449,8 @@ class StandaloneOutbox:
                 row.payload = {**row.payload, "lease": lease}
                 row.state, row.available_at = SENDING, moment + LEASE
                 claims.append(_Claim(row.id, lease, chat_id, generation, _outgoing(row.payload)))
+            if stale:
+                _record_expired(session, stale, moment)
         return claims
 
     async def _send(self, bot: Bot, chat_id: int, message: Outgoing) -> _Outcome:
@@ -467,6 +498,7 @@ class StandaloneOutbox:
                 parse_mode="HTML",
                 reply_markup=markup,
                 link_preview_options=LinkPreviewOptions(is_disabled=message.disable_preview),
+                request_timeout=SEND_TIMEOUT,
             )
         except TelegramRetryAfter as error:
             return _Outcome(QUEUED, "telegram_rate_limited", timedelta(seconds=error.retry_after))
@@ -572,6 +604,32 @@ def _record_failed(session: Session, row: Job, at: datetime) -> None:
                 ("Попыток", str(row.attempts)),
             ),
             hint=FAILED_HINT,
+            can_resolve=True,
+        ),
+    )
+
+
+def _record_expired(session: Session, counts: dict[str, int], at: datetime) -> None:
+    """Adds expired owner events to the record of the day, keeping its token while it is open,
+    so the owner is told once a day however many rounds expire events."""
+    identifier = f"outbox:expired:{at.date().isoformat()}"
+    stored = stored_record(session, "delivery", identifier)
+    kinds = {title: kind for kind, title in OWNER_TITLES.items()}
+    total = {kinds.get(label, label): int(n) for label, n in stored.details} if stored else {}
+    for kind, count in counts.items():
+        total[kind] = total.get(kind, 0) + count
+    put_operation(
+        session,
+        OperationRecord(
+            kind="delivery",
+            id=identifier,
+            state=EXPIRED,
+            created_at=at,
+            details=tuple(
+                sorted((OWNER_TITLES.get(kind, kind), str(n)) for kind, n in total.items() if n)
+            ),
+            hint=EXPIRED_HINT,
+            token=stored.token if stored is not None and not stored.resolved else None,
             can_resolve=True,
         ),
     )

@@ -11,6 +11,8 @@ from aiogram.exceptions import (
     TelegramUnauthorizedError,
 )
 from aiogram.methods import SendMessage
+from hypothesis import given
+from hypothesis import strategies as st
 from sqlalchemy import select
 
 from shop_bot.standalone import StandaloneContext, jobs, outbox
@@ -412,3 +414,79 @@ async def test_without_an_owner_of_the_process_owner_events_go_to_the_first_admi
     await port.to_owner(SCOPE, EVENT, "example-owner-3")
     assert await port.deliver_due() == 1
     assert [chat for chat, _, _ in ctx.bot.sent] == [OWNER_CHAT]
+
+
+# --- old owner events expire, customer messages never do (row 3.7, commit 2) -----------------
+
+
+async def test_an_owner_event_older_than_a_day_is_not_sent(shop, caplog):
+    ctx, port = shop
+    ticket = OwnerEvent(kind="support_ticket", subject_id="t-1")
+    await port.to_owner(SCOPE, EVENT, "example-old-1")
+    await port.to_owner(SCOPE, ticket, "example-old-2")
+    await port.to_owner(SCOPE, EVENT, "example-old-3")
+    ctx.clock.advance(timedelta(hours=25))
+    caplog.set_level("INFO", logger=outbox.__name__)
+    titles = outbox.OWNER_TITLES
+    key = f"outbox:expired:{ctx.clock.now().date().isoformat()}"
+
+    assert await port.deliver_due(limit=1) == 0
+    with ctx.db.transaction() as session:
+        first = jobs.stored_record(session, "delivery", key)
+    assert first.state == "expired" and first.can_resolve
+    assert dict(first.details) == {titles["withdrawal_requested"]: "1"}
+
+    # A later expiry the same day adds to the same record and keeps its token: one alert a day.
+    assert await port.deliver_due() == 0
+    with ctx.db.transaction() as session:
+        second = jobs.stored_record(session, "delivery", key)
+    assert second.token == first.token
+    assert dict(second.details) == {
+        titles["support_ticket"]: "1",
+        titles["withdrawal_requested"]: "2",
+    }
+    assert ctx.bot.sent == []
+    assert {row.state for row in rows(ctx)} == {"expired"}
+    lines = [r.getMessage() for r in caplog.records if "result=expired" in r.getMessage()]
+    assert sorted(lines) == [
+        "operation=outbox result=expired kind=support_ticket age_h=25",
+        "operation=outbox result=expired kind=withdrawal_requested age_h=25",
+        "operation=outbox result=expired kind=withdrawal_requested age_h=25",
+    ]
+
+
+async def test_an_owner_event_of_a_day_is_still_sent(shop):
+    ctx, port = shop
+    await port.to_owner(SCOPE, EVENT, "example-fresh")
+    ctx.clock.advance(timedelta(hours=23, minutes=59))
+    assert await port.deliver_due() == 1
+    assert [chat for chat, _, _ in ctx.bot.sent] == [OWNER_CHAT]
+
+
+async def test_customer_messages_never_expire(shop):
+    ctx, port = shop
+    c = customer(ctx)
+    await port.to_customer(SCOPE, c, MESSAGE, "example-late")
+    ctx.clock.advance(timedelta(days=30))
+    assert await port.deliver_due() == 1
+    assert [chat for chat, _, _ in ctx.bot.sent] == [900_001]
+
+
+async def test_each_send_has_its_own_timeout(shop):
+    ctx, port = shop
+    await port.to_owner(SCOPE, EVENT, "example-timeout")
+    assert await port.deliver_due() == 1
+    [(_, _, kwargs)] = ctx.bot.sent
+    assert kwargs["request_timeout"] == outbox.SEND_TIMEOUT == 10
+
+
+@given(
+    to=st.sampled_from(["owner", "customer"]),
+    age=st.timedeltas(min_value=timedelta(0), max_value=timedelta(days=60)),
+)
+def test_only_owner_events_older_than_a_day_expire(to, age):
+    from datetime import UTC, datetime
+
+    moment = datetime(2026, 12, 6, 12, tzinfo=UTC)
+    payload = {"to": to, "accepted_at": (moment - age).isoformat()}
+    assert outbox.expired(payload, moment) == (to == "owner" and age > timedelta(hours=24))

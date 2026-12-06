@@ -600,3 +600,222 @@ def test_the_admin_list_is_read_live_with_its_env_override(running_installation,
     assert runtime.console.authorize_admin(ids[103])
     with pytest.raises(Exception, match="."):
         runtime.console.authorize_admin(ids[101])
+
+
+# --- the delivery task: outbox rows and device alerts (row 3.7, commit 2) ----------------------
+
+
+class _Sender:
+    """Records `send_message`; raises the queued errors first, one per call."""
+
+    def __init__(self):
+        self.sent, self.errors = [], []
+
+    async def send_message(self, chat_id, text, **kwargs):
+        if self.errors:
+            raise self.errors.pop(0)
+        self.sent.append((chat_id, text, kwargs))
+
+
+def _device_alert(runtime, owner_tg=101, username="<b>x</b> & <a>"):
+    """An `owner_device_unlink` job as `DeviceModeration` queues it, for the owner `owner_tg`."""
+    from uuid import uuid4
+
+    from sunrise_infrastructure.db import Account, Job, now
+
+    with runtime.db.transaction() as session:
+        if session.query(Account).filter_by(telegram_id=owner_tg).one_or_none() is None:
+            session.add(Account(telegram_id=owner_tg))
+        customer = Account(telegram_id=777_100 + len(session.query(Account).all()))
+        customer.telegram_username = username
+        session.add(customer)
+        session.flush()
+        job = Job(
+            id=str(uuid4()),
+            key="owner-device-unlink:" + str(uuid4()),
+            kind="owner_device_unlink",
+            account_id=customer.id,
+            payload={
+                "target_id": str(owner_tg),
+                "account_id": str(customer.id),
+                "telegram_id": str(customer.telegram_id),
+                "telegram_username": username,
+                "device_name": "iPhone <script>",
+                "unlink_month": 2,
+                "unlink_total": 5,
+                "current_warnings": 1,
+                "total_warnings": 3,
+            },
+            state="pending",
+            attempts=0,
+            available_at=now(),
+        )
+        session.add(job)
+        session.flush()
+        return job.id, str(customer.id)
+
+
+def _job_state(runtime, job_id):
+    from sunrise_infrastructure.db import Job
+
+    with runtime.db.transaction() as session:
+        return session.get(Job, job_id).state
+
+
+async def test_device_alerts_go_to_the_owner_without_buttons(running_installation):
+    from shop_bot.standalone.telegram_admin.alerts import DeviceAlerts
+
+    runtime = running_installation
+    job_id, customer_id = _device_alert(runtime)
+    bot = _Sender()
+    alerts = DeviceAlerts(runtime.console, runtime.commerce, bot, runtime.settings.owner_id)
+
+    assert await alerts.deliver() == 1
+    [(chat_id, text, kwargs)] = bot.sent
+    assert chat_id == 101
+    assert text.startswith("<b>Устройство отвязано</b>")
+    assert text.endswith(f"Внутренний ID: <code>{customer_id}</code>")
+    assert "<a" not in text.replace("&lt;a", "") and "<script>" not in text
+    assert "@&lt;b&gt;x&lt;/b&gt; &amp;" in text
+    assert "reply_markup" not in kwargs and kwargs["request_timeout"] == 10
+    assert _job_state(runtime, job_id) == "done"
+    assert await alerts.deliver() == 0  # sent once
+
+
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [
+        ("forbidden", "blocked"),
+        ("guard", "blocked"),
+        ("retry", "pending"),
+        ("bad_request", "review"),
+    ],
+)
+async def test_a_failed_device_alert_keeps_the_old_outcomes(running_installation, error, state):
+    from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
+    from aiogram.methods import SendMessage
+
+    from shop_bot.standalone.telegram_admin.alerts import DeviceAlerts
+
+    runtime = running_installation
+    job_id, _ = _device_alert(runtime)
+    method = SendMessage(chat_id=101, text="x")
+    bot = _Sender()
+    bot.errors.append(
+        {
+            "forbidden": TelegramForbiddenError(method, "Forbidden: bot was blocked by the user"),
+            "guard": PermissionError("refused"),
+            "retry": TelegramRetryAfter(method, "Too Many Requests", 30),
+            "bad_request": TelegramBadRequest(method, "Bad Request: chat not found"),
+        }[error]
+    )
+    alerts = DeviceAlerts(runtime.console, runtime.commerce, bot, runtime.settings.owner_id)
+
+    assert await alerts.deliver() == 0
+    assert _job_state(runtime, job_id) == state
+    assert bot.sent == []
+
+
+async def test_the_delivery_loop_survives_a_round_that_hangs(monkeypatch):
+    import asyncio
+
+    from shop_bot.standalone import compose as compose_module
+
+    rounds = []
+
+    class Delivery:
+        async def round(self):
+            rounds.append(len(rounds))
+            if len(rounds) == 1:
+                await asyncio.sleep(3600)  # a hung Telegram call
+            if len(rounds) == 3:
+                raise RuntimeError("database down")
+            return 0
+
+    task = asyncio.create_task(
+        compose_module.delivery_loop(Delivery(), interval=0.01, timeout=0.05)
+    )
+    try:
+        for _ in range(200):
+            if len(rounds) >= 4:
+                break
+            await asyncio.sleep(0.01)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    assert len(rounds) >= 4
+
+
+async def test_the_delivery_constants_are_the_designed_ones():
+    from shop_bot.standalone import compose as compose_module
+
+    assert (compose_module.DELIVERY_INTERVAL, compose_module.DELIVERY_TIMEOUT) == (5, 60)
+    assert (compose_module.OUTBOX_PER_ROUND, compose_module.ALERTS_PER_ROUND) == (20, 10)
+
+
+async def _queue_owner_event(runtime, key):
+    from shop_bot.standalone.outbox import StandaloneOutbox
+    from shop_bot.standalone.settings import make as settings_make
+    from vless_shopbot_core.models import OwnerEvent, ShopScope
+
+    bot = Bot(CONTROLLER_TOKEN, session=FakeSession())
+    ctx = context_for(runtime, bot, {})
+    ctx.ports["settings"], _ = settings_make(ctx)
+    scope = ShopScope(
+        shop_id=ctx.scope.shop_id, bot_id="shop", bot_code=ctx.scope.bot_code, tg_bot_id=700001
+    )
+    event = OwnerEvent(kind="support_ticket", subject_id="example-ticket")
+    await StandaloneOutbox(ctx).to_owner(scope, event, key)
+
+
+@pytest.mark.parametrize("flag", ["0", "1"])
+async def test_the_controller_delivers_the_outbox_in_both_modes(
+    running_installation, monkeypatch, flag
+):
+    """The web panel queues outbox rows whatever the flag: the bot sends them either way."""
+    import asyncio
+
+    from aiogram.client.session.aiohttp import AiohttpSession
+
+    from shop_bot.standalone import compose as compose_module
+
+    monkeypatch.setenv(FLAG_ENV, flag)
+    monkeypatch.setattr(compose_module, "DELIVERY_INTERVAL", 0.01)
+    sent = []
+
+    async def answer(self, bot, method, timeout=None):
+        name = type(method).__name__
+        if name == "GetMe":
+            from aiogram.types import User
+
+            return User(id=700001, is_bot=True, first_name="Example VPN")
+        if name != "SendMessage":
+            return await _no_network(self, bot, method, timeout)
+        sent.append((method.chat_id, method.text, timeout))
+        return Message.model_validate(
+            {"message_id": 1, "date": 1791384304, "chat": {"id": 101, "type": "private"}},
+            context={"bot": bot},
+        )
+
+    monkeypatch.setattr(AiohttpSession, "make_request", answer)
+    job_id, _ = _device_alert(running_installation)
+    await _queue_owner_event(running_installation, "example-delivery")
+    controller = await _start_shop_bot()
+    try:
+
+        def delivered():
+            texts = [text for _, text, _ in sent]
+            outbox_sent = any(t.startswith("<b>Новое обращение в поддержку</b>") for t in texts)
+            if flag != "1":  # without the flag `BotApplication` keeps sending device alerts
+                return outbox_sent
+            alert_sent = any(t.startswith("<b>Устройство отвязано</b>") for t in texts)
+            return outbox_sent and alert_sent and _job_state(running_installation, job_id) == "done"
+
+        for _ in range(300):
+            if delivered():
+                break
+            await asyncio.sleep(0.01)
+        assert delivered()
+        assert {str(chat) for chat, _, _ in sent} == {"101"}
+    finally:
+        await controller.close()

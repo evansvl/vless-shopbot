@@ -58,6 +58,7 @@ class BotController:
         bot = None
         control_bot = None
         alerts = None
+        delivery = None
         activity = ActivityMiddleware()
         stopping = asyncio.Event()
         try:
@@ -101,6 +102,11 @@ class BotController:
                         await asyncio.sleep(30)
 
                 alerts = asyncio.create_task(deliver_alerts(), name="owner-alerts")
+                # Outbox rows and device alerts, every few seconds, never delaying the jobs above.
+                delivery = asyncio.create_task(
+                    compose.delivery_loop(compose.delivery_for(runtime, bot, application)),
+                    name="outbox-delivery",
+                )
             elif name == "shop":
                 dp.message.outer_middleware(SafetyMiddleware())
                 dp.callback_query.outer_middleware(SafetyMiddleware())
@@ -141,9 +147,10 @@ class BotController:
             self.bots.pop(name, None)
             self.control_bots.pop(name, None)
             application = self.applications.pop(name, None)
-            if alerts:
-                alerts.cancel()
-                await asyncio.gather(alerts, return_exceptions=True)
+            for task in (alerts, delivery):
+                if task:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
             await activity.close()
             if application:
                 await application.conversations.redis.aclose()

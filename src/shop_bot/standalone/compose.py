@@ -13,6 +13,7 @@ installation, one `ShopScope` (`bot_id` "shop") and conversation state in Redis 
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
@@ -52,7 +53,15 @@ __all__ = [
     "context_for",
     "conversation_storage",
     "core_app_enabled",
+    "delivery_for",
+    "delivery_loop",
 ]
+
+DELIVERY_INTERVAL = 5
+"""Seconds between rounds of the delivery task: outbox rows and device alerts (row 3.7)."""
+DELIVERY_TIMEOUT = 60
+"""Seconds one round may take; a hung round is cut and the next one starts."""
+OUTBOX_PER_ROUND, ALERTS_PER_ROUND = 20, 10
 
 FLAG_ENV = "SHOPBOT_CORE_APP"
 """Environment switch of the core bot; off by default until row 3.8."""
@@ -190,8 +199,8 @@ class StandaloneShop:
     """The core bot in the shape `BotController` expects of an application.
 
     `dispatcher` receives the updates, `conversations.redis` is closed when the bot stops.
-    Owner alerts of the old bot are not delivered here yet: the Telegram admin moves to an
-    extra router in row 3.7. `run_due_jobs` runs the due core jobs (`payment_check`,
+    Owner alerts are not delivered here: the delivery task of `delivery_for` sends them with
+    the outbox (row 3.7). `run_due_jobs` runs the due core jobs (`payment_check`,
     `stars_scan`, `stars_refund`); `BotController` calls it every 30 seconds.
     """
 
@@ -244,3 +253,51 @@ def application_for(
         )
     app = compose(ctx, storage=conversation_storage(redis, ctx))
     return StandaloneShop(app, redis, ctx)
+
+
+class Delivery:
+    """One round of the delivery task: due outbox rows, then the owner's device alerts."""
+
+    def __init__(self, outbox: Any, alerts: Any = None):
+        self.outbox, self.alerts = outbox, alerts
+
+    async def round(self) -> int:
+        sent = await self.outbox.deliver_due(OUTBOX_PER_ROUND)
+        if self.alerts is not None:
+            sent += await self.alerts.deliver(ALERTS_PER_ROUND)
+        return sent
+
+
+def delivery_for(runtime: Any, bot: Bot, application: Any) -> Delivery:
+    """The delivery of the running shop bot, with the flag on or off (row 3.7).
+
+    The web panel queues outbox rows (ticket answers, withdrawal decisions) whatever the flag,
+    so the rows are sent either way. Device alerts are sent here only with the core bot: the old
+    `BotApplication` keeps sending them itself.
+    """
+    if isinstance(application, StandaloneShop):
+        from .telegram_admin.alerts import DeviceAlerts
+
+        ctx = application.ctx
+        alerts = DeviceAlerts(
+            runtime.console, runtime.commerce, bot, getattr(runtime.settings, "owner_id", None)
+        )
+    else:
+        ctx = context_for(runtime, bot)
+        build_backends(ctx)
+        alerts = None
+    return Delivery(ctx.port("outbox"), alerts)
+
+
+async def delivery_loop(
+    delivery: Delivery, *, interval: float | None = None, timeout: float | None = None
+) -> None:
+    """Runs `delivery.round()` forever: each round under a timeout, a failure only logged."""
+    while True:
+        try:
+            await asyncio.wait_for(
+                delivery.round(), DELIVERY_TIMEOUT if timeout is None else timeout
+            )
+        except Exception as error:
+            log.error("operation=outbox_delivery error_type=%s", type(error).__name__)
+        await asyncio.sleep(DELIVERY_INTERVAL if interval is None else interval)
