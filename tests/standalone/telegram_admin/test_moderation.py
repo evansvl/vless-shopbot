@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sunrise_core.notice_callbacks import owner_notice_callback
 from sunrise_infrastructure.db import Account, Device, DeviceUnlink, Subscription
 
+from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, SECOND, STRANGER, Admin, message, press
 
 
@@ -210,3 +211,20 @@ async def test_moderation_needs_the_capability_and_the_server_s_can_moderate(adm
     await admin.feed(press(token, OWNER))
     assert "Действие недоступно" in last(admin).text
     assert "bot_user_moderate" not in admin.console.calls
+
+
+async def test_losing_device_unlinks_manage_before_save_refuses_it(admin, monkeypatch):
+    await unlink_event(admin)
+    await open_card(admin)
+    await admin.feed(press(admin.button("Предупредить"), OWNER))
+    token = admin.button("Сохранить")
+    await refused_after_losing(
+        admin, monkeypatch, "device_unlinks_manage", token, "bot_user_moderate"
+    )
+
+
+async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_moderation(admin):
+    await unlink_event(admin)
+    await open_card(admin)
+    await admin.feed(press(admin.button("Предупредить"), OWNER))
+    await stale_for_second_admin(admin, admin.button("Сохранить"), "bot_user_moderate")

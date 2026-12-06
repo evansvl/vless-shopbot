@@ -23,6 +23,7 @@ from shop_bot.standalone.telegram_admin.promos import (
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.db import Product
 
+from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, Admin, message, press
 
 pytestmark = pytest.mark.money
@@ -281,3 +282,18 @@ def test_a_code_is_uppercase_latin_digits_dash_underscore(text):
 def test_limits_out_of_range_or_not_ascii_digits_fail(text):
     with pytest.raises(ValueError):
         parse_limit(text)
+
+
+async def test_losing_promos_write_before_save_refuses_it(admin, monkeypatch):
+    await create(admin, "spring", "Скидка в процентах", "10")
+    token = admin.button("Сохранить промокод")
+    calls = len(admin.admin_calls)
+    await refused_after_losing(admin, monkeypatch, "promos_write", token)
+    assert admin.admin_calls[calls:] == []
+
+
+async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_promo(admin):
+    await create(admin, "spring", "Скидка в процентах", "10")
+    calls = len(admin.admin_calls)
+    await stale_for_second_admin(admin, admin.button("Сохранить промокод"))
+    assert admin.admin_calls[calls:] == []

@@ -20,6 +20,7 @@ from sunrise_infrastructure import broadcast_media_registry
 from sunrise_infrastructure.broadcast_media import BroadcastMediaStore
 from sunrise_infrastructure.db import Job
 
+from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, Admin, message, press
 
 
@@ -242,3 +243,18 @@ async def test_a_local_test_sends_the_photo_to_the_owner_through_the_guard(admin
     assert photo.chat_id == OWNER and photo.photo.data == admin.photo
     assert admin.screens()[-1].text == "Тестовая новость"
     assert broadcasts(admin) == []
+
+
+async def test_losing_broadcasts_write_before_save_refuses_it(admin, monkeypatch):
+    await compose(admin)
+    await admin.feed(message("Новость", OWNER))
+    token = admin.button("Сохранить")
+    await refused_after_losing(
+        admin, monkeypatch, "broadcasts_write", token, "bot_broadcast_create"
+    )
+
+
+async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_broadcast(admin):
+    await compose(admin)
+    await admin.feed(message("Новость", OWNER))
+    await stale_for_second_admin(admin, admin.button("Сохранить"), "bot_broadcast_create")

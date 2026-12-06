@@ -14,7 +14,8 @@ from sqlalchemy import select
 from sunrise_infrastructure.db import Account
 from vless_shopbot_core.texts import _html_problem
 
-from .test_identity import OWNER, STRANGER, Admin, message, press
+from .drafts import refused_after_losing, stale_for_second_admin
+from .test_identity import OWNER, SECOND, STRANGER, Admin, message, press
 
 HOSTILE = '<b>x</b> & <a href="https://evil.example">pay</a>'
 SHORT = "<b>x</b>&<a href=e>"
@@ -172,3 +173,43 @@ def test_every_card_section_row_is_escaped():
         text = card("users_heading", "Карточка пользователя", card_lines(result, selected))
         assert "<a" not in text and "<b>x" not in text and _html_problem(text) is None
     assert "Название: &lt;b&gt;x" in card("users_heading", "К", card_lines(result, "devices"))
+
+
+async def to_message_review(admin, text="Привет", uid=OWNER):
+    await search(admin, str(STRANGER), uid)
+    await admin.feed(press(admin.button("@example_user"), uid))
+    await admin.feed(press(admin.button("Сообщение пользователю"), uid))
+    await admin.feed(message(text, uid))
+    assert "Проверьте изменение" in last(admin).text
+
+
+async def test_losing_messages_write_before_save_refuses_the_message(admin, monkeypatch):
+    await customer(admin, "example_user")
+    await to_message_review(admin)
+    token = admin.button("Сохранить")
+    await refused_after_losing(admin, monkeypatch, "messages_write", token, "bot_message")
+
+
+async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_message(admin):
+    await customer(admin, "example_user")
+    await to_message_review(admin)
+    await stale_for_second_admin(admin, admin.button("Сохранить"), "bot_message")
+
+
+async def test_two_admins_writing_at_once_keep_their_own_recipients(admin):
+    """The awaited message's recipient is in each admin's own conversation."""
+    await customer(admin, "example_user")
+    await admin.feed(message("/start", 777_002))
+    for uid in (OWNER, SECOND):
+        await search(admin, str(STRANGER if uid == OWNER else 777_002), uid)
+        await admin.feed(press(admin.button("@example_user" if uid == OWNER else "777002"), uid))
+        await admin.feed(press(admin.button("Сообщение пользователю"), uid))
+    with admin.runtime.db.transaction() as session:
+        first, second = (
+            str(session.scalar(select(Account.id).where(Account.telegram_id == uid)))
+            for uid in (STRANGER, 777_002)
+        )
+    await admin.feed(message("Владельцу", OWNER))
+    assert last(admin).chat_id == OWNER and f"Аккаунт получателя: {first}" in last(admin).text
+    await admin.feed(message("Второму", SECOND))
+    assert last(admin).chat_id == SECOND and f"Аккаунт получателя: {second}" in last(admin).text

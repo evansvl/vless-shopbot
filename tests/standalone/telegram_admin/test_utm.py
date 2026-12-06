@@ -15,7 +15,8 @@ from sunrise_core.errors import DomainError
 from sunrise_infrastructure.db import Account, Audit, Job, Setting
 from vless_shopbot_core.texts import _html_problem
 
-from .test_identity import OWNER, SECOND, STRANGER, Admin, message, press
+from .drafts import stale_for_second_admin
+from .test_identity import OWNER, STRANGER, Admin, message, press
 
 HOSTILE = '<b>x</b> & <a href="https://evil.example">pay</a>'
 
@@ -134,11 +135,6 @@ async def test_losing_campaigns_write_before_save_refuses_it(admin, monkeypatch)
     assert "Действие недоступно" in last(admin).text and written(admin) == before
 
 
-async def test_a_second_admin_cannot_press_the_owner_s_save(admin):
+async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_save(admin):
     await to_review(admin)
-    token = admin.button("Сохранить")
-    await admin.feed(message("/start", SECOND))
-    before = written(admin)
-    await admin.feed(press(token, SECOND))
-    assert written(admin) == before
-    assert "bot_utm_create" not in admin.console.calls
+    await stale_for_second_admin(admin, admin.button("Сохранить"), "bot_utm_create")

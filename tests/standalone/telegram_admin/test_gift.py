@@ -16,8 +16,11 @@ from hypothesis import strategies as st
 from sqlalchemy import func, select
 
 from shop_bot.standalone.telegram_admin.gift import parse_days
+from sunrise_infrastructure.admin_operations import AdminOperations
 from sunrise_infrastructure.db import Account, Product, Segment, Subscription
 
+from ..races import Overlap, race_sync
+from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, STRANGER, Admin, message, press
 
 pytestmark = pytest.mark.money
@@ -96,6 +99,7 @@ async def test_a_gift_is_reviewed_and_granted_once_on_a_second_press(admin):
     count, segments, (expires,) = grants(admin, target)
     assert (count, segments) == (1, 1)
     await admin.feed(press(token, OWNER))
+    assert "Подарок сохранён" in last(admin).text  # the first result, not an error
     assert grants(admin, target) == (1, 1, [expires])
     with admin.runtime.db.transaction() as session:
         start = session.scalar(
@@ -169,3 +173,42 @@ def test_days_edges_pass(text):
 def test_days_out_of_range_or_not_ascii_digits_fail(text):
     with pytest.raises(ValueError):
         parse_days(text)
+
+
+async def test_losing_subscriptions_manage_before_save_refuses_it(admin, monkeypatch):
+    await to_review(admin)
+    token = admin.button("Сохранить")
+    await refused_after_losing(admin, monkeypatch, "subscriptions_manage", token, "bot_grant")
+
+
+async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_save(admin):
+    await to_review(admin)
+    await stale_for_second_admin(admin, admin.button("Сохранить"), "bot_grant")
+
+
+async def test_two_grants_with_one_key_overlapping_in_postgres_grant_once(admin, monkeypatch):
+    """Two presses of one admin are serialized by its update lock (`RedisEventIsolation`), so
+    the server's idempotency is raced directly: «a» holds inside its transaction after the
+    permission check, «b» waits on the actor's row lock in Postgres (`Overlap`), then finds
+    the marker of «a»."""
+    target = await to_review(admin, "7")
+    with admin.runtime.db.transaction() as session:
+        actor = session.scalar(select(Account.id).where(Account.telegram_id == OWNER))
+    bot_admin = admin.console.real
+    with Overlap(admin.runtime.db.engine, {"a": ("b",)}) as overlap:
+        monkeypatch.setattr(AdminOperations, "_guard", overlap.after(AdminOperations._guard))
+
+        def grant():
+            return bot_admin.bot_grant(
+                actor, target, PRODUCT, 7, "bot-gift:race", "Пример причины", confirmed=True
+            )
+
+        def racer(name):
+            async def call():
+                return grant()
+
+            return overlap.racer(name, call, after="a" if name == "b" else None)
+
+        outcomes = race_sync(*(lambda r=racer(n): asyncio.run(r()) for n in "ab"))
+    first, second = (outcome.unwrap() for outcome in outcomes)
+    assert first == second and grants(admin, target)[:2] == (1, 1)

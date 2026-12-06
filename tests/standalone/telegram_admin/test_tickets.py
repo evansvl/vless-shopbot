@@ -25,6 +25,7 @@ from sunrise_infrastructure.db import Account, Job
 from vless_shopbot_core.texts import _html_problem
 
 from ..races import Overlap, race_sync
+from .drafts import stale_for_second_admin
 from .test_identity import OWNER, SECOND, STRANGER, Admin, message, press
 
 HOSTILE = '<b>x</b> & <a href="https://evil.example">pay</a>'
@@ -216,3 +217,11 @@ async def test_a_racing_duplicate_answer_is_one_message(admin, monkeypatch):
         outcomes = race_sync(*(lambda r=racer(n): asyncio.run(r()) for n in "ab"))
     first, second = (o.unwrap() for o in outcomes)
     assert first.id == second.id and team_messages(admin, ticket_id) == 1
+
+
+async def test_a_second_admin_gets_the_stale_screen_for_the_owner_s_answer(admin):
+    ticket_id = await ticket(admin)
+    await open_thread(admin)
+    await stale_for_second_admin(admin, admin.button("Ответить"))
+    await admin.feed(message("Ответ.", SECOND))
+    assert team_messages(admin, ticket_id) == 0
