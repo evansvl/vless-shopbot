@@ -190,6 +190,8 @@ class AppParts:
 def standalone_app(ctx: StandaloneContext, runtime: Any = None) -> AppParts:
     """The core screens plus the standalone parts of row 3.7.
 
+    The cabinet login router (`cabinet.py`) needs the runtime's `Accounts`.
+
     The admin entry of the main menu and the `start.staff` option read the admin list on every
     update. The admin router needs the runtime's `BotAdmin` (`runtime.console`); without a
     runtime (the screen stand) there is none, and nobody on the stand is an admin.
@@ -197,12 +199,15 @@ def standalone_app(ctx: StandaloneContext, runtime: Any = None) -> AppParts:
     from vless_shopbot_core.bot import default_screens
     from vless_shopbot_core.bot.start import STAFF_OPTION
 
+    from .cabinet import cabinet_router
     from .telegram_admin.access import admin_ids, staff
     from .telegram_admin.router import admin_router, register_menu
 
     read = admin_ids(ctx)
     console = getattr(runtime, "console", None)
     routers = (admin_router(console, read),) if console is not None else ()
+    if runtime is not None:
+        routers = (cabinet_router(getattr(runtime, "accounts", None)), *routers)
     return AppParts(
         screens=(*default_screens(), register_menu),
         extra_routers=routers,
