@@ -21,6 +21,8 @@ import httpx
 import pytest
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.types import Message
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 from sqlalchemy import func, select
 
 from shop_bot.db.settings import update_setting
@@ -28,7 +30,7 @@ from shop_bot.integrations.payments import PROVIDERS
 from shop_bot.integrations.payments.common import Invoice
 from shop_bot.port.models import Checkout, CheckoutEvent
 from shop_bot.standalone.compose import FLAG_ENV
-from sunrise_infrastructure.db import Job, Payment, Setting, Subscription, now
+from sunrise_infrastructure.db import Job, Order, Payment, Setting, Subscription, now
 
 from .installation import no_network
 
@@ -163,16 +165,16 @@ async def core(shop, monkeypatch):
         await controller.close()
 
 
-def _user():
-    return {"id": PAYER, "is_bot": False, "first_name": "Покупатель"}
+def _user(payer=PAYER):
+    return {"id": payer, "is_bot": False, "first_name": "Покупатель"}
 
 
-def pre_checkout(payload, amount):
+def pre_checkout(payload, amount, payer=PAYER):
     return {
         "update_id": next(_ids),
         "pre_checkout_query": {
             "id": f"pc-{next(_ids)}",
-            "from": _user(),
+            "from": _user(payer),
             "currency": "XTR",
             "total_amount": amount,
             "invoice_payload": payload,
@@ -180,14 +182,14 @@ def pre_checkout(payload, amount):
     }
 
 
-def successful_payment(payload, amount, charge="stars-charge-1"):
+def successful_payment(payload, amount, charge="stars-charge-1", payer=PAYER):
     return {
         "update_id": next(_ids),
         "message": {
             "message_id": next(_ids),
             "date": 1791384304,
-            "chat": {"id": PAYER, "type": "private"},
-            "from": _user(),
+            "chat": {"id": payer, "type": "private"},
+            "from": _user(payer),
             "successful_payment": {
                 "currency": "XTR",
                 "total_amount": amount,
@@ -199,37 +201,126 @@ def successful_payment(payload, amount, charge="stars-charge-1"):
     }
 
 
-def paid_on_the_old_path(runtime, order_id, stars):
+def paid_on_the_old_path(runtime, order_id, stars, charge=None, payer=PAYER):
     """The old bot recorded a stars payment through the engine (`accept_stars_payment`)."""
     payment = SimpleNamespace(
         currency="XTR",
         total_amount=stars,
-        telegram_payment_charge_id=f"old-charge-{next(_ids)}",
+        telegram_payment_charge_id=charge or f"old-charge-{next(_ids)}",
         invoice_payload=order_id,
     )
-    runtime.payments.accept_stars_payment(payment, PAYER)
+    runtime.payments.accept_stars_payment(payment, payer)
     runtime.payments.fulfill(order_id)
     runtime.commerce.run_jobs()
 
 
-def subscription_of(runtime):
+def subscription_of(runtime, account_id=None):
     with runtime.db.transaction() as session:
-        [row] = session.scalars(select(Subscription)).all()
+        query = select(Subscription)
+        if account_id is not None:
+            query = query.where(Subscription.account_id == int(account_id))
+        [row] = session.scalars(query).all()
         return row.id, row.expires_at, row.devices_limit
 
 
-def old_order_of(runtime, account_id, product, kind):
-    """A stars order of the old bot of `kind`; renewal and devices onto a subscription it sold."""
+def higher_product(runtime):
+    """A second plan of the shop, one tier above the first: the target of an upgrade."""
+    existing = getattr(runtime, "r38_higher", None)
+    if existing is None:
+        existing = runtime.r38_higher = runtime.web.save_plan(
+            dict(
+                plan_name="Больше",
+                months="1",
+                price="200",
+                device_limit="2",
+                traffic_limit_bytes="0",
+                extra_device_price="50",
+                internal_squads="11111111-1111-4111-8111-111111111111",
+            ),
+            str(uuid4()),
+        )
+    return existing
+
+
+def old_order_of(runtime, account_id, product, kind, payer=PAYER):
+    """A stars order of the old bot of `kind`; renewal, devices and the upgrade (the old card's
+    «Повысить тариф», sunrise_bot/adapter.py:1363) onto a subscription it sold."""
     if kind == "purchase":
         return old_stars_order(runtime, account_id, product)
+    if kind == "upgrade":
+        # The paid terms keep the catalog of their purchase: the target must be in it.
+        higher_product(runtime)
     first, stars = old_stars_order(runtime, account_id, product)
-    paid_on_the_old_path(runtime, first, stars)
-    sid, _, _ = subscription_of(runtime)
+    paid_on_the_old_path(runtime, first, stars, payer=payer)
+    sid, _, _ = subscription_of(runtime, account_id)
     if kind == "renew":
         return old_stars_order(runtime, account_id, product, "renew", subscription_id=sid)
+    if kind == "upgrade":
+        target = higher_product(runtime)
+        return old_stars_order(runtime, account_id, target, "upgrade", subscription_id=sid)
     return old_stars_order(
         runtime, account_id, product, "devices", subscription_id=sid, extra_devices=1
     )
+
+
+def recorded(runtime, order_id):
+    """The order's amount and currency and its `v5_payments` rows as (provider, charge,
+    amount, currency)."""
+    with runtime.db.transaction() as session:
+        order = session.get(Order, order_id)
+        rows = session.scalars(select(Payment).where(Payment.order_id == order_id)).all()
+        return (
+            order.amount,
+            order.currency,
+            [(row.provider, row.provider_id, row.amount, row.currency) for row in rows],
+        )
+
+
+def term_of(runtime, account_id):
+    """The account's subscriptions as (product, end, devices)."""
+    with runtime.db.transaction() as session:
+        rows = session.scalars(
+            select(Subscription).where(Subscription.account_id == int(account_id))
+        ).all()
+        return [(row.product_id, row.expires_at, row.devices_limit) for row in rows]
+
+
+def kept_facts(runtime, order_id):
+    with runtime.db.transaction() as session:
+        return session.scalars(
+            select(Job).where(
+                Job.kind == "stars_scan",
+                Job.payload["fact"].isnot(None),
+                Job.payload["payment_id"].as_string() == order_id,
+            )
+        ).all()
+
+
+def owner_alerts(runtime, charge):
+    with runtime.db.transaction() as session:
+        jobs = session.scalars(select(Job).where(Job.key.like("outbox:owner:%"))).all()
+        return [
+            j for j in jobs if (j.payload.get("event") or {}).get("subject_id") == f"stars:{charge}"
+        ]
+
+
+def one_application(kind, before, after, product, upgraded=None):
+    """`after` is `before` with the order of `kind` applied once."""
+    if kind == "purchase":
+        assert before == [] and len(after) == 1 and after[0][0] == product, after
+        return
+    [(old_product, expires, devices)] = before
+    [(new_product, new_expires, new_devices)] = after
+    if kind == "renew":
+        assert (new_product, new_expires - expires, new_devices) == (
+            old_product,
+            timedelta(days=30),
+            devices,
+        )
+    elif kind == "devices":
+        assert (new_product, new_expires, new_devices) == (old_product, expires, devices + 1)
+    else:
+        assert new_product == upgraded != old_product, (old_product, new_product)
 
 
 def facts(runtime):
@@ -249,7 +340,7 @@ async def due_jobs(runtime, controller):
     await controller.applications["shop"].run_due_jobs()
 
 
-@pytest.mark.parametrize("kind", ["purchase", "renew", "devices"])
+@pytest.mark.parametrize("kind", ["purchase", "renew", "devices", "upgrade"])
 @pytest.mark.parametrize("asked", [True, False], ids=["asked_core", "asked_old_bot"])
 async def test_an_old_stars_invoice_paid_after_the_switch_is_recorded_once(shop, core, kind, asked):
     """`asked_old_bot`: the old bot answered `pre_checkout_query`, then the restart; the core
@@ -265,12 +356,17 @@ async def test_an_old_stars_invoice_paid_after_the_switch_is_recorded_once(shop,
     await controller._feed_update("shop", successful_payment(order_id, stars, "charge-a"))
     after = facts(runtime)
     assert after[0] == before[0] + 1
+    amount, currency, rows = recorded(runtime, order_id)
+    assert currency == "RUB" and rows == [("telegram_stars", "charge-a", amount, currency)]
     # Telegram does not repeat after our answer, but a second delivery must change nothing.
     await controller._feed_update("shop", successful_payment(order_id, stars, "charge-a"))
     await due_jobs(runtime, controller)
     assert facts(runtime) == after
     if kind == "purchase":
         assert after[1] == 1
+    elif kind == "upgrade":
+        [(new_product, _, _)] = term_of(runtime, account_id)
+        assert new_product == higher_product(runtime)
     else:
         [(expires, devices)] = before[2]
         [(new_expires, new_devices)] = after[2]
@@ -356,6 +452,123 @@ async def test_an_old_link_checkout_paid_after_the_switch_is_fulfilled_once(shop
         assert session.scalar(select(func.count()).select_from(CheckoutEvent)) == 1
         assert session.scalar(select(func.count()).where(Job.kind == "provision")) == 1
     assert facts(runtime)[:2] == (1, 1)
+
+
+# Review of 96b4fd0: wrong amounts, the old path's record, a second charge, any order
+
+
+@pytest.mark.parametrize("delta", [1, -1], ids=["more", "less"])
+async def test_a_wrong_amount_after_the_old_bots_ok_is_kept_not_recorded(shop, core, delta):
+    """The split case: the old bot answered `pre_checkout_query`, so only the checkout's
+    stars amount stands between a wrong `successful_payment` and the order (port
+    `Payments.apply`). Nothing is recorded, the fact is kept for `stars_scan` and the owner is
+    alerted; the kept job records nothing later either."""
+    runtime, account_id, product = shop
+    controller, _ = core
+    order_id, stars = await asyncio.to_thread(old_order_of, runtime, account_id, product, "renew")
+    before, term = facts(runtime), term_of(runtime, account_id)
+    await controller._feed_update("shop", successful_payment(order_id, stars + delta, "charge-w"))
+    assert facts(runtime) == before and recorded(runtime, order_id)[2] == []
+    [kept] = kept_facts(runtime, order_id)
+    assert kept.payload["fact"]["amount_stars"] == stars + delta
+    assert owner_alerts(runtime, "charge-w"), "the owner hears about the kept charge"
+    await due_jobs(runtime, controller)
+    assert facts(runtime) == before and term_of(runtime, account_id) == term
+
+
+async def test_the_old_paths_record_then_the_same_update_again_changes_nothing(shop, core):
+    """A restart after the old bot recorded the charge but before Telegram had our answer:
+    the core gets the same `successful_payment` and must neither record nor extend again."""
+    runtime, account_id, product = shop
+    controller, _ = core
+    order_id, stars = await asyncio.to_thread(old_order_of, runtime, account_id, product, "renew")
+    await asyncio.to_thread(paid_on_the_old_path, runtime, order_id, stars, "charge-o")
+    after, term = facts(runtime), term_of(runtime, account_id)
+    amount, currency, rows = recorded(runtime, order_id)
+    assert rows == [("telegram_stars", "charge-o", amount, currency)]
+    await controller._feed_update("shop", successful_payment(order_id, stars, "charge-o"))
+    await due_jobs(runtime, controller)
+    assert facts(runtime) == after and term_of(runtime, account_id) == term
+    assert kept_facts(runtime, order_id) == [] and owner_alerts(runtime, "charge-o") == []
+
+
+async def test_a_second_charge_on_the_same_old_invoice_goes_to_the_owner(shop, core):
+    """Telegram charged one old invoice twice: the first charge pays it, the second extends
+    nothing and waits for the owner's refund (plan 3.5)."""
+    from shop_bot.standalone.jobs import open_records_in
+
+    runtime, account_id, product = shop
+    controller, _ = core
+    order_id, stars = await asyncio.to_thread(old_order_of, runtime, account_id, product, "renew")
+    before = term_of(runtime, account_id)
+    await controller._feed_update("shop", successful_payment(order_id, stars, "charge-1"))
+    once = term_of(runtime, account_id)
+    one_application("renew", before, once, product)
+    await controller._feed_update("shop", successful_payment(order_id, stars, "charge-2"))
+    await due_jobs(runtime, controller)
+    assert term_of(runtime, account_id) == once
+    amount, currency, rows = recorded(runtime, order_id)
+    assert ("telegram_stars", "charge-1", amount, currency) in rows
+    with runtime.db.transaction() as session:
+        queued = [r for r in open_records_in(session) if r.kind == "payment_event"]
+    assert [("Списание", "charge-2") in r.details for r in queued] == [True]
+
+
+_payers = itertools.count(778_000)
+DELIVERIES = ("precheckout_core", "update", "dup_update", "old_scan", "run_jobs")
+
+
+@pytest.mark.money
+@settings(deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    kind=st.sampled_from(["purchase", "renew", "devices", "upgrade"]),
+    delta=st.sampled_from([0, 1, -1]),
+    deliveries=st.lists(st.sampled_from(DELIVERIES), min_size=1, max_size=6),
+)
+async def test_any_order_of_deliveries_records_one_payment_or_keeps_the_fact(
+    shop, core, kind, delta, deliveries
+):
+    """An old stars invoice paid after the switch, delivered in any order: the core's
+    `pre_checkout_query`, `successful_payment` and its repeat, the old bot's own record of the
+    same charge, the core's jobs. The right amount gives one `v5_payments` row with the
+    order's amount, currency and the charge, and one extension; a wrong amount records
+    nothing and keeps the fact (a new Telegram user per example)."""
+    runtime, _, product = shop
+    controller, telegram = core
+    payer = next(_payers)
+    account_id = (await asyncio.to_thread(runtime.commerce.resolve_telegram, payer))["id"]
+    order_id, stars = await asyncio.to_thread(
+        old_order_of, runtime, account_id, product, kind, payer
+    )
+    before = term_of(runtime, account_id)
+    charge = f"charge-h{payer}"
+    paid = stars + delta
+    for step in deliveries:
+        if step == "precheckout_core":
+            await controller._feed_update("shop", pre_checkout(order_id, paid, payer))
+        elif step in ("update", "dup_update"):
+            await controller._feed_update("shop", successful_payment(order_id, paid, charge, payer))
+        elif step == "old_scan":
+            try:
+                await asyncio.to_thread(
+                    paid_on_the_old_path, runtime, order_id, paid, charge, payer
+                )
+            except Exception:
+                assert delta != 0, "the old path records the right amount"
+        else:
+            await due_jobs(runtime, controller)
+    amount, currency, rows = recorded(runtime, order_id)
+    after = term_of(runtime, account_id)
+    charged = {"update", "dup_update", "old_scan"} & set(deliveries)
+    if delta == 0 and charged:
+        assert rows == [("telegram_stars", charge, amount, currency)], (deliveries, rows)
+        upgraded = higher_product(runtime) if kind == "upgrade" else None
+        one_application(kind, before, after, product, upgraded)
+    else:
+        assert rows == [] and after == before, (deliveries, rows)
+        if {"update", "dup_update"} & set(deliveries):
+            assert kept_facts(runtime, order_id), deliveries
+            assert owner_alerts(runtime, charge), deliveries
 
 
 # R1 (design 3.8, 4e): a link payment's notice comes from the runtime's background groups
