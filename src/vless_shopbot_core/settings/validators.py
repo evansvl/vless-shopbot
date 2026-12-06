@@ -19,7 +19,6 @@ from pydantic_core import PydanticCustomError
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _CONTROL_MULTILINE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-_TME_CHANNEL = re.compile(r"https?://(?:www\.)?t\.me/([A-Za-z][A-Za-z0-9_]{3,31})/?")
 _BOT_TOKEN = re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}")
 _WEBHOOK_SECRET = re.compile(r"[A-Za-z0-9]{32,256}")
 _HOSTNAME = re.compile(r"[a-z0-9][a-z0-9.-]*")
@@ -133,10 +132,34 @@ def http_url(example: str) -> Any:
     ]
 
 
+_CHANNEL_HOSTS = frozenset({"t.me", "www.t.me", "telegram.me", "www.telegram.me"})
+_CHANNEL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{3,31}")
+"""A public Telegram username: a letter first, then letters, digits and underscores."""
+
+
 def tme_channel(url: str) -> str | None:
-    """Public channel name from a t.me link, as the bot checks membership by @name."""
-    match = _TME_CHANNEL.fullmatch(url)
-    return match.group(1) if match else None
+    """Public channel name from a t.me link, as the bot checks membership by @name.
+
+    The one rule for the channel name (row 3.7): the core's channel gate, the standalone session
+    guard and the old bot's snapshot all read it. Scheme and host are matched without regard to
+    case (t.me and telegram.me, with or without www), the query and the fragment are ignored,
+    and the name must be a public username. Invite links (`+…`, `joinchat/…`) give None.
+    """
+    try:
+        parts = urlsplit(url.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    if (
+        parts.scheme.lower() not in {"http", "https"}
+        or parts.hostname not in _CHANNEL_HOSTS
+        or parts.username is not None
+        or parts.password is not None
+        or port is not None
+    ):
+        return None
+    name = parts.path.strip("/")
+    return name if _CHANNEL_NAME.fullmatch(name) else None
 
 
 # Numbers

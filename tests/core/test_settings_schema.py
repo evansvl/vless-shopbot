@@ -6,6 +6,8 @@ from typing import get_args
 from uuid import UUID
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from pydantic import SecretStr, ValidationError
 
 from vless_shopbot_core.models import FieldError, PayoutMethod
@@ -542,3 +544,59 @@ def test_messages_are_short_russian_sentences_without_em_dash():
 def test_every_message_has_a_stable_path():
     for error in _all_messages():
         assert error.path and not error.path.startswith(".") and "[" not in error.path
+
+
+# One rule for the channel name (review of ce1de59, row 3.7)
+
+_SAME = (
+    "https://t.me/example_vpn",
+    "https://t.me/example_vpn/",
+    "https://t.me/example_vpn?utm_source=site",
+    "https://t.me/example_vpn#pinned",
+    "HTTPS://T.ME/example_vpn",
+    "http://www.t.me/example_vpn",
+    "https://telegram.me/example_vpn",
+    "https://www.Telegram.me/example_vpn?x=1#y",
+)
+_NOT_PUBLIC = (
+    "https://t.me/+AbCdEfGhIjK",
+    "https://t.me/joinchat/AbCdEf",
+    "https://t.me/s/example_vpn",
+    "https://t.me/1example",
+    "https://t.me/abc",
+    "https://news.example/example_vpn",
+    "https://t.me.example/example_vpn",
+    "ftp://t.me/example_vpn",
+    "https://user@t.me/example_vpn",
+    "t.me/example_vpn",
+    "",
+)
+
+
+@pytest.mark.parametrize("url", _SAME)
+def test_a_channel_link_gives_its_name_whatever_the_case_query_or_fragment(url):
+    from vless_shopbot_core.settings.validators import tme_channel
+
+    assert tme_channel(url) == "example_vpn"
+    settings = ShopSettings.model_validate({"channel": {"required": True, "url": url}})
+    assert settings.channel.required
+
+
+@pytest.mark.parametrize("url", _NOT_PUBLIC)
+def test_a_link_without_a_public_channel_name_gives_none(url):
+    from vless_shopbot_core.settings.validators import tme_channel
+
+    assert tme_channel(url) is None
+
+
+@given(
+    name=st.from_regex(r"\A[A-Za-z][A-Za-z0-9_]{3,31}\Z"),
+    host=st.sampled_from(["t.me", "www.t.me", "telegram.me", "www.telegram.me"]),
+    upper=st.booleans(),
+    tail=st.sampled_from(["", "/", "?utm=1", "/?a=b#c", "#x"]),
+)
+def test_the_name_survives_any_spelling_of_the_link(name, host, upper, tail):
+    from vless_shopbot_core.settings.validators import tme_channel
+
+    prefix = f"https://{host}/"
+    assert tme_channel((prefix.upper() if upper else prefix) + name + tail) == name

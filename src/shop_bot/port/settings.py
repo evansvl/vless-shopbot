@@ -13,6 +13,7 @@ from shop_bot.port.stores import StoreSettings
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.settings import PRODUCTION_CAPABILITIES
 from sunrise_infrastructure.settings import Settings as CustomerSettings
+from vless_shopbot_core.settings.validators import tme_channel
 
 
 class RuntimeSettings(CustomerSettings):
@@ -125,17 +126,12 @@ def website_settings(instance_id, stores=None):
             raise ValueError("Invalid Telegram administrator ID")
     username = (get_setting("telegram_bot_username") or "").lstrip("@")
     channel = get_setting("channel_url") or ""
-    channel_name = (
-        urlsplit(channel).path.strip("/")
-        if urlsplit(channel).hostname in {"t.me", "www.t.me"}
-        else ""
-    )
+    # The same rule as the core's channel gate and the session guard (row 3.7).
+    channel_name = tme_channel(channel) or ""
     return RuntimeSettings(
         _env_file=None,
         application_instance=instance_id,
-        subscription_channel="@" + channel_name
-        if channel_name and channel_name.replace("_", "").isalnum()
-        else None,
+        subscription_channel="@" + channel_name if channel_name else None,
         subscription_channel_url=channel or None,
         force_channel=get_setting("force_subscription") == "true" and bool(channel),
         runtime_mode="production",

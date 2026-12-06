@@ -764,3 +764,52 @@ async def test_the_controller_delivers_the_outbox_in_both_modes(
         assert {str(chat) for chat, _, _ in sent} == {"101"}
     finally:
         await controller.close()
+
+
+@pytest.mark.parametrize("flag", ["0", "1"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://t.me/example_vpn?utm_source=site",
+        "HTTPS://T.ME/example_vpn",
+        "https://telegram.me/example_vpn#x",
+    ],
+)
+async def test_a_channel_link_with_a_query_or_capitals_lets_members_in(
+    running_installation, monkeypatch, flag, url
+):
+    """Review of ce1de59: the snapshot, the guard and the core read one channel name."""
+    from aiogram.client.session.aiohttp import AiohttpSession
+    from aiogram.types import ChatMemberMember, User
+
+    from shop_bot.db.settings import update_setting
+
+    monkeypatch.setenv(FLAG_ENV, flag)
+    update_setting("channel_url", url)
+    update_setting("force_subscription", "true")
+    running_installation.configure()
+    asked, sent = [], []
+
+    async def answer(self, bot, method, timeout=None):
+        name = type(method).__name__
+        if name == "GetChatMember":
+            asked.append(method.chat_id)
+            return ChatMemberMember(user=User(id=method.user_id, is_bot=False, first_name="П"))
+        if name == "AnswerCallbackQuery":
+            return True
+        if name != "SendMessage":
+            return await _no_network(self, bot, method, timeout)
+        sent.append(method.text)
+        return Message.model_validate(
+            {"message_id": 1, "date": 1791384304, "chat": {"id": 777003, "type": "private"}},
+            context={"bot": bot},
+        )
+
+    monkeypatch.setattr(AiohttpSession, "make_request", answer)
+    controller = await _start_shop_bot()
+    try:
+        await controller._feed_update("shop", message("/start", uid=777003))
+        assert asked == ["@example_vpn"]
+        assert sent and not any("Подписка на канал" in text for text in sent)
+    finally:
+        await controller.close()

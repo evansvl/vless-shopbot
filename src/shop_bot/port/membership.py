@@ -32,22 +32,24 @@ class Membership(BaseMiddleware):
         if isinstance(event, CallbackQuery):
             await event.answer()
         text = "Подпишитесь на канал, чтобы пользоваться ботом."
-        try:
-            if self.settings.subscription_channel:
+        if self.settings.subscription_channel:
+            # Only the check degrades; an error of the handler afterwards passes through.
+            try:
                 member = await self.application.bot.get_chat_member(
                     self.settings.subscription_channel, user.id
                 )
-                if (
-                    member.status in {"member", "administrator", "creator"}
-                    or member.status == "restricted"
-                    and member.is_member
-                ):
-                    return await handler(event, data)
-            else:
-                text = "Не удалось проверить подписку на канал. Обратитесь в поддержку."
-        except (TelegramAPIError, PermissionError):
-            # PermissionError: the session guard checks the channel stored now, not this snapshot.
-            text = "Не удалось проверить подписку на канал. Попробуйте позже или обратитесь в поддержку."
+            except (TelegramAPIError, PermissionError):
+                # PermissionError: the session guard checks the channel stored now.
+                member = None
+                text = "Не удалось проверить подписку на канал. Попробуйте позже или обратитесь в поддержку."
+            if member is not None and (
+                member.status in {"member", "administrator", "creator"}
+                or member.status == "restricted"
+                and member.is_member
+            ):
+                return await handler(event, data)
+        else:
+            text = "Не удалось проверить подписку на канал. Обратитесь в поддержку."
         return await self.application.show(
             str(user.id),
             "Подписка на канал",

@@ -376,3 +376,31 @@ async def test_the_sync_admin_list_is_the_install_reading(ctx, stored, env, expe
     install, _ = await source.install()
     assert standalone.current_admin_ids(ctx.db, env) == expected
     assert tuple(str(value) for value in install.telegram.admin_ids) == expected
+
+
+async def test_the_live_channel_is_read_per_revision_and_an_outage_is_temporary(
+    ctx, monkeypatch
+) -> None:
+    """Review of ce1de59: the guard's channel read parses once per revision, retries a blip."""
+    from sqlalchemy.exc import OperationalError
+
+    from vless_shopbot_core.errors import TemporaryFailure
+
+    _put(ctx, {"site:channel_url": {"value": "https://t.me/example_vpn?utm=1"}})
+    loads = []
+    real = standalone.load_stored
+    monkeypatch.setattr(standalone, "load_stored", lambda raw: loads.append(1) or real(raw))
+    channel = standalone.live_channel(ctx.db)
+    assert await channel() == "@example_vpn"
+    assert await channel() == "@example_vpn"
+    assert len(loads) == 1
+    _put(ctx, {"site:channel_url": {"value": "https://t.me/example_vpn_new"}})
+    assert await channel() == "@example_vpn_new"
+    assert len(loads) == 2
+
+    def outage(*args, **kwargs):
+        raise OperationalError("SELECT 1", {}, Exception("server closed the connection"))
+
+    monkeypatch.setattr(standalone, "_snapshot_in", outage)
+    with pytest.raises(TemporaryFailure):
+        await channel()

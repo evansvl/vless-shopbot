@@ -595,16 +595,28 @@ def stored_shop_settings(db: Any) -> ShopSettings:
 
 
 def live_channel(db: Any) -> Callable[[], Awaitable[str | None]]:
-    """`@name` of the shop's channel as stored now, read like the core's channel gate does.
+    """`@name` of the shop's channel as stored now, by the core's rule (`tme_channel`).
 
     The session guard asks it before each `getChatMember`, so a channel changed in the settings
-    is checked without a restart, and the guard and the gate never disagree (row 3.7).
+    is checked without a restart, and the guard and the gate never disagree (row 3.7). The
+    settings are parsed once per revision; a database outage is a `TemporaryFailure`, so the
+    update is repeated rather than shown as an error.
     """
+    cached: dict[str, Any] = {}
+
+    def read() -> str | None:
+        with db.transaction() as session:
+            snapshot = _snapshot_in(session, db)
+        revision = snapshot.revision()
+        if cached.get("revision") != revision:
+            url = load_stored(snapshot.raw(SHOP)).settings.channel.url
+            name = tme_channel(str(url)) if url else None
+            cached.update(revision=revision, name=f"@{name}" if name else None)
+        return cached["name"]
 
     async def channel() -> str | None:
-        url = (await asyncio.to_thread(stored_shop_settings, db)).channel.url
-        name = tme_channel(str(url)) if url else None
-        return f"@{name}" if name else None
+        with temporary_errors():
+            return await asyncio.to_thread(read)
 
     return channel
 
