@@ -1,5 +1,5 @@
 # Test levels: tests/levels.py; when to run which one: README, section "Тесты".
-# Postgres: test-commit and test-full use SHOPBOT_TEST_PG_BASE_URL and SHOPBOT_TEST_POSTGRES_URL
+# Postgres: test-commit, test-full and test-money use SHOPBOT_TEST_PG_BASE_URL and SHOPBOT_TEST_POSTGRES_URL
 # from the environment; without them tests/with_postgres.py starts a disposable container (Docker).
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python)
@@ -25,4 +25,4 @@ test-full:
 
 # Money rules and mutation tests.
 test-money:
-	$(PYTEST) --level=money
+	$(WITH_POSTGRES) $(PYTEST) --level=money
