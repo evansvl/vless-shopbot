@@ -7,10 +7,10 @@ from dataclasses import dataclass, field
 
 from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession
+from shop_bot.standalone.safety import BotSafety, GuardedSession
 from sqlalchemy.engine import make_url
 
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import BotSafety, GuardedSession
 
 
 @dataclass(frozen=True)
@@ -27,9 +27,8 @@ class RuntimeConfig:
         if values.get("SUNRISE_RUNTIME_MODE") == "production":
             if env is not None:
                 raise ValueError("production_environment_override_denied")
+            from shop_bot.standalone.safety import ProductionBotSafety
             from sunrise_infrastructure.settings import RuntimePolicy, Settings
-
-            from sunrise_bot.safety import ProductionBotSafety
 
             settings = Settings()
             policy = RuntimePolicy.for_settings(settings)
@@ -89,7 +88,7 @@ def compose(config: RuntimeConfig):
     db = Database(config.database_url)
     policy = configured_runtime(settings, db)
     if policy.production:
-        from sunrise_bot.safety import ProductionBotSafety
+        from shop_bot.standalone.safety import ProductionBotSafety
 
         safety = ProductionBotSafety(policy)
     else:

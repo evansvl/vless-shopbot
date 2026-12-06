@@ -3,32 +3,10 @@ import asyncio
 import pytest
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
-from aiogram.methods import EditMessageText, SendMessage, SendRichMessage, SetWebhook
+from aiogram.methods import EditMessageText, SendMessage, SendRichMessage
 from sunrise_bot.content import render_classic, render_plain, render_rich
 from sunrise_bot.presentation import Presenter
-from sunrise_bot.safety import BotSafety, GuardedSession
 from telegram_fakes import TOKEN, FakeSession  # noqa: F401 (imported from here by other tests)
-
-
-def test_guard_denies_empty_allowlists_and_wrong_bot():
-    with pytest.raises(ValueError):
-        BotSafety(frozenset(), frozenset({"101"})).validate(TOKEN)
-    with pytest.raises(ValueError):
-        BotSafety(frozenset({"700002"}), frozenset({"101"})).validate(TOKEN)
-
-
-def test_session_denies_restored_recipient_without_network():
-    async def run():
-        underlying = FakeSession()
-        policy = BotSafety(frozenset({"700001"}), frozenset({"101"}))
-        bot = Bot(TOKEN, session=GuardedSession(underlying, policy))
-        with pytest.raises(PermissionError):
-            await bot.send_message(202, "закрыто")
-        assert not underlying.calls
-        await bot.send_message(101, "разрешено")
-        assert len(underlying.calls) == 1
-
-    asyncio.run(run())
 
 
 def test_semantic_content_escapes_names_and_keeps_emoji_string():
@@ -194,19 +172,6 @@ def test_native_heading_preserves_shared_ast_level(level):
     block = render_rich([node]).model_dump(exclude_none=True)["blocks"][0]
     assert block["size"] == level
     assert block["text"] == "Тарифы"
-
-
-def test_session_rejects_webhook_even_for_approved_bot():
-    async def run():
-        underlying = FakeSession()
-        bot = Bot(
-            TOKEN, session=GuardedSession(underlying, BotSafety(frozenset({"700001"}), frozenset({"101"})))
-        )
-        with pytest.raises(PermissionError):
-            await bot(SetWebhook(url="https://example.test/hook"))
-        assert not underlying.calls
-
-    asyncio.run(run())
 
 
 def test_semantic_inline_styles_breaks_and_ordered_lists_have_readable_fallback():

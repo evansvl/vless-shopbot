@@ -185,8 +185,8 @@ async def test_real_dispatcher_keeps_old_buttons_and_checkout_identity_after_res
     )
     from port_reference.test_presentation import TOKEN, FakeSession
 
+    from shop_bot.standalone.safety import BotSafety
     from sunrise_bot.adapter import BotApplication
-    from sunrise_bot.safety import BotSafety
 
     redis = fakeredis.aioredis.FakeRedis()
     commerce = FakeCommerce()

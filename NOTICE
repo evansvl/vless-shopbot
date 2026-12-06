@@ -68,3 +68,14 @@ row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
   media_authorizer, using the bot session's media guard (media_guard.py).
 - utm.py: UTM links from AdminFlow.utm and recording /start utm_* from the
   message handler of adapter.py.
+
+Row 3.8 moves the parts of the bundled shipap bot that standalone keeps out of
+src/sunrise_bot before the old bot is removed:
+- src/shop_bot/standalone/safety.py: safety.py (BotSafety, ProductionBotSafety,
+  GuardedSession), the bot session guard; only formatting changed.
+- src/shop_bot/standalone/media_guard.py: media_guard.py (BotMediaGuard), the
+  media guard of that session; only formatting changed.
+- tests/standalone/test_media_guard.py and tests/standalone/test_session_guard.py:
+  their tests from shipap tests/bot (test_media_guard.py and the guard cases of
+  the presentation tests), with the standalone broadcast draft in place of
+  AdminDraft and the photo case on GuardedSession instead of BotApplication.

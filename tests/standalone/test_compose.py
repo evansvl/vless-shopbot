@@ -23,8 +23,8 @@ from shop_bot.standalone.compose import (
     core_app_enabled,
 )
 from shop_bot.standalone.outbox import OWNER_KEY
+from shop_bot.standalone.safety import GuardedSession
 from shop_bot.standalone.store import COMMERCE_KEY
-from sunrise_bot.safety import GuardedSession
 from vless_shopbot_core.app import ShopApp
 from vless_shopbot_core.conversations import OnAction
 from vless_shopbot_core.errors import TemporaryFailure

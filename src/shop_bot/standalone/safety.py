@@ -1,3 +1,8 @@
+"""The bot session guard of standalone: allowed bots, recipients and Telegram methods.
+
+From the bundled shipap bot (src/sunrise_bot/safety.py, cbcea3b), moved here in row 3.8.
+"""
+
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -16,7 +21,9 @@ class BotSafety:
         if token.split(":", 1)[0] not in self.bot_ids:
             raise ValueError("Идентификатор бота отсутствует в тестовом списке")
         if any(not x.isdecimal() or int(x) <= 0 for x in self.bot_ids | self.recipient_ids):
-            raise ValueError("Разрешены только положительные идентификаторы личных тестовых аккаунтов")
+            raise ValueError(
+                "Разрешены только положительные идентификаторы личных тестовых аккаунтов"
+            )
 
     def permits(self, telegram_id: str | int) -> bool:
         return str(telegram_id) in self.recipient_ids
@@ -79,12 +86,20 @@ class GuardedSession(BaseSession):
             if method.ok:
                 self.safety.runtime_policy.require("financial_apply")
             return await self.wrapped.make_request(bot, method, timeout)
-        if method.__api_method__ == "getChatMember" and isinstance(self.safety, ProductionBotSafety):
+        if method.__api_method__ == "getChatMember" and isinstance(
+            self.safety, ProductionBotSafety
+        ):
             if self.safety.channel is not None:
                 configured = await self.safety.channel()
             else:
-                configured = getattr(self.safety.runtime_policy.config, "subscription_channel", None)
-            if not configured or str(method.chat_id) != configured or not self.safety.permits(method.user_id):
+                configured = getattr(
+                    self.safety.runtime_policy.config, "subscription_channel", None
+                )
+            if (
+                not configured
+                or str(method.chat_id) != configured
+                or not self.safety.permits(method.user_id)
+            ):
                 raise PermissionError("Channel membership check is outside the configured channel")
             return await self.wrapped.make_request(bot, method, timeout)
         if method.__api_method__ in {"sendInvoice", "deleteMessage"} and isinstance(
@@ -113,7 +128,9 @@ class GuardedSession(BaseSession):
             "editMessageText",
             "answerCallbackQuery",
         }:
-            raise PermissionError("Метод Telegram не включён в разрешённые действия тестового адаптера")
+            raise PermissionError(
+                "Метод Telegram не включён в разрешённые действия тестового адаптера"
+            )
         if method.__api_method__ == "sendPhoto" and (
             not isinstance(method.photo, BufferedInputFile)
             or not method.photo.data.startswith(b"\x89PNG\r\n\x1a\n")

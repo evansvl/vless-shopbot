@@ -6,7 +6,7 @@ recipients, then «Сохранить». From `sunrise_bot/admin_flow.py`: the `
 branches of `execute`, `broadcast_detail`, `upload_media`, `test_media`, `media_authorizer`.
 
 Files go only through the media guard of the bot's `GuardedSession` (`bot.session.media`,
-`sunrise_bot/media_guard.py`), which is not copied here: it allows one `getFile` and one
+`shop_bot/standalone/media_guard.py`), which is not copied here: it allows one `getFile` and one
 download of the file of the message being handled, within its size limits, and one send of a
 registered file to the owner's own chat («Тест себе»). Its authorizer asks the server again
 (`authorize_admin(actor, "broadcasts_write")`) at each step, as the old one did. Without the

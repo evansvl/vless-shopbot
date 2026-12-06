@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import SendMessage
-from sunrise_bot.safety import BotSafety
+from shop_bot.standalone.safety import BotSafety
 
 from .test_dispatcher import setup
 

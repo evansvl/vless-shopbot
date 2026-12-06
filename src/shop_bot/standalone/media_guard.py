@@ -1,4 +1,7 @@
-"""Одноразовые task-bound разрешения медиа после текущей серверной авторизации."""
+"""One-off, task-bound media permissions, each after a fresh server authorization.
+
+From the bundled shipap bot (src/sunrise_bot/media_guard.py, cbcea3b), moved here in row 3.8.
+"""
 
 import asyncio
 import hashlib
@@ -10,6 +13,7 @@ from time import monotonic
 
 import aiohttp
 from aiogram.types import BufferedInputFile
+
 from sunrise_core.errors import DomainError
 
 
@@ -135,7 +139,14 @@ class BotMediaGuard:
 
     @staticmethod
     def _draft(draft):
-        return (draft.owner, draft.identifier, draft.revision, draft.kind, draft.step, draft.expires)
+        return (
+            draft.owner,
+            draft.identifier,
+            draft.revision,
+            draft.kind,
+            draft.step,
+            draft.expires,
+        )
 
     @asynccontextmanager
     async def authorized_upload_scope(self, bot, message, *, owner_id, draft, authorize):
@@ -245,16 +256,24 @@ class BotMediaGuard:
                             raise DomainError(
                                 "media_download_failed", "Не удалось получить файл Telegram.", 503
                             )
-                        if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                        if (
+                            response.headers.get("Content-Encoding", "identity").lower()
+                            != "identity"
+                        ):
                             raise DomainError(
-                                "media_download_failed", "Сжатая загрузка медиа не поддерживается.", 400
+                                "media_download_failed",
+                                "Сжатая загрузка медиа не поддерживается.",
+                                400,
                             )
                         declared = response.headers.get("Content-Length")
                         if declared is not None and (
-                            not re.fullmatch(r"[0-9]{1,10}", declared) or int(declared) != scope.size
+                            not re.fullmatch(r"[0-9]{1,10}", declared)
+                            or int(declared) != scope.size
                         ):
                             raise DomainError(
-                                "media_download_failed", "Размер файла Telegram не подтверждён.", 400
+                                "media_download_failed",
+                                "Размер файла Telegram не подтверждён.",
+                                400,
                             )
                         async for chunk in response.content.iter_chunked(65_536):
                             self._check(bot, "upload")
@@ -267,11 +286,15 @@ class BotMediaGuard:
                             result.extend(chunk)
             await self._upload(bot)
             if len(result) != scope.size:
-                raise DomainError("media_download_failed", "Файл Telegram загружен не полностью.", 400)
+                raise DomainError(
+                    "media_download_failed", "Файл Telegram загружен не полностью.", 400
+                )
             return bytes(result)
         except (aiohttp.ClientError, OSError, TimeoutError):
             raise DomainError(
-                "media_download_failed", "Не удалось загрузить файл Telegram. Повторите действие.", 503
+                "media_download_failed",
+                "Не удалось загрузить файл Telegram. Повторите действие.",
+                503,
             ) from None
 
     @asynccontextmanager

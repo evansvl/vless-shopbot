@@ -16,7 +16,7 @@ from aiogram.types import File
 from PIL import Image
 from sqlalchemy import func, select
 
-from sunrise_bot.media_guard import BotMediaGuard
+from shop_bot.standalone.media_guard import BotMediaGuard
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure import broadcast_media_registry
 from sunrise_infrastructure.broadcast_media import BroadcastMediaStore

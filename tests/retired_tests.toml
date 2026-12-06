@@ -590,8 +590,8 @@ gap = "4a"
 note = "periods screen escapes a tariff title and description with < and & (purchase.py:328-331), description shown after the pick; emoji part owner Q4"
 
 ["tests/port_reference/test_dispatcher.py::test_foreign_callback_and_unknown_recipient_cannot_mutate"]
-gap = "1"
-note = "foreign callback: core test_app round_trip and stable_button owner; unknown recipient: the moved session-guard allowlist test"
+replaced_by = ["tests/core/test_app.py::test_conversation_state_round_trip", "tests/core/test_app.py::test_stable_button_checks_the_owner_of_its_id", "tests/standalone/test_session_guard.py::test_session_denies_restored_recipient_without_network"]
+note = "foreign callback reaches no handler; outside the test allowlist the session sends nothing (a production bot serves everyone)"
 
 ["tests/port_reference/test_dispatcher.py::test_link_proof_requires_explicit_merge_confirmation_and_exact_canonical_owner"]
 gap = "6"
@@ -799,224 +799,224 @@ note = "no merchant methods: balance covers → «С баланса» from the p
 
 # --- tests/port_reference/test_media_guard.py
 ["tests/port_reference/test_media_guard.py::test_active_media_scope_never_falls_back_to_qr_and_denies_child_task"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_active_media_scope_never_falls_back_to_qr_and_denies_child_task"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_authorized_upload_exact_file_and_bounded_dedicated_transport"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_authorized_upload_exact_file_and_bounded_dedicated_transport"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_cancellation_revokes_inherited_context"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_cancellation_revokes_inherited_context"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_capability_revoked_and_draft_changed_expired_and_child_task_denied"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_capability_revoked_and_draft_changed_expired_and_child_task_denied"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_changed_reference_during_registry_resolve_denied"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_changed_reference_during_registry_resolve_denied"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_direct_getfile_and_video_deny"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_direct_getfile_and_video_deny"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_download_transport_exception_sanitized"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_download_transport_exception_sanitized"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_draft_changed_during_authorization_await_denied"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_draft_changed_during_authorization_await_denied"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_expired_send_scope_denied"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_expired_send_scope_denied"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_getfile_response_exact_metadata_required[file_id-other]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_getfile_response_exact_metadata_required[file_id-other]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_getfile_response_exact_metadata_required[file_path-None]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_getfile_response_exact_metadata_required[file_path-None]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_getfile_response_exact_metadata_required[file_size-1]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_getfile_response_exact_metadata_required[file_size-1]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_getfile_response_exact_metadata_required[file_size-None]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_getfile_response_exact_metadata_required[file_size-None]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_http_compression_denied_and_automatic_decompression_disabled"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_http_compression_denied_and_automatic_decompression_disabled"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_recipient_revocation_after_scope_issue_denied"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_recipient_revocation_after_scope_issue_denied"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response0]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response0]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response1]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response1]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response2]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response2]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response3]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response3]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response4]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_redirect_stream_overrun_truncation_and_declared_size_denied[response4]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_registered_send_exact_bytes_recipient_and_single_use"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_registered_send_exact_bytes_recipient_and_single_use"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_registered_video_send_rejects_thumbnail_cover_and_altered_bytes"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_registered_video_send_rejects_thumbnail_cover_and_altered_bytes"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_replaced_message_and_returned_file_object_denied"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_replaced_message_and_returned_file_object_denied"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[../x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[../x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[/photos/x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[/photos/x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[https://evil.test/x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[https://evil.test/x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/%2Fx]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/%2Fx]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/%2e%2e/x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/%2e%2e/x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos//x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos//x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/x#fragment]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/x#fragment]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/x?token=x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/x?token=x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/x\\n]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos/x\\n]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos\\\\x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_returned_telegram_path_rejected_without_download[photos\\\\x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_send_refuses_bytes_changed_during_fresh_authorization"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_send_refuses_bytes_changed_during_fresh_authorization"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_send_scope_rechecks_fresh_permission_and_consumes_before_auth_await"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_send_scope_rechecks_fresh_permission_and_consumes_before_auth_await"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[#fragment]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[#fragment]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[%2fother]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[%2fother]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[/../other]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[/../other]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[?query=x]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[?query=x]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[@host]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_token_cannot_inject_download_url_path_or_query[@host]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_unregistered_or_changed_asset_cannot_issue_send_scope[None]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_unregistered_or_changed_asset_cannot_issue_send_scope[None]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_unregistered_or_changed_asset_cannot_issue_send_scope[resolved1]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_unregistered_or_changed_asset_cannot_issue_send_scope[resolved1]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_unregistered_or_changed_asset_cannot_issue_send_scope[resolved2]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_unregistered_or_changed_asset_cannot_issue_send_scope[resolved2]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_bot_and_forged_scope_denied"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_bot_and_forged_scope_denied"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_draft_denied[change0]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_draft_denied[change0]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_draft_denied[change1]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_draft_denied[change1]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_draft_denied[change2]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_draft_denied[change2]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_draft_denied[change3]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_draft_denied[change3]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change0]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change0]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change1]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change1]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change2]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change2]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change3]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change3]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change4]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change4]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change5]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change5]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 ["tests/port_reference/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change6]"]
-gap = "1"
-note = "media guard only (BotMediaGuard, GuardedSession); moves with media_guard.py to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_media_guard.py::test_wrong_incoming_identity_or_size_denied[change6]"]
+note = "moved with the media guard to shop_bot.standalone (UploadDraft instead of AdminDraft)"
 
 # --- tests/port_reference/test_node_news_compact.py
 ["tests/port_reference/test_node_news_compact.py::test_removed_news_route_keeps_navigation_and_reads_no_feed"]
@@ -1493,8 +1493,8 @@ reason = "behaviour intentionally removed: native rich messages (render_rich, Se
 cite = "design-3.8 section 1 (content.py, presentation.py deleted); port/runtime.py:275 passed only custom_emoji"
 
 ["tests/port_reference/test_presentation.py::test_guard_denies_empty_allowlists_and_wrong_bot"]
-gap = "1"
-note = "BotSafety/GuardedSession only; moves with the guard to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_session_guard.py::test_guard_denies_empty_allowlists_and_wrong_bot"]
+note = "moved with the session guard to shop_bot.standalone"
 
 ["tests/port_reference/test_presentation.py::test_inline_formatting_preserves_spaces_around_bold_labels"]
 gap = "6"
@@ -1549,12 +1549,12 @@ gap = "6"
 note = "keep: engine-only, move out of port_reference (sunrise_core render_classic/plain)"
 
 ["tests/port_reference/test_presentation.py::test_session_denies_restored_recipient_without_network"]
-gap = "1"
-note = "BotSafety/GuardedSession only; moves with the guard to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_session_guard.py::test_session_denies_restored_recipient_without_network"]
+note = "moved with the session guard to shop_bot.standalone"
 
 ["tests/port_reference/test_presentation.py::test_session_rejects_webhook_even_for_approved_bot"]
-gap = "1"
-note = "BotSafety/GuardedSession only; moves with the guard to shop_bot/standalone"
+replaced_by = ["tests/standalone/test_session_guard.py::test_session_rejects_webhook_even_for_approved_bot"]
+note = "moved with the session guard to shop_bot.standalone"
 
 # --- tests/port_reference/test_production_emoji_runtime.py
 ["tests/port_reference/test_production_emoji_runtime.py::test_production_runtime_passes_verified_flag_to_real_menu_rendering[False]"]
@@ -2020,8 +2020,8 @@ gap = "4a"
 note = "gift onto a paid sub of the same tariff extends it once; custom emoji in admin message kept"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_photo_transport_accepts_only_local_png_and_same_guarded_recipient"]
-gap = "1"
-note = "GuardedSession sendPhoto rules; BotApplication only wires the session"
+replaced_by = ["tests/standalone/test_session_guard.py::test_photo_transport_accepts_only_local_png_and_same_guarded_recipient"]
+note = "same guard rules on GuardedSession directly, plus a non-PNG photo"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_qr_is_generated_locally_for_owned_connection_only"]
 gap = "4a"

@@ -2,7 +2,8 @@
 (ported from shipap tests/bot/test_media_guard.py at cbcea3b).
 
 Network-free: the guard gets a fake `http_factory` and the Bot a fake Telegram session, so no
-request leaves the process. TOKEN comes from `.test_presentation`; nothing adapted or dropped.
+request leaves the process. Moved from tests/port_reference with the guard (row 3.8): the draft is
+the standalone broadcast's `UploadDraft`, the shape of the old `AdminDraft` the guard checks.
 """
 
 import asyncio
@@ -18,12 +19,12 @@ from aiogram.client.session.base import BaseSession
 from aiogram.methods import GetFile, SendPhoto, SendVideo
 from aiogram.types import BufferedInputFile, File, Message
 from PIL import Image
-from sunrise_bot.admin_flow import AdminDraft
-from sunrise_bot.media_guard import BotMediaGuard
-from sunrise_bot.safety import BotSafety, GuardedSession
-from sunrise_core.errors import DomainError
+from telegram_fakes import TOKEN
 
-from .test_presentation import TOKEN
+from shop_bot.standalone.media_guard import BotMediaGuard
+from shop_bot.standalone.safety import BotSafety, GuardedSession
+from shop_bot.standalone.telegram_admin.broadcasts import UploadDraft
+from sunrise_core.errors import DomainError
 
 
 def photo():
@@ -40,7 +41,13 @@ def incoming(content=None, **changes):
         chat={"id": 101, "type": "private"},
         from_user={"id": 101, "is_bot": False, "first_name": "Тест"},
         photo=[
-            dict(file_id="incoming-1", file_unique_id="unique-1", width=32, height=24, file_size=len(data))
+            dict(
+                file_id="incoming-1",
+                file_unique_id="unique-1",
+                width=32,
+                height=24,
+                file_size=len(data),
+            )
         ],
         caption="Тест рассылки",
     )
@@ -116,7 +123,7 @@ def setup(response=None):
     session = GuardedSession(transport, BotSafety(frozenset({"700001"}), frozenset({"101"})))
     session.media = BotMediaGuard(session, http_factory=client)
     bot = Bot(TOKEN, session=session)
-    draft = AdminDraft("800001", "broadcast", [("nodes", "Текст", "nodes")])
+    draft = UploadDraft("800001", fields=[("nodes", "Текст", "nodes")])
     return bot, session.media, draft, transport, client
 
 
@@ -175,7 +182,11 @@ def test_authorized_upload_exact_file_and_bounded_dedicated_transport():
         {"from_user": {"id": 101, "is_bot": True, "first_name": "Bot"}},
         {"message_id": 0},
         {"photo": [dict(file_id="x", file_unique_id="y", width=32, height=24)]},
-        {"photo": [dict(file_id="x", file_unique_id="y", width=32, height=24, file_size=2_000_001)]},
+        {
+            "photo": [
+                dict(file_id="x", file_unique_id="y", width=32, height=24, file_size=2_000_001)
+            ]
+        },
     ],
 )
 def test_wrong_incoming_identity_or_size_denied(change):
@@ -318,7 +329,8 @@ def test_returned_telegram_path_rejected_without_download(path):
 
 
 @pytest.mark.parametrize(
-    "field,value", [("file_id", "other"), ("file_size", 1), ("file_size", None), ("file_path", None)]
+    "field,value",
+    [("file_id", "other"), ("file_size", 1), ("file_size", None), ("file_path", None)],
 )
 def test_getfile_response_exact_metadata_required(field, value):
     async def run():
@@ -362,7 +374,9 @@ def test_download_transport_exception_sanitized():
     async def run():
         response = Response(
             [],
-            failure=aiohttp.ClientError("https://api.telegram.org/file/bot" + TOKEN + "/photos/private.jpg"),
+            failure=aiohttp.ClientError(
+                "https://api.telegram.org/file/bot" + TOKEN + "/photos/private.jpg"
+            ),
         )
         bot, guard, draft, _, _ = setup(response)
         async with guard.authorized_upload_scope(
@@ -430,7 +444,9 @@ def test_unregistered_or_changed_asset_cannot_issue_send_scope(resolved):
             return resolved
 
         with pytest.raises(PermissionError):
-            async with guard.registered_asset_send_scope(bot, "101", asset(), resolve=resolve, authorize=yes):
+            async with guard.registered_asset_send_scope(
+                bot, "101", asset(), resolve=resolve, authorize=yes
+            ):
                 pytest.fail("unregistered asset scope opened")
         assert not transport.calls
 
@@ -470,7 +486,9 @@ def test_registered_video_send_rejects_thumbnail_cover_and_altered_bytes():
             bot, "101", ref, resolve=resolve, authorize=yes
         ) as local:
             for method in (
-                SendVideo(chat_id=101, video=local, thumbnail=BufferedInputFile(b"thumb", "thumb.jpg")),
+                SendVideo(
+                    chat_id=101, video=local, thumbnail=BufferedInputFile(b"thumb", "thumb.jpg")
+                ),
                 SendVideo(chat_id=101, video=local, cover="remote-file"),
             ):
                 with pytest.raises(PermissionError):
@@ -551,7 +569,9 @@ def test_changed_reference_during_registry_resolve_denied():
             return {"reference": reference, "bytes": photo()}
 
         with pytest.raises(PermissionError):
-            async with guard.registered_asset_send_scope(bot, "101", ref, resolve=resolve, authorize=yes):
+            async with guard.registered_asset_send_scope(
+                bot, "101", ref, resolve=resolve, authorize=yes
+            ):
                 pytest.fail("changed request must not open scope")
         assert not transport.calls
 

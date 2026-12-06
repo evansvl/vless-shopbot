@@ -14,8 +14,8 @@ from shop_bot.port.importer import initialize
 from shop_bot.port.payments import Payments
 from shop_bot.port.settings import ApplicationPolicy, startup_reason, website_settings
 from shop_bot.port.stores import StoreSettings
+from shop_bot.standalone.safety import ProductionBotSafety
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import ProductionBotSafety
 from sunrise_infrastructure.accounts import Accounts
 from sunrise_infrastructure.admin import Admin
 from sunrise_infrastructure.bot_admin import BotAdmin

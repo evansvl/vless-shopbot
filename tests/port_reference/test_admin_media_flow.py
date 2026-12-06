@@ -4,7 +4,7 @@
 Adapted: shipap read the video from tests/fixtures/broadcast-chromium-synthetic.mp4, which we do not
 carry; `synthetic_mp4()` builds a minimal non-fragmented MP4 (ftyp, moov with one avc1 video track,
 mdat) in memory that passes `BroadcastMediaStore`'s container check. The media store writes only under
-pytest's tmp_path; downloads go through the fake client from `.test_media_guard`. Nothing dropped.
+pytest's tmp_path; downloads go through the fake client from `standalone.test_media_guard`. Nothing dropped.
 """
 
 import asyncio
@@ -13,12 +13,12 @@ from dataclasses import replace
 
 import pytest
 from aiogram.types import File, MessageEntity
+from standalone.test_media_guard import Response, incoming, setup
 from sunrise_bot import copy
 from sunrise_bot.admin_flow import AdminFlow
 from sunrise_infrastructure.broadcast_media import BroadcastMediaStore
 
 from .test_admin_flow import App, Console
-from .test_media_guard import Response, incoming, setup
 
 
 def box(kind, *payload):

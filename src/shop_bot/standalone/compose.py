@@ -298,8 +298,8 @@ def application_for(
         return runtime.application_for(bot)
     from redis.asyncio import Redis
 
+    from shop_bot.standalone.safety import GuardedSession, ProductionBotSafety
     from shop_bot.standalone.settings import live_channel
-    from sunrise_bot.safety import GuardedSession, ProductionBotSafety
 
     safety = ProductionBotSafety(runtime.policy, live_channel(runtime.db))
     safety.validate(bot.token)

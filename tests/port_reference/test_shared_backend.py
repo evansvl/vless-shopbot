@@ -33,11 +33,11 @@ import fakeredis
 import postgres_fixtures
 import pytest
 from aiogram import Bot
+from shop_bot.standalone.safety import BotSafety
 from sqlalchemy import BigInteger, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.compiler import compiles
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import BotSafety
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.accounts import Accounts
 from sunrise_infrastructure.commerce import Commerce, bootstrap

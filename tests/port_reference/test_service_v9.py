@@ -9,7 +9,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
-from sunrise_bot.safety import BotSafety
+from shop_bot.standalone.safety import BotSafety
 
 from .test_admin_flow import chosen, flow, message
 from .test_dispatcher import callback_update, find_button, message_update, setup

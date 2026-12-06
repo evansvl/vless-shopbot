@@ -22,8 +22,8 @@ from port_reference.test_dispatcher import FakeCommerce, callback_update, messag
 from port_reference.test_presentation import TOKEN, FakeSession
 
 import sunrise_bot.dates
+from shop_bot.standalone.safety import BotSafety
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import BotSafety
 from sunrise_infrastructure.instance_config import InstanceConfig
 from sunrise_infrastructure.service_content import help_center
 

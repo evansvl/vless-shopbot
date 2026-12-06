@@ -19,6 +19,7 @@ from aiogram.types import (
     WebAppInfo,
 )
 from shop_bot.core.asyncio import run_sync
+from shop_bot.standalone.safety import BotSafety, GuardedSession
 from sunrise_core.support_links import support_draft_url
 from sunrise_infrastructure.instance_config import InstanceConfig, configured_instance
 
@@ -26,7 +27,6 @@ from sunrise_bot import copy
 from sunrise_bot.content import button_content, card, safe_url
 from sunrise_bot.dates import moscow_datetime, remaining_days
 from sunrise_bot.presentation import Presenter
-from sunrise_bot.safety import BotSafety, GuardedSession
 from sunrise_bot.theme import HEADINGS, header_emoji, presentation
 
 log = logging.getLogger(__name__)

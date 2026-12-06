@@ -18,8 +18,8 @@ from types import SimpleNamespace
 
 import pytest
 from aiogram import Bot
+from shop_bot.standalone.safety import BotSafety
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import BotSafety
 from sunrise_infrastructure.instance_config import InstanceConfig
 
 from .test_admin_flow import Console

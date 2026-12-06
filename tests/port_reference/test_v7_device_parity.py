@@ -19,8 +19,8 @@ from html import unescape
 
 import pytest
 from aiogram import Bot
+from shop_bot.standalone.safety import BotSafety
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import BotSafety
 from sunrise_core.errors import DomainError
 
 from .test_dispatcher import FakeCommerce, callback_update, find_button, message_update

@@ -2,8 +2,8 @@ import asyncio
 
 from aiogram import Bot
 from aiogram.methods import AnswerCallbackQuery
+from shop_bot.standalone.safety import BotSafety
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import BotSafety
 from telegram_fakes import TOKEN, FakeSession, callback_update, find_button, message_update  # noqa: F401
 
 

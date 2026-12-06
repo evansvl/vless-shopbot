@@ -16,9 +16,9 @@ import fakeredis
 import pytest
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
+from shop_bot.standalone.safety import BotSafety
 from sqlalchemy import select
 from sunrise_bot.adapter import BotApplication
-from sunrise_bot.safety import BotSafety
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.accounts import Accounts
 from sunrise_infrastructure.admin import Admin
@@ -160,22 +160,6 @@ def test_v11_bot_ordinary_admin_cannot_invoke_owner_mutations_and_owner_needs_no
         facade.bot_product_save(101, "standard", {"name": "Запрещено"}, "Проверка запрета", confirmed=True)
     assert failure.value.code == "staff_permission_denied"
     facade.bot_product_save(102, "standard", {"name": "Bot edit"}, "Bot configuration edit", confirmed=True)
-
-
-def test_v11_bot_photo_transport_accepts_only_local_png_and_same_guarded_recipient():
-    async def run():
-        transport = FakeSession()
-        bot = Bot(TOKEN, session=transport)
-        BotApplication(bot, object(), BotSafety(frozenset({"700001"}), frozenset({"101"})))
-        with pytest.raises(PermissionError):
-            await bot.send_photo(101, "https://example.test/qr.png")
-        with pytest.raises(PermissionError):
-            await bot.send_photo(102, BufferedInputFile(b"\x89PNG\r\n\x1a\n", filename="qr.png"))
-        await bot.send_photo(101, BufferedInputFile(b"\x89PNG\r\n\x1a\n", filename="qr.png"))
-        assert len(transport.calls) == 1
-        await bot.session.close()
-
-    asyncio.run(run())
 
 
 def test_v11_bot_admin_menu_exposes_only_actual_current_capabilities(account_features_context):
