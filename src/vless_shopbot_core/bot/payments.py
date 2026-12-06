@@ -157,7 +157,10 @@ async def _with_link(ctx: UpdateContext, query: CallbackQuery, payment: Payment)
 
 
 async def _paid_state(ctx: UpdateContext, payment: Payment, settlement: Settlement | None) -> str:
-    """`order_paid_pending` while the term or the link is still being prepared (spec 8.5)."""
+    """`order_paid_pending` while the term or the link is still being prepared (spec 8.5);
+    `order_paid_review` first when the backend sent the paid order to review (row 3.8)."""
+    if payment.review:
+        return "order_paid_review"
     if settlement is not None and settlement.state == "pending":
         return "order_paid_pending"
     sid = (settlement.subscription_id if settlement else None) or payment.subscription_id

@@ -123,7 +123,7 @@ async def on_card(query: CallbackQuery, ctx: UpdateContext, action: Action) -> N
 
 async def on_connect(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
     subscription = await _subscription(ctx, action)
-    url = await _link(ctx, subscription)
+    url = None if _closed(subscription) else await _link(ctx, subscription)
     texts = ctx.texts
     rows: list[list[Button]] = []
     if url is None:
@@ -141,7 +141,7 @@ async def on_connect(query: CallbackQuery, ctx: UpdateContext, action: Action) -
 
 async def on_qr(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
     subscription = await _subscription(ctx, action)
-    url = await _link(ctx, subscription)
+    url = None if _closed(subscription) else await _link(ctx, subscription)
     if url is None:
         raise Conflict(_plain(ctx.texts("connection_link_unavailable")), "connection_unavailable")
     chat_id = ctx.chat_id if ctx.chat_id is not None else ctx.user.id if ctx.user else None
@@ -160,7 +160,7 @@ async def on_devices(query: CallbackQuery, ctx: UpdateContext, action: Action) -
 
 
 async def on_revoke_confirm(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
-    subscription = await _subscription(ctx, action)
+    subscription = _changeable(ctx, await _subscription(ctx, action))
     hwids = _hwids(action)
     texts = ctx.texts
     text = card(
@@ -181,7 +181,7 @@ async def on_revoke_confirm(query: CallbackQuery, ctx: UpdateContext, action: Ac
 
 
 async def on_revoke(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
-    subscription = await _subscription(ctx, action)
+    subscription = _changeable(ctx, await _subscription(ctx, action))
     texts = ctx.texts
     key = action.data.get("key")
     if not isinstance(key, str):
@@ -209,7 +209,7 @@ async def on_revoke(query: CallbackQuery, ctx: UpdateContext, action: Action) ->
 
 
 async def on_rotate_confirm(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
-    subscription = await _subscription(ctx, action)
+    subscription = _changeable(ctx, await _subscription(ctx, action))
     texts = ctx.texts
     confirm = ctx.button(
         label("link_confirm", texts("button_rotate_confirm")),
@@ -223,7 +223,7 @@ async def on_rotate_confirm(query: CallbackQuery, ctx: UpdateContext, action: Ac
 
 
 async def on_rotate(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
-    subscription = await _subscription(ctx, action)
+    subscription = _changeable(ctx, await _subscription(ctx, action))
     key = action.data.get("key")
     if not isinstance(key, str):
         raise NotFound()
@@ -323,6 +323,9 @@ async def show_list(ctx: UpdateContext, *, show_all: bool = False) -> None:
 async def show_card(ctx: UpdateContext, subscription: Subscription) -> None:
     """The card of one subscription; the `subscription` view other modules open (row 3.2)."""
     texts = ctx.texts
+    if _held(subscription):
+        await _show_held_card(ctx, subscription)
+        return
     lines = [
         texts(
             "subscription_card",
@@ -347,6 +350,8 @@ async def show_card(ctx: UpdateContext, subscription: Subscription) -> None:
     name = _name(ctx, subscription)
     if name != _title(ctx, subscription):
         lines.insert(1, texts("subscription_name", name=name))
+    if _rotating(subscription):
+        lines.append(_rotation_line(ctx, subscription))
     text = f"<b>{html_escape(_title(ctx, subscription))}</b>\n\n" + "\n".join(lines)
 
     sid = subscription.id
@@ -371,17 +376,41 @@ async def show_card(ctx: UpdateContext, subscription: Subscription) -> None:
         rows.append(
             [ctx.stable_button(label("downgrade", texts("button_downgrade")), DOWNGRADE, sid)]
         )
-    rows.append(
-        [ctx.button(label("link", texts("button_rotate")), ROTATE_CONFIRM, sid=sid, back=CARD)]
-    )
+    if not _rotating(subscription):
+        rotate = label("link", texts("button_rotate"))
+        rows.append([ctx.button(rotate, ROTATE_CONFIRM, sid=sid, back=CARD)])
     rows.append(nav_row(ctx, SECTION, show_list=True))
     await ctx.show(text, rows)
+
+
+async def _show_held_card(ctx: UpdateContext, subscription: Subscription) -> None:
+    """A subscription held for deletion from the panel, or deleted from it (row 3.8): its
+    tariff and state, the retention text, support and «Назад»; no panel data, no action."""
+    texts = ctx.texts
+    status = "subscription_state_archived" if subscription.retention == "archived" else None
+    held = texts(
+        "subscription_held_card",
+        product=subscription.tariff_title or texts("tariff_unknown"),
+        status=texts(status or "subscription_state_review"),
+    )
+    text = (
+        f"<b>{html_escape(_title(ctx, subscription))}</b>\n\n{held}\n\n"
+        f"{_retention_text(ctx, subscription)}"
+    )
+    await ctx.show(text, [*contact_rows(ctx), nav_row(ctx, SECTION, show_list=True)])
 
 
 async def show_devices(ctx: UpdateContext, subscription: Subscription, *, page: int = 0) -> None:
     """Devices from the panel, five per page, with removal, link reset and «Докупить»."""
     texts = ctx.texts
     sid = subscription.id
+    if _held(subscription):
+        # Row 3.8: nothing is read from the panel for a held subscription.
+        body = _retention_text(ctx, subscription)
+        await ctx.show(
+            card("devices_heading", texts("devices_title"), body), [nav_row(ctx, CARD, sid=sid)]
+        )
+        return
     devices = await ctx.backends.panel.devices(ctx.scope, subscription)
     pages = max(1, math.ceil(len(devices) / PAGE))
     page = min(max(page, 0), pages - 1)
@@ -394,7 +423,11 @@ async def show_devices(ctx: UpdateContext, subscription: Subscription, *, page: 
     if extras is not None:
         traffic = texts("devices_traffic", traffic=_traffic(ctx, extras.traffic_bytes))
         body += f"\n\n{traffic}\n{_observed(ctx, extras)}"
+    rotating = _rotating(subscription)
+    if rotating:
+        body += f"\n\n{_rotation_line(ctx, subscription)}"
 
+    # While «Сбросить ссылку» runs or waits for the owner, nothing is unlinked or reset again.
     rows: list[list[Button]] = [
         [
             ctx.button(
@@ -405,9 +438,9 @@ async def show_devices(ctx: UpdateContext, subscription: Subscription, *, page: 
                 hwids=[device.hwid],
             )
         ]
-        for device in shown
+        for device in ([] if rotating else shown)
     ]
-    if 1 <= len(devices) <= BULK_LIMIT:
+    if 1 <= len(devices) <= BULK_LIMIT and not rotating:
         rows.append(
             [
                 ctx.button(
@@ -420,9 +453,9 @@ async def show_devices(ctx: UpdateContext, subscription: Subscription, *, page: 
                 )
             ]
         )
-    rows.append(
-        [ctx.button(label("link", texts("button_rotate")), ROTATE_CONFIRM, sid=sid, back=DEVICES)]
-    )
+    if not rotating:
+        rotate = label("link", texts("button_rotate"))
+        rows.append([ctx.button(rotate, ROTATE_CONFIRM, sid=sid, back=DEVICES)])
     rows.append(
         [ctx.button(label("order", texts("button_refresh_list")), DEVICES, sid=sid, page=page)]
     )
@@ -462,6 +495,43 @@ async def _subscription(ctx: UpdateContext, action: Action) -> Subscription:
     if found is None:
         raise NotFound()
     return found
+
+
+def _held(subscription: Subscription) -> bool:
+    """Held for deletion from the panel or deleted from it; an unknown value counts (3.8)."""
+    return subscription.retention != "none"
+
+
+def _rotating(subscription: Subscription) -> bool:
+    """A «Сбросить ссылку» runs or waits for the owner; an unknown value counts (3.8)."""
+    return subscription.rotation != "none"
+
+
+def _closed(subscription: Subscription) -> bool:
+    """No link is handed out: held, or the link is being replaced."""
+    return _held(subscription) or _rotating(subscription)
+
+
+def _retention_text(ctx: UpdateContext, subscription: Subscription) -> str:
+    known = ("pending", "in_flight", "review", "archived")
+    state = subscription.retention if subscription.retention in known else "review"
+    return ctx.texts(f"retention_{state}")
+
+
+def _rotation_line(ctx: UpdateContext, subscription: Subscription) -> str:
+    return ctx.texts(
+        "rotation_pending" if subscription.rotation == "pending" else "rotation_review"
+    )
+
+
+def _changeable(ctx: UpdateContext, subscription: Subscription) -> Subscription:
+    """Refuses an unlink or a link reset of a held subscription or during a reset, before the
+    port is asked (row 3.8): a button of an older screen must not start one."""
+    if _held(subscription):
+        raise Conflict(_plain(_retention_text(ctx, subscription)), "subscription_held")
+    if _rotating(subscription):
+        raise Conflict(_plain(ctx.texts("rotation_in_progress")), "credential_rotation_pending")
+    return subscription
 
 
 async def _extras(ctx: UpdateContext, subscription: Subscription) -> SubscriptionExtras | None:

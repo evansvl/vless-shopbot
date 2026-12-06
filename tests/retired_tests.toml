@@ -1247,16 +1247,16 @@ note = "keep: engine-only, move out of port_reference"
 
 # --- tests/port_reference/test_panel_freshness_display.py
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[None]"]
-gap = "6"
-note = "owner: a paid order the engine sent to reconciliation shows «Оплата получена, подключаем VPN… сообщим», not «требует проверки»; Settlement has only applied/pending. Proposal: build: Settlement.state 'review' (models.py) set by standalone _First when order.status is reconciliation_required/refund_review; bot/payments._paid_state → existing unused text order_paid_review; ~1 commit. Cite: texts.py order_paid_review (defined, unused); spec.md 8.5"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_link_order_on_review_says_so_not_preparing", "tests/core/screens/test_held_r38.py::test_a_balance_order_on_review_says_so", "tests/core/screens/test_held_r38.py::test_a_topup_paid_order_on_review_says_so"]
+note = "a paid order on review says «Оплата получена. Подключение требует проверки», before a pending settlement or link; the standalone mapping lands in 4e"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[pending]"]
 replaced_by = ["tests/core/screens/test_orders_r38.py::test_a_paid_order_whose_link_is_still_prepared_is_not_ready", "tests/core/screens/test_orders_r38.py::test_a_paid_order_whose_settlement_is_pending_is_not_ready"]
 note = "paid order with link_pending or a pending settlement says «подключаем», never «Доступ выдан»"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[review]"]
-gap = "6"
-note = "owner: same as [None]: no review state of a paid order in the core, so «требует проверки» is never shown. Proposal: build: Settlement.state 'review' + _paid_state → order_paid_review (one change with [None]). Cite: texts.py order_paid_review; spec.md 8.5"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_link_order_on_review_says_so_not_preparing", "tests/core/screens/test_held_r38.py::test_a_balance_order_on_review_says_so", "tests/core/screens/test_held_r38.py::test_a_topup_paid_order_on_review_says_so"]
+note = "a paid order on review says «Оплата получена. Подключение требует проверки», before a pending settlement or link; the standalone mapping lands in 4e"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts0-\\u0423\\u0441\\u0442\\u0440\\u043e\\u0439\\u0441\\u0442\\u0432: \\u0411\\u0435\\u0437 \\u043e\\u0433\\u0440\\u0430\\u043d\\u0438\\u0447\\u0435\\u043d\\u0438\\u044f]"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_a_subscription_without_a_device_limit"]
@@ -1628,24 +1628,24 @@ replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_an_archived_su
 note = "archived subscription blocks no new order: catalog checkout creates a new order for a new subscription"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[archived]"]
-gap = "6"
-note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_held_card_shows_the_state_and_offers_support_only[archived]", "tests/standalone/test_retention_hold_r38.py::test_an_archived_subscription_leaves_a_new_purchase_open"]
+note = "held card: tariff, «Архив»/«На проверке» and the retention text; only support and «Назад»; an unknown state reads as review; a new purchase stays open"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[in_flight]"]
-gap = "6"
-note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_held_card_shows_the_state_and_offers_support_only[in_flight]", "tests/standalone/test_retention_hold_r38.py::test_an_archived_subscription_leaves_a_new_purchase_open"]
+note = "held card: tariff, «Архив»/«На проверке» and the retention text; only support and «Назад»; an unknown state reads as review; a new purchase stays open"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[pending]"]
-gap = "6"
-note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_held_card_shows_the_state_and_offers_support_only[pending]", "tests/standalone/test_retention_hold_r38.py::test_an_archived_subscription_leaves_a_new_purchase_open"]
+note = "held card: tariff, «Архив»/«На проверке» and the retention text; only support and «Назад»; an unknown state reads as review; a new purchase stays open"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[review]"]
-gap = "6"
-note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_held_card_shows_the_state_and_offers_support_only[review]", "tests/standalone/test_retention_hold_r38.py::test_an_archived_subscription_leaves_a_new_purchase_open"]
+note = "held card: tariff, «Архив»/«На проверке» and the retention text; only support and «Назад»; an unknown state reads as review; a new purchase stays open"
 
 ["tests/port_reference/test_retention_display.py::test_held_subscription_hides_target_actions_but_keeps_purchase_and_agreement_cancel[unknown]"]
-gap = "6"
-note = "owner: core card has no hold state: a held subscription still shows Подключить/Продлить/Устройства/Повысить and no retention text. Proposal: build: a hold state on Subscription (models.py, e.g. held: none|review|archived) set by standalone view_in from engine fenced_in/retention projection; the card hides Подключить/Продлить/Устройства/Докупить/Повысить/Понизить/Сбросить ссылку and shows the retention text (texts.py); M. Safety is already enforced: no link (fixed here) and every paid change refused by the engine (tested here). Cite: shipap-borrow.md:264, 834-851"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_a_held_card_shows_the_state_and_offers_support_only[example-unknown]", "tests/standalone/test_retention_hold_r38.py::test_an_archived_subscription_leaves_a_new_purchase_open"]
+note = "held card: tariff, «Архив»/«На проверке» and the retention text; only support and «Назад»; an unknown state reads as review; a new purchase stays open"
 
 ["tests/port_reference/test_retention_display.py::test_held_target_never_offers_new_enrollment_even_when_enrollment_is_enabled"]
 reason = "behaviour intentionally removed: autopay enrollment in the customer bot"
@@ -1664,8 +1664,8 @@ replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscri
 note = "held subscription: «Докупить устройство» refused «…требует проверки», no order"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[devices]"]
-gap = "6"
-note = "owner: standalone devices screen of a held subscription still lists panel devices and offers «Отключить» and «Докупить»; PanelBackend.devices reads the panel without the engine fence. Proposal: build: in src/shop_bot/standalone/panel.py devices() return [] (or refuse subscription_cleanup_pending) when fenced_in, S, panel.py owner; card button hiding comes with the hold-state build. Cite: src/sunrise_infrastructure/commerce.py:2874 (dashboard drops devices of a held subscription)"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[archived]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[in_flight]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[pending]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[review]", "tests/core/screens/test_held_r38.py::test_held_devices_never_ask_the_panel[example-unknown]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_one-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_all-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_confirm-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate-retention]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate_confirm-retention]"]
+note = "an old «Устройства» of a held subscription lists nothing and never asks the panel; old unlink and reset buttons are refused before the port"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[enroll_confirm]"]
 gap = "6"
@@ -2122,8 +2122,8 @@ replaced_by = ["tests/standalone/test_panel_backend.py::test_panel_without_addre
 note = "no panel configured: devices refuse with a clear error, no destructive buttons"
 
 ["tests/port_reference/test_v7_device_parity.py::test_unavailable_inventory_or_rotation_does_not_offer_destructive_actions[rotation]"]
-gap = "6"
-note = "owner: a link rotation under review does not hide «Отключить» and «Сбросить ссылку»; texts rotation_review / rotation_in_progress exist but are unused; Subscription has no rotation state. Proposal: build: Subscription gets the rotation state (standalone: latest credential_rotate job, as Commerce.dashboard derives credential_rotation_state) in models.py + store/subscriptions.py view_in; bot/subscriptions.py hides unlink/reset and shows rotation_review or rotation_in_progress; S-M, 1-2 commits. Cite: src/vless_shopbot_core/texts.py:774, :892; src/sunrise_infrastructure/commerce.py:2868"
+replaced_by = ["tests/core/screens/test_held_r38.py::test_an_open_rotation_hides_the_reset_and_says_why[pending]", "tests/core/screens/test_held_r38.py::test_an_open_rotation_hides_the_reset_and_says_why[review]", "tests/core/screens/test_held_r38.py::test_devices_during_a_rotation_keep_the_list_without_unlinks[pending]", "tests/core/screens/test_held_r38.py::test_devices_during_a_rotation_keep_the_list_without_unlinks[review]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_one-rotation]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_all-rotation]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[revoke_confirm-rotation]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate-rotation]", "tests/core/screens/test_held_r38.py::test_old_change_buttons_are_refused_before_the_port[rotate_confirm-rotation]"]
+note = "an open or reviewed link rotation hides «Отключить», «Отключить все» and «Сбросить ссылку», shows rotation_pending/rotation_review; old buttons give rotation_in_progress"
 
 ["tests/port_reference/test_v7_device_parity.py::test_unavailable_inventory_or_rotation_does_not_offer_destructive_actions[snapshot_error]"]
 replaced_by = ["tests/core/screens/test_subscriptions.py::test_a_panel_outage_reaches_the_webhook", "tests/standalone/test_panel_backend.py::test_panel_outage_is_temporary"]
