@@ -63,3 +63,6 @@ row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
   stable callbacks.
 - promos.py: promo codes from promo_admin.py (PromoAdminFlow) and
   promo_reward/percent from adapter.py.
+- broadcasts.py: broadcasts with a photo or video from AdminFlow.execute
+  (admin_broadcast*), broadcast_detail, upload_media, test_media and
+  media_authorizer, using the bot session's media guard (media_guard.py).

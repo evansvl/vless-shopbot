@@ -26,6 +26,7 @@ from vless_shopbot_core.middleware import UpdateContext
 from vless_shopbot_core.models import Button
 
 from . import calendar, texts
+from .broadcasts import LIST as BROADCASTS
 from .host import MENU, AdminHost
 from .promos import PROMOS
 from .render import Html, esc, field, money
@@ -71,6 +72,7 @@ SECTIONS = (
     Section(STATS, "Статистика", "stats", "statistics_read"),
     Section(REFERRALS, "Топ рефералов", "referrals", "referrals_read"),
     Section(PRODUCTS, "Товары", "products", "catalog_read", lambda d: d.products_list),
+    Section(BROADCASTS, "Рассылки", "messages", "broadcasts_write"),
     Section(PROMOS, "Промокоды", "admin_promos", "promos_write"),
     Section(USERS, "Пользователи", "users", "users_read"),
     Section(SETTINGS, "Настройки", "settings", "settings_write", lambda d: d.settings_link),

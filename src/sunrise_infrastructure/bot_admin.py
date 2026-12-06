@@ -1023,12 +1023,13 @@ class BotAdmin:
             "delivery": "local_artifact_only",
         }
 
-    def bot_broadcast_create(self, actor, nodes, reason, confirmed=False, *, media=None):
+    def bot_broadcast_create(self, actor, nodes, reason, confirmed=False, *, media=None, request_key=None):
         from .broadcasts import BroadcastService
 
         self._mutation(actor, reason, confirmed, "broadcasts_write", dangerous=False)
+        # `request_key`: a reviewed draft saved twice is one broadcast (row 3.7).
         return BroadcastService(self.admin.commerce, self.settings).create(
-            actor, nodes, reason, draft=True, media=media
+            actor, nodes, reason, draft=True, media=media, request_key=request_key
         )
 
     def bot_broadcast_start(self, actor, jid, reason, confirmed=False):

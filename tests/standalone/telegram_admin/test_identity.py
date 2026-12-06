@@ -37,6 +37,8 @@ class Console:
 
     def __getattr__(self, name):
         method = getattr(self.real, name)
+        if not callable(method):
+            return method  # `settings` and other plain attributes
 
         def call(*args, **kwargs):
             self.calls.append(name)

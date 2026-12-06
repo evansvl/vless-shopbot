@@ -17,7 +17,7 @@ from vless_shopbot_core.bot.menu import MenuEntry, MenuFacts
 from vless_shopbot_core.middleware import UpdateContext
 from vless_shopbot_core.models import Button
 
-from . import flow, gift, moderation, promos, users
+from . import broadcasts, flow, gift, moderation, promos, users
 from .access import AdminIds, IsAdmin
 
 ADMIN = "admin"
@@ -63,4 +63,5 @@ def admin_router(
     gift.register(router, console)
     moderation.register(router, console, open_user, secret)
     promos.register(router, console, admin)
+    broadcasts.register(router, console)
     return router
