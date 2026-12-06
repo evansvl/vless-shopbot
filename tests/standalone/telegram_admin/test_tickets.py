@@ -93,6 +93,10 @@ async def test_an_answer_reaches_the_customer_once_and_close_needs_a_confirmatio
     await admin.feed(press(admin.button("Ответить"), OWNER))
     await admin.feed(update)
     assert team_messages(admin, ticket_id) == 1
+    # The repeat gets the thread with the first answer, not an error screen.
+    screen = last(admin)
+    assert screen.chat_id == OWNER and "Есть ответ" in screen.text
+    assert screen.text.count("Перезапустите приложение.") == 1
     await admin.feed(press(admin.button("Закрыть"), OWNER))
     with admin.runtime.db.transaction() as session:
         assert session.scalar(select(tickets.c.status).where(tickets.c.id == ticket_id)) != "closed"
@@ -263,3 +267,15 @@ async def test_an_answer_is_never_awaited_again_once_it_is_saved(admin, monkeypa
     assert team_messages(admin, ticket_id) == 1
     await admin.feed(message("Первый ответ.", OWNER))  # the admin sends it again
     assert team_messages(admin, ticket_id) == 1
+
+
+async def test_a_thread_of_emoji_fits_as_telegram_counts_them(admin):
+    """An emoji is two UTF-16 units for Telegram: 5 messages of 700 emoji fit only when the
+    budget counts units, not characters."""
+    await ticket(admin, body="😀" * 700)
+    desk = StandaloneSupportDesk(inbox_for(admin.runtime).ctx)
+    for index in range(4):
+        desk._open_or_append(customer(admin), "😀" * 700, None, f"k-emoji-{index}")
+    await open_thread(admin)
+    screen = last(admin)
+    assert "#1" in screen.text and "Скрыто сообщений" in screen.text
