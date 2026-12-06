@@ -15,6 +15,7 @@ from sqlalchemy.engine import URL
 
 from .databases import BASE_URL_ENV, Postgres
 from .harness import StandaloneHarness
+from .installation import running_installation  # noqa: F401 -- a fixture of the directory
 
 
 @pytest.fixture(scope="session")

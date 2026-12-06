@@ -18,7 +18,8 @@ import logging
 import os
 from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from contextlib import asynccontextmanager, contextmanager
-from types import SimpleNamespace
+from dataclasses import dataclass
+from types import MappingProxyType, SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from aiogram.fsm.storage.base import BaseStorage, DefaultKeyBuilder, StorageKey
@@ -55,6 +56,7 @@ __all__ = [
     "core_app_enabled",
     "delivery_for",
     "delivery_loop",
+    "standalone_app",
 ]
 
 DELIVERY_INTERVAL = 5
@@ -149,6 +151,7 @@ def compose(
     screens: Sequence[Register] | None = None,
     extra_routers: Sequence[Router] = (),
     on_banned: BannedHandler | None = None,
+    options: Mapping[str, Any] | None = None,
 ) -> ShopApp:
     """`ShopApp` serving only the installation's bot (`ctx.scope.tg_bot_id`).
 
@@ -163,7 +166,41 @@ def compose(
         screens=screens,
         extra_routers=extra_routers,
         on_banned=on_banned,
+        options=options,
         events_isolation=isolation,
+    )
+
+
+@dataclass(frozen=True)
+class AppParts:
+    """What standalone adds to the core screens: `ShopApp(screens=..., extra_routers=...,
+    options=...)`."""
+
+    screens: tuple[Register, ...]
+    extra_routers: tuple[Router, ...]
+    options: Mapping[str, Any]
+
+
+def standalone_app(ctx: StandaloneContext, runtime: Any = None) -> AppParts:
+    """The core screens plus the standalone parts of row 3.7.
+
+    The admin entry of the main menu and the `start.staff` option read the admin list on every
+    update. The admin router needs the runtime's `BotAdmin` (`runtime.console`); without a
+    runtime (the screen stand) there is none, and nobody on the stand is an admin.
+    """
+    from vless_shopbot_core.bot import default_screens
+    from vless_shopbot_core.bot.start import STAFF_OPTION
+
+    from .telegram_admin.access import admin_ids, staff
+    from .telegram_admin.router import admin_router, register_menu
+
+    read = admin_ids(ctx)
+    console = getattr(runtime, "console", None)
+    routers = (admin_router(console, read),) if console is not None else ()
+    return AppParts(
+        screens=(*default_screens(), register_menu),
+        extra_routers=routers,
+        options=MappingProxyType({STAFF_OPTION: staff(read)}),
     )
 
 
@@ -251,7 +288,14 @@ def application_for(
         redis = Redis.from_url(
             runtime.settings.redis_url, socket_timeout=5, socket_connect_timeout=5
         )
-    app = compose(ctx, storage=conversation_storage(redis, ctx))
+    parts = standalone_app(ctx, runtime)
+    app = compose(
+        ctx,
+        storage=conversation_storage(redis, ctx),
+        screens=parts.screens,
+        extra_routers=parts.extra_routers,
+        options=parts.options,
+    )
     return StandaloneShop(app, redis, ctx)
 
 

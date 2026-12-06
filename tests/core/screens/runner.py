@@ -172,11 +172,19 @@ async def open_world(
     session = RecordingSession(scope.tg_bot_id)
     bot = Bot(f"{scope.tg_bot_id}:example-token", session=session)
     shop = ShopContext(scope, backend.harness.backends(scope))
+    parts = getattr(backend, "app_parts", None)
+    extra: dict[str, Any] = {}
+    if screens is None and parts is not None:
+        # The bot of that mode as it runs: standalone adds its menu entry, routers and options.
+        built = parts(scope)
+        screens = built.screens
+        extra = {"extra_routers": built.extra_routers, "options": built.options}
     app = ShopApp(
         StaticResolver({scope.tg_bot_id: shop}),
         storage=MemoryStorage(),
         screens=screens,
         strict=True,
+        **extra,
     )
     return World(backend, seeded, app, bot, session)
 

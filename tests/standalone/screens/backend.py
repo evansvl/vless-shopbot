@@ -25,6 +25,7 @@ from core.screens.fixture import NOW, TARIFFS, SubscriptionSeed
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
+from shop_bot.standalone.compose import AppParts, standalone_app
 from sunrise_infrastructure.db import (
     Account,
     Order,
@@ -90,6 +91,10 @@ class StandaloneScreens:
             panel=PanelStandIn(built.panel),
         )
         return scope
+
+    def app_parts(self, s: ShopScope) -> AppParts:
+        """The standalone parts of the bot (row 3.7), without a runtime: no admin router."""
+        return standalone_app(self.harness.shop(s).ctx)
 
     async def set_legal(self, s: ShopScope, urls: dict[str, str]) -> None:
         names = {"offer": urls["terms"], "privacy": urls["policy"]}
