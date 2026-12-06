@@ -1,5 +1,6 @@
 """Общий авторизованный фасад Telegram-администрирования; без сетевых отправок."""
 
+import hashlib
 import re
 import secrets
 from collections import Counter, defaultdict
@@ -843,8 +844,11 @@ class BotAdmin:
             "start_code": "utm_" + row.key.removeprefix("utm:"),
         }
 
-    def bot_utm_create(self, actor, values, reason, confirmed=False):
+    def bot_utm_create(self, actor, values, reason, confirmed=False, *, request_key=None):
+        """A new UTM link. With `request_key`, a reviewed draft saved twice is one link (row 3.7)."""
         self._mutation(actor, reason, confirmed, "campaigns_write", dangerous=False)
+        if request_key is not None and (not isinstance(request_key, str) or not 1 <= len(request_key) <= 100):
+            raise DomainError("utm_invalid", "Откройте форму ссылки заново.", 400)
         if (
             not isinstance(values, dict)
             or set(values) != {"name", "source", "medium", "campaign"}
@@ -864,8 +868,22 @@ class BotAdmin:
             "created_at": iso(now()),
         }
         with self.db.transaction() as s:
+            marker = None
+            if request_key is not None:
+                digest = hashlib.sha256(f"{int(actor)}:{request_key}".encode()).hexdigest()[:40]
+                marker = "utm_request:" + digest
+                prior = s.get(Setting, marker)
+                if prior is not None:
+                    existing = s.get(Setting, "utm:" + prior.value["token"])
+                    if existing is None or any(existing.value.get(k) != v for k, v in values.items()):
+                        raise DomainError(
+                            "utm_conflict", "Этот запрос уже использован для другой ссылки.", 409
+                        )
+                    return self._utm_row(existing)
             row = Setting(key="utm:" + token, value=value)
             s.add(row)
+            if marker is not None:
+                s.add(Setting(key=marker, value={"token": token}))
             self.admin.audit(s, actor, "utm_create", token, reason, {}, value)
             return self._utm_row(row)
 

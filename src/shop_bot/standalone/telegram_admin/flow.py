@@ -31,6 +31,7 @@ from .host import MENU, AdminHost
 from .promos import PROMOS
 from .render import Html, esc, field, money
 from .users import USERS
+from .utm import LIST as UTM
 
 STABLE_MENU = "adm.menu"
 STATS, PERIOD, CALENDAR, APPLY = "adm.stats", "adm.period", "adm.cal", "adm.cal.apply"
@@ -75,6 +76,7 @@ SECTIONS = (
     Section(BROADCASTS, "Рассылки", "messages", "broadcasts_write"),
     Section(PROMOS, "Промокоды", "admin_promos", "promos_write"),
     Section(USERS, "Пользователи", "users", "users_read"),
+    Section(UTM, "UTM-ссылки", "link", "campaigns_read"),
     Section(SETTINGS, "Настройки", "settings", "settings_write", lambda d: d.settings_link),
     Section(MESSAGES, "Сообщения бота", "messages", "settings_write"),
 )
