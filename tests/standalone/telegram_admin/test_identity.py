@@ -342,11 +342,89 @@ async def test_the_admin_list_is_read_once_per_update(running_installation, monk
         await world.close()
 
 
-async def test_the_admin_router_has_no_unguarded_message_handlers():
-    """The router guards callbacks only; a message handler must bring the `IsAdmin` filter back."""
+def unguarded(router, guarded=frozenset()):
+    """(router, observer) pairs with handlers and no `IsAdmin` root filter on the way down.
+
+    aiogram checks an observer's root filters before its handlers and before its sub-routers,
+    so a guard on an ancestor's observer of the same update type covers the sub-routers too.
+    """
+    from shop_bot.standalone.telegram_admin.access import IsAdmin
+
+    found = []
+    here = set(guarded)
+    for name, observer in router.observers.items():
+        if any(isinstance(f.callback, IsAdmin) for f in observer._handler.filters):
+            here.add(name)
+    for name, observer in router.observers.items():
+        if name != "error" and observer.handlers and name not in here:
+            found.append((router.name, name))
+    for child in router.sub_routers:
+        found += unguarded(child, frozenset(here))
+    return found
+
+
+async def _no_admins(ctx=None):
+    return frozenset()
+
+
+def test_every_admin_handler_is_behind_is_admin():
+    """Review of 83188d5: every update type, the sub-routers included (structural)."""
     from shop_bot.standalone.telegram_admin.router import admin_router
 
-    async def read(ctx=None):
-        return frozenset()
+    router = admin_router(None, _no_admins)
+    assert unguarded(router) == []
+    assert router.callback_query.handlers  # the walk sees the real handlers
 
-    assert admin_router(None, read).message.handlers == []
+
+def test_the_walk_finds_a_handler_added_without_the_guard():
+    """The structural check bites: a sub-router text handler, an edited_message handler."""
+    from aiogram import Router
+
+    from shop_bot.standalone.telegram_admin.router import admin_router
+
+    async def handler(message):
+        return None
+
+    router = admin_router(None, _no_admins)
+    child = Router(name="example.drafts")
+    child.message.register(handler)
+    router.include_router(child)
+    assert unguarded(router) == []  # the root filter of `message` covers the child
+
+    bare = Router(name="example.bare")
+    bare.message.register(handler)
+    assert unguarded(bare) == [("example.bare", "message")]
+    router = admin_router(None, _no_admins)
+    router.edited_message.register(handler)
+    assert unguarded(router) == []
+
+
+async def test_a_customer_text_or_edit_reaches_no_admin_text_handler(
+    running_installation, monkeypatch
+):
+    """Review of 83188d5: an admin text input (any text here) is not reached by a non-admin."""
+    from shop_bot.standalone.telegram_admin import router as router_module
+
+    reached, real = [], router_module.admin_router
+
+    def with_text_input(console, read):
+        router = real(console, read)
+
+        async def draft_text(message):
+            reached.append((message.from_user.id, "edit" if message.edit_date else "text"))
+
+        router.message.register(draft_text)
+        router.edited_message.register(draft_text)
+        return router
+
+    monkeypatch.setattr(router_module, "admin_router", with_text_input)
+    world = Admin(running_installation, monkeypatch)
+    try:
+        for uid in (STRANGER, OWNER):
+            sent = message("пример текста", uid)
+            await world.feed(sent)
+            edited = {**sent["message"], "edit_date": DATE + 1, "text": "правка"}
+            await world.feed({"update_id": next(_ids), "edited_message": edited})
+        assert reached == [(OWNER, "text"), (OWNER, "edit")]
+    finally:
+        await world.close()

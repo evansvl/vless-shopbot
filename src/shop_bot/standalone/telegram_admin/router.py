@@ -43,9 +43,13 @@ def register_menu(router: Router, deps: ScreenDeps) -> None:
 def admin_router(console: Any, read: AdminIds) -> Router:
     """Admin screens over `BotAdmin`, only for users in the admin list now."""
     router = Router(name="standalone.admin")
-    # Callbacks only for now. A message handler must add `router.message.filter(IsAdmin(read))`:
-    # a filter without handlers would read the admin list for every message (review of 010d612).
-    router.callback_query.filter(IsAdmin(read))
+    # A root filter on every update type (review of 83188d5): aiogram checks it before the
+    # handlers of the observer and before every sub-router, so a text input or an edited message
+    # added later is guarded too. The admin list is read once per update (`admin_ids`).
+    guard = IsAdmin(read)
+    for name, observer in router.observers.items():
+        if name != "error":
+            observer.filter(guard)
 
     async def show_menu(query: CallbackQuery, ctx: UpdateContext) -> None:
         host = AdminHost(ctx, console)
