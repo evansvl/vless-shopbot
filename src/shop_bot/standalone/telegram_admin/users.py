@@ -76,6 +76,8 @@ LABELS = {
 
 CardButtons = Callable[[AdminHost, dict[str, Any], str], Awaitable[list]]
 """Rows an action adds to the user card: `(host, bot_user_detail result, target)`."""
+ShowUser = Callable[[AdminHost, str], Awaitable[None]]
+"""Shows the card of a user (`users_read` checked by the caller)."""
 
 
 def identity(item: dict[str, Any]) -> str:
@@ -197,10 +199,11 @@ def card_lines(result: dict[str, Any], selected: str | None) -> list[Html]:
     return lines
 
 
-def register(router: Router, console: Any, extras: Sequence[CardButtons] = ()) -> None:
+def register(router: Router, console: Any, extras: Sequence[CardButtons] = ()) -> ShowUser:
     """Users, the card, invitees and the message to a user on the admin router.
 
-    Each of `extras` gives the card rows of a later action (the gift, moderation).
+    Each of `extras` gives the card rows of a later action (the gift, moderation). Returns the
+    card screen for the buttons of the owner's notices.
     """
 
     async def allowed(host: AdminHost, capability: str, *, keep_input: bool = False) -> bool:
@@ -385,3 +388,8 @@ def register(router: Router, console: Any, extras: Sequence[CardButtons] = ()) -
     callback.register(save_message, OnAction(SAVE_MESSAGE))
     router.message.register(on_query, Expecting(QUERY_INPUT), F.text, ~F.text.startswith("/"))
     router.message.register(on_message, Expecting(MESSAGE_INPUT), F.text, ~F.text.startswith("/"))
+
+    async def open_user(host: AdminHost, target: str) -> None:
+        await show_user(host, target, None, 1)
+
+    return open_user

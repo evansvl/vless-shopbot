@@ -4,8 +4,10 @@ The same queue and states as the old `BotApplication.deliver_owner_alerts`
 (`sunrise_bot/adapter.py`): `BotAdmin` lists and claims `owner_device_unlink` jobs of the owner
 the process started with, a sent alert is acknowledged, a failed one keeps the old outcome
 (403 or a guard refusal → `blocked`, 429 → `pending` again, anything else → `review`, never
-resent). The text is the old one with every customer value escaped. It has no buttons yet: the
-warn and block actions need the Telegram admin, until then it ends with the internal user ID.
+resent). The text is the old one with every customer value escaped, and it ends with the
+internal user ID. The buttons are the old ones as stable callbacks (design 9): «Предупредить»
+and «Блокировать отвязку» carry the unlink event, «Карточка пользователя» the account; each
+opens a confirmation in the Telegram admin (`moderation.py`), nothing changes on the press.
 """
 
 from __future__ import annotations
@@ -15,6 +17,12 @@ import html
 import logging
 import time
 from typing import Any
+from uuid import UUID
+
+from vless_shopbot_core.middleware import UpdateContext
+from vless_shopbot_core.models import Button
+
+from .render import icon_label
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +71,44 @@ def alert_text(payload: dict[str, Any]) -> str:
     )
 
 
+def alert_buttons(payload: dict[str, Any]) -> list[list[Button]]:
+    """«Предупредить», «Блокировать отвязку» and «Карточка пользователя» (`adapter.py`).
+
+    The event buttons need the payload's unlink event id, the card button a numeric account.
+    """
+    rows = []
+    try:
+        event = str(UUID(str(payload.get("unlink_event_id"))))
+    except ValueError:
+        event = None
+    if event is not None:
+        rows += [
+            [
+                UpdateContext.stable_button(
+                    icon_label("warn", "Предупредить"), "adm.unlink.warn", event
+                )
+            ],
+            [
+                UpdateContext.stable_button(
+                    icon_label("block", "Блокировать отвязку"),
+                    "adm.unlink.block",
+                    event,
+                    style="danger",
+                )
+            ],
+        ]
+    account = str(payload.get("account_id") or "")
+    if account.isdecimal() and len(account) <= 19:
+        rows.append(
+            [
+                UpdateContext.stable_button(
+                    icon_label("profile", "Карточка пользователя"), "adm.user", account
+                )
+            ]
+        )
+    return rows
+
+
 class DeviceAlerts:
     """Sends the owner's pending device alerts through `bot`."""
 
@@ -99,6 +145,7 @@ class DeviceAlerts:
                     int(owner),
                     alert_text(item["payload"]),
                     parse_mode="HTML",
+                    reply_markup=UpdateContext.keyboard(alert_buttons(item["payload"])),
                     request_timeout=send_timeout,
                 )
             except Exception as error:  # noqa: BLE001 -- record the outcome, never resend blindly

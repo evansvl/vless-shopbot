@@ -562,7 +562,7 @@ class _Sender:
         self.sent.append((chat_id, text, kwargs))
 
 
-def _device_alert(runtime, owner_tg=101, username="<b>x</b> & <a>"):
+def _device_alert(runtime, owner_tg=101, username="<b>x</b> & <a>", event=None):
     """An `owner_device_unlink` job as `DeviceModeration` queues it, for the owner `owner_tg`."""
     from uuid import uuid4
 
@@ -575,9 +575,10 @@ def _device_alert(runtime, owner_tg=101, username="<b>x</b> & <a>"):
         customer.telegram_username = username
         session.add(customer)
         session.flush()
+        event = event or str(uuid4())
         job = Job(
             id=str(uuid4()),
-            key="owner-device-unlink:" + str(uuid4()),
+            key="owner-device-unlink:" + event,
             kind="owner_device_unlink",
             account_id=customer.id,
             payload={
@@ -585,6 +586,7 @@ def _device_alert(runtime, owner_tg=101, username="<b>x</b> & <a>"):
                 "account_id": str(customer.id),
                 "telegram_id": str(customer.telegram_id),
                 "telegram_username": username,
+                "unlink_event_id": event,
                 "device_name": "iPhone <script>",
                 "unlink_month": 2,
                 "unlink_total": 5,
@@ -607,11 +609,12 @@ def _job_state(runtime, job_id):
         return session.get(Job, job_id).state
 
 
-async def test_device_alerts_go_to_the_owner_without_buttons(running_installation):
+async def test_device_alerts_go_to_the_owner_with_stable_buttons(running_installation):
     from shop_bot.standalone.telegram_admin.alerts import DeviceAlerts
 
     runtime = running_installation
-    job_id, customer_id = _device_alert(runtime)
+    event = "00000000-0000-4000-8000-0000000000e1"
+    job_id, customer_id = _device_alert(runtime, event=event)
     bot = _Sender()
     alerts = DeviceAlerts(runtime.console, runtime.commerce, bot, runtime.settings.owner_id)
 
@@ -622,7 +625,14 @@ async def test_device_alerts_go_to_the_owner_without_buttons(running_installatio
     assert text.endswith(f"Внутренний ID: <code>{customer_id}</code>")
     assert "<a" not in text.replace("&lt;a", "") and "<script>" not in text
     assert "@&lt;b&gt;x&lt;/b&gt; &amp;" in text
-    assert "reply_markup" not in kwargs and kwargs["request_timeout"] == 10
+    assert kwargs["request_timeout"] == 10
+    buttons = [b for row in kwargs["reply_markup"].inline_keyboard for b in row]
+    assert [(b.callback_data, b.style) for b in buttons] == [
+        (f"a:adm.unlink.warn:{event}", None),
+        (f"a:adm.unlink.block:{event}", "danger"),
+        (f"a:adm.user:{customer_id}", None),
+    ]
+    assert all(len(b.callback_data.encode()) <= 64 for b in buttons)
     assert _job_state(runtime, job_id) == "done"
     assert await alerts.deliver() == 0  # sent once
 
