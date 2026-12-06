@@ -174,4 +174,6 @@ def website_settings(instance_id, stores=None):
         panel_username_prefix="shop_",
         cookie_secure=core.cookie_secure,
         mail_dir=str(core.database_path.parent / "mail"),
+        # Broadcast media survive a restart: `/app/data` is the volume of the Docker image.
+        media_dir=str(core.database_path.parent.resolve() / "broadcast-media"),
     )

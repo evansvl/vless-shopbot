@@ -99,6 +99,8 @@ class Settings(BaseSettings):
     telegram_login_client_secret: str | None = Field(default=None, repr=False)
     telegram_login_redirect_uri: str | None = None
     mail_dir: str = ".private/mail"
+    media_dir: str = ".private/broadcast-media"
+    """Broadcast photos and videos; standalone puts them in its data directory (row 3.7)."""
     dashboard_url: str | None = Field(
         default=None, validation_alias=AliasChoices("DASHBOARD_URL", "SUNRISE_DASHBOARD_URL")
     )

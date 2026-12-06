@@ -45,7 +45,8 @@ def configured_media_store(settings):
     if not isinstance(secret, str) or len(secret.encode()) < 32:
         raise DomainError("media_unavailable", "Хранилище файлов не настроено.", 503)
     key = hmac.new(secret.encode(), b"sunrise:broadcast-media:v1", hashlib.sha256).digest()
-    root = Path(__file__).resolve().parents[4] / ".private" / "broadcast-media"
+    # `media_dir` of the settings: standalone sets the data directory of `DATABASE_PATH` (row 3.7).
+    root = Path(getattr(settings, "media_dir", None) or ".private/broadcast-media")
     return BroadcastMediaStore(root, signing_key=key)
 
 
