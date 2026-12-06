@@ -490,3 +490,80 @@ def test_only_owner_events_older_than_a_day_expire(to, age):
     moment = datetime(2026, 12, 6, 12, tzinfo=UTC)
     payload = {"to": to, "accepted_at": (moment - age).isoformat()}
     assert outbox.expired(payload, moment) == (to == "owner" and age > timedelta(hours=24))
+
+
+# --- review of 632d26d: a round never stops mid-send, a poison row fails alone --------------
+
+
+class SlowBot(FakeBot):
+    """Each send takes `delay` seconds of the `SendClock`, as a slow Telegram does."""
+
+    def __init__(self, clock, delay):
+        super().__init__()
+        self.clock, self.delay = clock, delay
+
+    async def send_message(self, chat_id, text, **kwargs):
+        self.clock.spend(self.delay)
+        await super().send_message(chat_id, text, **kwargs)
+
+
+async def test_a_round_claims_only_what_fits_its_budget_and_leaves_nothing_sending(
+    shop, monkeypatch
+):
+    from .installation import SendClock
+
+    ctx, port = shop
+    clock = SendClock(monkeypatch, outbox)
+    ctx.bot = SlowBot(clock, 0.09)
+    for n in range(6):
+        await port.to_owner(SCOPE, EVENT, f"example-slow-{n}")
+    # Three send timeouts of 0.1 s fit a budget of 0.35 s: three are claimed; after them
+    # 0.08 s is left, less than one timeout, so the rest stay queued and untouched.
+    assert await port.deliver_due(deadline=clock.now + 0.35, send_timeout=0.1) == 3
+    states = sorted(row.state for row in rows(ctx))
+    assert states == ["queued"] * 3 + ["sent"] * 3
+    assert all(row.attempts == 0 for row in rows(ctx) if row.state == "queued")
+
+
+async def test_a_send_that_would_pass_the_deadline_is_released_not_left_leased(shop, monkeypatch):
+    from .installation import SendClock
+
+    ctx, port = shop
+    clock = SendClock(monkeypatch, outbox)
+    ctx.bot = SlowBot(clock, 0.26)  # slower than the slots assumed
+    for n in range(3):
+        await port.to_owner(SCOPE, EVENT, f"example-late-{n}")
+    assert await port.deliver_due(deadline=clock.now + 0.35, send_timeout=0.1) == 1
+    assert sorted(row.state for row in rows(ctx)) == ["queued", "queued", "sent"]
+    queued = [row for row in rows(ctx) if row.state == "queued"]
+    assert all(row.available_at <= ctx.clock.now() and row.attempts == 0 for row in queued)
+
+
+async def test_a_row_that_cannot_be_sent_fails_alone_and_the_others_go(shop, monkeypatch, caplog):
+    ctx, port = shop
+    c = customer(ctx)
+    poison = Outgoing(text="Example VPN", buttons=((Button(text="x", callback_data="a:poison"),),))
+    await port.to_customer(SCOPE, c, poison, "example-poison")
+    await port.to_customer(SCOPE, c, MESSAGE, "example-fine")
+    real = ctx.bot.send_message
+
+    async def send(chat_id, text, **kwargs):
+        markup = kwargs.get("reply_markup")
+        if markup and markup.inline_keyboard[0][0].callback_data == "a:poison":
+            raise ValueError("cannot build this message")
+        await real(chat_id, text, **kwargs)
+
+    monkeypatch.setattr(ctx.bot, "send_message", send)
+    caplog.set_level("ERROR")
+    assert await port.deliver_due() == 1
+    assert [text for _, text, _ in ctx.bot.sent] == [MESSAGE.text]
+    [bad] = [row for row in rows(ctx) if row.state != "sent"]
+    assert (bad.state, bad.attempts) == ("queued", 1)
+    assert any("error_type=ValueError" in r.getMessage() for r in caplog.records)
+    assert not any("cannot build" in r.getMessage() for r in caplog.records)
+    ctx.clock.advance(jobs.GIVE_UP_AFTER + timedelta(minutes=1))
+    assert await port.deliver_due() == 0
+    [bad] = [row for row in rows(ctx) if row.state != "sent"]
+    assert bad.state == "failed"
+    with ctx.db.transaction() as session:
+        assert jobs.stored_record(session, "delivery", "outbox:" + bad.id) is not None

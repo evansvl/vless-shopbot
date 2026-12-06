@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import html
 import logging
+import time
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -68,8 +69,14 @@ class DeviceAlerts:
     def __init__(self, console: Any, commerce: Any, bot: Any, owner: object):
         self.console, self.commerce, self.bot, self.owner = console, commerce, bot, owner
 
-    async def deliver(self, limit: int = 10) -> int:
-        """Sends up to `limit` alerts; stops at the first failure, as the old bot did."""
+    async def deliver(
+        self, limit: int = 10, *, deadline: float | None = None, send_timeout: float = SEND_TIMEOUT
+    ) -> int:
+        """Sends up to `limit` alerts; stops at the first failure, as the old bot did.
+
+        With a `deadline` (`time.monotonic()`), an alert is claimed only while one send timeout
+        is left, so a round never leaves one `in_flight` (its outcome would become unknown).
+        """
         from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 
         owner = str(self.owner or "")
@@ -82,6 +89,8 @@ class DeviceAlerts:
         for item in pending.get("items", []):
             if str(item.get("target_id")) != owner:
                 continue
+            if deadline is not None and deadline - time.monotonic() < send_timeout:
+                break
             item = await asyncio.to_thread(self.console.claim_owner_alert, actor, item["id"])
             if item is None:
                 continue
@@ -90,7 +99,7 @@ class DeviceAlerts:
                     int(owner),
                     alert_text(item["payload"]),
                     parse_mode="HTML",
-                    request_timeout=SEND_TIMEOUT,
+                    request_timeout=send_timeout,
                 )
             except Exception as error:  # noqa: BLE001 -- record the outcome, never resend blindly
                 state, retry_after = "review", None

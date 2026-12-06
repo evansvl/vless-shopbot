@@ -276,8 +276,15 @@ class StandaloneOutbox:
 
     # Sender
 
-    async def deliver_due(self, limit: int = 20) -> int:
-        """Sends due messages through `ctx.bot`; returns how many Telegram accepted."""
+    async def deliver_due(
+        self, limit: int = 20, *, deadline: float | None = None, send_timeout: float = SEND_TIMEOUT
+    ) -> int:
+        """Sends due messages through `ctx.bot`; returns how many Telegram accepted.
+
+        With a `deadline` (`time.monotonic()`), a round never runs past it and never leaves a
+        message leased (row 3.7): it claims only as many rows as there are send timeouts left,
+        claims again while time remains, and releases a claimed row it has no time to send.
+        """
         bot = self.ctx.bot
         if bot is None:
             return 0
@@ -288,24 +295,51 @@ class StandaloneOutbox:
         token_digest = digest(str(getattr(bot, "token", "")))
         if not await self._sending_allowed(bot, token_digest):
             return 0
-        with temporary_errors():
-            claims = await self.ctx.run(self._claim, limit, owner)
-        sent, unauthorized = 0, False
-        for claim in claims:
-            if claim.chat_id is None:
-                outcome = _Outcome(QUEUED, "owner_chat_missing", NO_OWNER_DELAY)
-            elif unauthorized:
-                outcome = _Outcome(QUEUED, "telegram_auth_failed", timedelta())
-            else:
-                outcome = await self._send(bot, claim.chat_id, claim.message)
-                if outcome.error == "telegram_auth_failed":
-                    unauthorized = True
-                    with temporary_errors():
-                        await self.ctx.run(self._pause, token_digest)
-            sent += outcome.state == SENT
+
+        def slots() -> int:
+            if deadline is None:
+                return limit
+            return int(max(0.0, deadline - time.monotonic()) // send_timeout)
+
+        sent, unauthorized, left = 0, False, limit
+        while left > 0 and not unauthorized and (batch := min(left, slots())) > 0:
             with temporary_errors():
-                await self.ctx.run(self._finish, claim, outcome)
+                claims = await self.ctx.run(self._claim, batch, owner)
+            left -= batch
+            for claim in claims:
+                if claim.chat_id is None:
+                    outcome = _Outcome(QUEUED, "owner_chat_missing", NO_OWNER_DELAY)
+                elif unauthorized:
+                    outcome = _Outcome(QUEUED, "telegram_auth_failed", timedelta())
+                elif slots() < 1:
+                    # No time for one more send: back to the queue, not leased for `LEASE`.
+                    with temporary_errors():
+                        await self.ctx.run(self._release, claim)
+                    continue
+                else:
+                    outcome = await self._attempt(bot, claim, send_timeout)
+                    if outcome.error == "telegram_auth_failed":
+                        unauthorized = True
+                        with temporary_errors():
+                            await self.ctx.run(self._pause, token_digest)
+                sent += outcome.state == SENT
+                with temporary_errors():
+                    await self.ctx.run(self._finish, claim, outcome)
+            if len(claims) < batch:
+                break
         return sent
+
+    async def _attempt(self, bot: Bot, claim: _Claim, send_timeout: float) -> _Outcome:
+        """One send; an error that is not Telegram's fails this row alone (row 3.7).
+
+        Such a row (a message aiogram cannot build, a bug) counts as a failed attempt, so it ends
+        `failed` with a record after `GIVE_UP_AFTER`; only the error type is logged.
+        """
+        try:
+            return await self._send(bot, claim.chat_id, claim.message, send_timeout)
+        except Exception as error:  # noqa: BLE001 -- one poison row must not stop the round
+            log.error("operation=outbox_send result=error error_type=%s", type(error).__name__)
+            return _Outcome(QUEUED, "send_error", counts=True)
 
     # Pause while Telegram refuses the token
 
@@ -453,7 +487,9 @@ class StandaloneOutbox:
                 _record_expired(session, stale, moment)
         return claims
 
-    async def _send(self, bot: Bot, chat_id: int, message: Outgoing) -> _Outcome:
+    async def _send(
+        self, bot: Bot, chat_id: int, message: Outgoing, send_timeout: float = SEND_TIMEOUT
+    ) -> _Outcome:
         """The outcome of one attempt to send."""
         from aiogram.exceptions import (
             TelegramAPIError,
@@ -498,7 +534,7 @@ class StandaloneOutbox:
                 parse_mode="HTML",
                 reply_markup=markup,
                 link_preview_options=LinkPreviewOptions(is_disabled=message.disable_preview),
-                request_timeout=SEND_TIMEOUT,
+                request_timeout=send_timeout,
             )
         except TelegramRetryAfter as error:
             return _Outcome(QUEUED, "telegram_rate_limited", timedelta(seconds=error.retry_after))
@@ -535,6 +571,15 @@ class StandaloneOutbox:
             elif state == BLOCKED:
                 self._block(session, row, claim)
             _support_delivery(session, row, moment)
+
+    def _release(self, claim: _Claim) -> None:
+        """A claimed row the round had no time to send: due again now, no attempt counted."""
+        with self.ctx.transaction() as session:
+            row = session.scalar(select(Job).where(Job.id == claim.id).with_for_update())
+            if row is None or row.state != SENDING or row.payload.get("lease") != claim.lease:
+                return
+            row.payload = {k: v for k, v in row.payload.items() if k != "lease"}
+            row.state, row.available_at = QUEUED, self.ctx.clock.now()
 
     @staticmethod
     def _block(session: Session, row: Job, claim: _Claim) -> None:

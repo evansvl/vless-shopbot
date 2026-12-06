@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ from vless_shopbot_core.models import ShopScope
 
 from . import backends_of, build_backends
 from .context import StandaloneContext
+from .outbox import SEND_TIMEOUT
 
 if TYPE_CHECKING:
     from aiogram import Bot, Dispatcher, Router
@@ -61,8 +63,12 @@ __all__ = [
 
 DELIVERY_INTERVAL = 5
 """Seconds between rounds of the delivery task: outbox rows and device alerts (row 3.7)."""
+DELIVERY_BUDGET = 45
+"""Seconds one round plans for: it sends only while one send timeout is left (row 3.7)."""
+ALERTS_SHARE = 1 / 3
+"""Part of the budget device alerts get first; the outbox takes the rest, unused time included."""
 DELIVERY_TIMEOUT = 60
-"""Seconds one round may take; a hung round is cut and the next one starts."""
+"""A backstop past the budget for a round that hangs outside a send (the database)."""
 OUTBOX_PER_ROUND, ALERTS_PER_ROUND = 20, 10
 
 FLAG_ENV = "SHOPBOT_CORE_APP"
@@ -302,15 +308,37 @@ def application_for(
 
 
 class Delivery:
-    """One round of the delivery task: due outbox rows, then the owner's device alerts."""
+    """One round of the delivery task: the owner's device alerts, then due outbox rows.
 
-    def __init__(self, outbox: Any, alerts: Any = None):
+    A round has a budget and never stops mid-send: each sender claims only what fits the time
+    left. Alerts go first, within their share of the budget: they are few, they are about the
+    owner's security, and a backlog of customer messages must not hold them back; the share
+    caps them, so a backlog of alerts never takes the outbox's time.
+    """
+
+    def __init__(
+        self,
+        outbox: Any,
+        alerts: Any = None,
+        *,
+        budget: float = DELIVERY_BUDGET,
+        send_timeout: float = SEND_TIMEOUT,
+        alerts_share: float = ALERTS_SHARE,
+    ):
         self.outbox, self.alerts = outbox, alerts
+        self.budget, self.send_timeout, self.alerts_share = budget, send_timeout, alerts_share
 
     async def round(self) -> int:
-        sent = await self.outbox.deliver_due(OUTBOX_PER_ROUND)
+        start = time.monotonic()
+        sent = 0
         if self.alerts is not None:
-            sent += await self.alerts.deliver(ALERTS_PER_ROUND)
+            share = max(self.send_timeout, self.budget * self.alerts_share)
+            sent += await self.alerts.deliver(
+                ALERTS_PER_ROUND, deadline=start + share, send_timeout=self.send_timeout
+            )
+        sent += await self.outbox.deliver_due(
+            OUTBOX_PER_ROUND, deadline=start + self.budget, send_timeout=self.send_timeout
+        )
         return sent
 
 

@@ -695,6 +695,9 @@ async def test_the_delivery_constants_are_the_designed_ones():
     from shop_bot.standalone import compose as compose_module
 
     assert (compose_module.DELIVERY_INTERVAL, compose_module.DELIVERY_TIMEOUT) == (5, 60)
+    # The budget leaves the backstop one send timeout and some database time (review of 632d26d).
+    assert (compose_module.DELIVERY_BUDGET, compose_module.ALERTS_SHARE) == (45, 1 / 3)
+    assert compose_module.DELIVERY_BUDGET + compose_module.SEND_TIMEOUT < 60
     assert (compose_module.OUTBOX_PER_ROUND, compose_module.ALERTS_PER_ROUND) == (20, 10)
 
 
@@ -848,3 +851,116 @@ def test_the_start_refuses_admin_ids_without_commas(monkeypatch):
     monkeypatch.setattr(port_settings, "get_setting", lambda key: values.get(key))
     with pytest.raises(ValueError, match="separated by commas"):
         port_settings.website_settings("example-instance", SimpleNamespace())
+
+
+# --- review of 632d26d: the round shares its budget, alerts are not starved -----------------
+
+
+async def test_a_slow_telegram_round_leaves_nothing_sending_and_alerts_still_go(
+    running_installation, monkeypatch
+):
+    from sqlalchemy import select
+
+    from shop_bot.standalone import compose as compose_module
+    from shop_bot.standalone import outbox as outbox_module
+    from shop_bot.standalone.compose import Delivery
+    from shop_bot.standalone.outbox import KIND, StandaloneOutbox
+    from shop_bot.standalone.settings import make as settings_make
+    from shop_bot.standalone.telegram_admin import alerts as alerts_module
+    from shop_bot.standalone.telegram_admin.alerts import DeviceAlerts
+    from sunrise_infrastructure.db import Job
+
+    from .installation import SendClock
+
+    runtime = running_installation
+    clock = SendClock(monkeypatch, compose_module, outbox_module, alerts_module)
+
+    class Slow(_Sender):
+        token = CONTROLLER_TOKEN
+
+        async def send_message(self, chat_id, text, **kwargs):
+            clock.spend(0.15)
+            await super().send_message(chat_id, text, **kwargs)
+
+        async def get_me(self):
+            return None
+
+    bot = Slow()
+    alert_ids = [_device_alert(runtime)[0] for _ in range(3)]
+    for n in range(12):  # more than the budget can send: 12 sends of 0.15 s are 1.8 s
+        await _queue_owner_event(runtime, f"example-slow-{n}")
+    ctx = context_for(runtime, Bot(CONTROLLER_TOKEN, session=FakeSession()), {})
+    ctx.bot = bot
+    ctx.ports["settings"], _ = settings_make(ctx)
+    alerts = DeviceAlerts(runtime.console, runtime.commerce, bot, runtime.settings.owner_id)
+    delivery = Delivery(
+        StandaloneOutbox(ctx), alerts, budget=1.6, send_timeout=0.3, alerts_share=0.25
+    )
+
+    started = clock.now
+    sent = await delivery.round()
+    assert clock.now - started <= 1.6
+    with runtime.db.transaction() as session:
+        states = list(session.scalars(select(Job.state).where(Job.kind == KIND)))
+    # One alert and eight messages: 1.45 s left after the alert, eight sends leave 0.25 s.
+    assert "sending" not in states and sent == 9 and states.count("queued") == 4
+    # Alerts go first, within their slice (0.4 s: one send timeout of 0.3 s), whatever the backlog;
+    # the ones that do not fit are not claimed and wait for the next round.
+    assert sorted(_job_state(runtime, job_id) for job_id in alert_ids) == [
+        "done",
+        "pending",
+        "pending",
+    ]
+
+
+async def test_without_the_flag_device_alerts_are_sent_once_by_the_old_bot(
+    running_installation, monkeypatch
+):
+    """Review of 632d26d: the new task never sends device alerts with the flag off."""
+    import asyncio
+
+    from aiogram.client.session.aiohttp import AiohttpSession
+
+    from shop_bot.standalone import compose as compose_module
+    from shop_bot.standalone.telegram_admin.alerts import DeviceAlerts
+
+    monkeypatch.setenv(FLAG_ENV, "0")
+    monkeypatch.setattr(compose_module, "DELIVERY_INTERVAL", 0.01)
+    new_task = []
+    real_deliver = DeviceAlerts.deliver
+
+    async def deliver(self, *args, **kwargs):
+        new_task.append(1)
+        return await real_deliver(self, *args, **kwargs)
+
+    monkeypatch.setattr(DeviceAlerts, "deliver", deliver)
+    sent = []
+
+    async def answer(self, bot, method, timeout=None):
+        name = type(method).__name__
+        if name == "GetMe":
+            from aiogram.types import User
+
+            return User(id=700001, is_bot=True, first_name="Example VPN")
+        if name != "SendMessage":
+            return await _no_network(self, bot, method, timeout)
+        sent.append(method.text)
+        return Message.model_validate(
+            {"message_id": 1, "date": 1791384304, "chat": {"id": 101, "type": "private"}},
+            context={"bot": bot},
+        )
+
+    monkeypatch.setattr(AiohttpSession, "make_request", answer)
+    job_id, _ = _device_alert(running_installation)
+    controller = await _start_shop_bot()
+    try:
+        for _ in range(300):
+            if _job_state(running_installation, job_id) == "done":
+                break
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.2)  # several rounds of the delivery task
+        assert _job_state(running_installation, job_id) == "done"
+        assert sum("Устройство отвязано" in text for text in sent) == 1
+        assert new_task == []
+    finally:
+        await controller.close()

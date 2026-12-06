@@ -71,3 +71,23 @@ def running_installation(standalone_database, monkeypatch, payment_credentials):
 
 async def no_network(self, bot, method, timeout=None):
     raise AssertionError(f"unexpected Telegram call {type(method).__name__}")
+
+
+class SendClock:
+    """`time.monotonic` of the delivery modules that moves only when a fake send takes time.
+
+    The round budget is then exact arithmetic, whatever the load of the machine (review of
+    632d26d). The asyncio loop keeps the real clock: only the modules' `time` is replaced.
+    """
+
+    def __init__(self, monkeypatch, *modules):
+        import time
+        from types import SimpleNamespace
+
+        self.now = 1000.0
+        fake = SimpleNamespace(monotonic=lambda: self.now, time_ns=time.time_ns, time=time.time)
+        for module in modules:
+            monkeypatch.setattr(module, "time", fake)
+
+    def spend(self, seconds: float) -> None:
+        self.now += seconds
