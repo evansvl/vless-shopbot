@@ -1,3 +1,4 @@
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -5,6 +6,19 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def process_env() -> dict[str, str]:
+    """The environment as `Settings` reads it: the process environment over `.env`.
+
+    Standalone settings read their env overrides from here, so `ADMIN_TELEGRAM_ID` in `.env`
+    means the same to the admin checks as to the owner snapshot (`get_setting`).
+    """
+    from dotenv import dotenv_values
+
+    path = Path(Settings.model_config.get("env_file") or ".env")
+    values = dotenv_values(path) if path.is_file() else {}
+    return {**{k: v for k, v in values.items() if v is not None}, **os.environ}
 
 
 class Settings(BaseSettings):

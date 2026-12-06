@@ -15,6 +15,7 @@ from shop_bot.db.settings import (
     get_setting,
     update_settings,
 )
+from vless_shopbot_core.settings.validators import ADMIN_IDS_MESSAGE, admin_id_items
 
 SECRET_KEYS = {
     "telegram_bot_token",
@@ -140,6 +141,9 @@ def save_settings(form):
     for key in BOOLEAN_KEYS:
         if key in form:
             values[key] = "true" if form.getlist(key)[-1] == "true" else "false"
+    if values.get("admin_telegram_id") and admin_id_items(values["admin_telegram_id"])[1]:
+        # The rule of the bot's start and of the settings schema (row 3.7).
+        raise ServiceError(ADMIN_IDS_MESSAGE)
     try:
         if "remnawave_subscription_hosts" in values:
             hosts = [
@@ -195,10 +199,9 @@ def save_settings(form):
                 raise ValueError
         if "trial_duration_days" in values:
             int(values["trial_duration_days"])
-        for key in ("admin_telegram_id", "support_group_id"):
-            if values.get(key):
-                for number in values[key].split(","):
-                    int(number.strip())
+        if values.get("support_group_id"):
+            for number in values["support_group_id"].split(","):
+                int(number.strip())
         for key in (
             "remnawave_base_url",
             "terms_url",

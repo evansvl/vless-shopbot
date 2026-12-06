@@ -360,8 +360,8 @@ async def test_invalid_env_value_points_to_env_and_does_not_block_its_group(ctx)
     ("stored", "env", "expected"),
     [
         ("101", {}, ("101",)),
-        ("101, 102 101", {}, ("101", "102")),
-        ("101", {"ADMIN_TELEGRAM_ID": "103 104"}, ("103", "104")),
+        ("101, 102, 101", {}, ("101", "102")),
+        ("101", {"ADMIN_TELEGRAM_ID": "103,104"}, ("103", "104")),
         ("101,102", {"ADMIN_TELEGRAM_ID": "not-an-id"}, ()),
         ("not-an-id", {}, ()),
         (None, {}, ()),
@@ -404,3 +404,16 @@ async def test_the_live_channel_is_read_per_revision_and_an_outage_is_temporary(
     monkeypatch.setattr(standalone, "_snapshot_in", outage)
     with pytest.raises(TemporaryFailure):
         await channel()
+
+
+async def test_the_sync_admin_list_drops_bad_items_and_keeps_the_rest(ctx, caplog) -> None:
+    """Review of 9223f0c: per item, as before; the settings screen refuses the whole value."""
+    _put(ctx, {"site:admin_telegram_id": {"value": "101, abc, -5, 102"}})
+    caplog.set_level("WARNING")
+    assert standalone.current_admin_ids(ctx.db, {}) == ("101", "102")
+    [line] = [r.getMessage() for r in caplog.records if "admin_ids" in r.getMessage()]
+    assert line == "operation=admin_ids result=dropped count=2"
+    source, _ = standalone.make(replace(ctx, env={}))
+    install, warnings = await source.install()
+    assert install.telegram.admin_ids == []
+    assert [w.path for w in warnings] == ["install.telegram.admin_ids"]

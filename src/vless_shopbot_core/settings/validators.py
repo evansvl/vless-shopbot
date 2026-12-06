@@ -260,6 +260,44 @@ def _telegram_id(value: int) -> int:
 
 TelegramId = Annotated[int, AfterValidator(_telegram_id)]
 
+_TELEGRAM_ID = re.compile(r"[1-9][0-9]{0,18}")
+ADMIN_IDS_MESSAGE = (
+    "Укажите Telegram ID администраторов числами больше нуля через запятую, "
+    "например 123456789, 987654321."
+)
+
+
+def admin_id_items(value: object) -> tuple[tuple[int, ...], int]:
+    """The valid admin IDs of a value, in order and without repeats, and how many items failed.
+
+    The one rule (row 3.7): items are separated by commas, each a positive number below 2**63.
+    The settings screen and the start refuse a value with a bad item; the live admin check
+    keeps the valid ones, as the old bot did.
+    """
+    items = value if isinstance(value, (list, tuple)) else str(value or "").split(",")
+    valid: list[int] = []
+    bad = 0
+    for item in items:
+        text = str(item).strip()
+        if not text:
+            continue
+        if _TELEGRAM_ID.fullmatch(text) and int(text) < 2**63:
+            if int(text) not in valid:
+                valid.append(int(text))
+        else:
+            bad += 1
+    return tuple(valid), bad
+
+
+def admin_ids_list(value: object) -> object:
+    """Form or env input of the admin IDs: a list, or a refusal naming the rule."""
+    if isinstance(value, (str, list, tuple)):
+        valid, bad = admin_id_items(value)
+        if bad:
+            raise fail("admin_ids", ADMIN_IDS_MESSAGE)
+        return list(valid)
+    return value
+
 
 def _hostname(value: str) -> str:
     value = value.strip().lower()

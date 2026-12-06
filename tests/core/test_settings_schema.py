@@ -442,7 +442,7 @@ def test_withdrawal_minimum_limits(kop, valid):
 def test_install_values_are_parsed():
     install = InstallSettings.model_validate(
         {
-            "telegram": {"bot_code": "k7m2x9", "token": TOKEN, "admin_ids": "123456789, 42 42"},
+            "telegram": {"bot_code": "k7m2x9", "token": TOKEN, "admin_ids": "123456789, 42, 42"},
             "panel": {
                 "url": "http://remnawave:3000",
                 "token": "panel-token",
@@ -469,8 +469,10 @@ def test_install_values_are_parsed():
         ({"telegram": {"token": "123:short"}}, "telegram.token", "secret_format"),
         ({"telegram": {"bot_code": "ABCDEF"}}, "telegram.bot_code", "bot_code"),
         ({"telegram": {"bot_code": "aeiou1"}}, "telegram.bot_code", "bot_code"),
-        ({"telegram": {"admin_ids": "0"}}, "telegram.admin_ids.0", "telegram_id"),
-        ({"telegram": {"admin_ids": "1, x"}}, "telegram.admin_ids.1", "int_parsing"),
+        # One rule with the start (review of 9223f0c): commas only, the whole value refused.
+        ({"telegram": {"admin_ids": "0"}}, "telegram.admin_ids", "admin_ids"),
+        ({"telegram": {"admin_ids": "1, x"}}, "telegram.admin_ids", "admin_ids"),
+        ({"telegram": {"admin_ids": [0]}}, "telegram.admin_ids", "admin_ids"),
         ({"telegram": {"updates": "push"}}, "telegram.updates", "literal_error"),
         ({"panel": {"url": "panel.example"}}, "panel.url", "url"),
         ({"panel": {"token": "токен"}}, "panel.token", "secret_chars"),
@@ -600,3 +602,27 @@ def test_the_name_survives_any_spelling_of_the_link(name, host, upper, tail):
 
     prefix = f"https://{host}/"
     assert tme_channel((prefix.upper() if upper else prefix) + name + tail) == name
+
+
+# Admin IDs: commas only, each a positive number (review of 9223f0c, row 3.7)
+
+
+@pytest.mark.parametrize("value", ["101 102", "101, -5", "101, 0", "101;102", "101, abc"])
+def test_admin_ids_need_positive_numbers_separated_by_commas(value):
+    error = only_error(InstallSettings, {"telegram": {"admin_ids": value}})
+    assert error.path == "telegram.admin_ids"
+    assert "через запятую" in error.message and value not in error.message
+
+
+@pytest.mark.parametrize("value", ["101, 102", "101,102,101", [101, 102], " 101 , 102 "])
+def test_admin_ids_with_commas_are_read(value):
+    install = InstallSettings.model_validate({"telegram": {"admin_ids": value}})
+    assert install.telegram.admin_ids == [101, 102]
+
+
+def test_admin_id_items_keep_the_valid_ones_and_count_the_rest():
+    from vless_shopbot_core.settings.validators import admin_id_items
+
+    assert admin_id_items("101, abc, -5, 0, 102, 101, 1 2") == ((101, 102), 4)
+    assert admin_id_items("") == ((), 0)
+    assert admin_id_items(f"{2**63}") == ((), 1)

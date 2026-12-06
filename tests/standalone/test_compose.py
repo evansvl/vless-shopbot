@@ -813,3 +813,38 @@ async def test_a_channel_link_with_a_query_or_capitals_lets_members_in(
         assert sent and not any("Подписка на канал" in text for text in sent)
     finally:
         await controller.close()
+
+
+def test_without_a_database_nobody_is_an_admin():
+    """Review of 9223f0c: deny by default, never the start snapshot."""
+    from shop_bot.port.context import current
+    from shop_bot.port.settings import RuntimeSettings
+
+    assert current() is None
+    snapshot = SimpleNamespace(admin_telegram_allowlist=("101",), owner_id="101")
+    assert RuntimeSettings.current_admin_ids(snapshot) == ()
+
+
+def test_the_admin_list_reads_the_env_file_like_the_owner(
+    running_installation, monkeypatch, tmp_path
+):
+    """Review of 9223f0c: one env source, `.env` included, as `get_setting` reads it."""
+    from sunrise_infrastructure.staff_permissions import telegram_admin_ids
+
+    monkeypatch.delenv("ADMIN_TELEGRAM_ID", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("ADMIN_TELEGRAM_ID=103\n")
+    assert running_installation.settings.current_admin_ids() == ("103",)
+    assert telegram_admin_ids(running_installation.settings) == {103}
+    monkeypatch.setenv("ADMIN_TELEGRAM_ID", "104")  # the process env wins, as in `Settings`
+    assert running_installation.settings.current_admin_ids() == ("104",)
+
+
+def test_the_start_refuses_admin_ids_without_commas(monkeypatch):
+    """Review of 9223f0c: the snapshot and the schema follow one rule, with a clear error."""
+    from shop_bot.port import settings as port_settings
+
+    values = {"admin_telegram_id": "101 102", "telegram_bot_token": CONTROLLER_TOKEN}
+    monkeypatch.setattr(port_settings, "get_setting", lambda key: values.get(key))
+    with pytest.raises(ValueError, match="separated by commas"):
+        port_settings.website_settings("example-instance", SimpleNamespace())

@@ -32,7 +32,6 @@ import hashlib
 import html
 import json
 import logging
-import os
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
@@ -60,7 +59,7 @@ from vless_shopbot_core.settings import (
 )
 from vless_shopbot_core.settings.meta import Leaf, leaf_map
 from vless_shopbot_core.settings.validation import nest
-from vless_shopbot_core.settings.validators import tme_channel
+from vless_shopbot_core.settings.validators import admin_id_items, tme_channel
 from vless_shopbot_core.texts import OLD_SETTING_KEYS, html_escape
 
 from .context import StandaloneContext
@@ -622,22 +621,34 @@ def live_channel(db: Any) -> Callable[[], Awaitable[str | None]]:
 
 
 def current_admin_ids(db: Any, env: Mapping[str, str] | None = None) -> tuple[str, ...]:
-    """`install.telegram.admin_ids` read now, synchronously, as `StandaloneSettings.install()`
-    reads it: `ADMIN_TELEGRAM_ID` wins, the schema splits, checks and dedupes (row 3.7).
+    """`install.telegram.admin_ids` read now, synchronously (row 3.7).
 
-    The old bot's admin checks (`telegram_admin_ids`, `authorize_admin`) read this, so a removed
-    ID loses access on its next update and env means the same as on the settings screen.
+    `ADMIN_TELEGRAM_ID` wins over the stored value; `env` defaults to `process_env()`, the
+    process environment over `.env`, the source the owner snapshot is read from. Items are
+    checked one by one (`admin_id_items`): a bad item is dropped with a warning that names no
+    value, the valid ones stay, as in the old bot. The old bot's checks (`telegram_admin_ids`,
+    `authorize_admin`) and the core bot's `IsAdmin` read this, so a removed ID loses access on
+    its next update.
     """
+    from shop_bot.core.config import process_env
     from sunrise_infrastructure.db import active_transaction
 
-    current = active_transaction.get()
-    if current is not None and current[0] is db:
-        snapshot = _snapshot_in(current[1], db)
+    env = process_env() if env is None else env
+    override = (env.get("ADMIN_TELEGRAM_ID") or "").strip()
+    if override:
+        value: object = override
     else:
-        with db.transaction() as session:
-            snapshot = _snapshot_in(session, db)
-    install = _install_state(os.environ if env is None else env, snapshot)[0]
-    return tuple(str(value) for value in install.telegram.admin_ids)
+        current = active_transaction.get()
+        if current is not None and current[0] is db:
+            snapshot = _snapshot_in(current[1], db)
+        else:
+            with db.transaction() as session:
+                snapshot = _snapshot_in(session, db)
+        value = snapshot.raw(INSTALL).get("telegram.admin_ids")
+    valid, bad = admin_id_items(value)
+    if bad:
+        log.warning("operation=admin_ids result=dropped count=%d", bad)
+    return tuple(str(item) for item in valid)
 
 
 def stored_install_settings(ctx: StandaloneContext) -> InstallSettings:

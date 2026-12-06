@@ -40,6 +40,7 @@ from .validators import (
     TextKey,
     Timezone,
     WebhookSecret,
+    admin_ids_list,
     blank_to_none,
     decimal_input,
     decimal_range,
@@ -601,7 +602,7 @@ class TelegramInstall(_Group):
         ),
     )
     admin_ids: Annotated[
-        list[TelegramId], BeforeValidator(split_words), AfterValidator(_admin_ids)
+        list[TelegramId], BeforeValidator(admin_ids_list), AfterValidator(_admin_ids)
     ] = Field(
         default_factory=list,
         json_schema_extra=_install(

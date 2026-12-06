@@ -8,6 +8,7 @@ opens the main menu. Only private chats count. The same reading answers the core
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -22,11 +23,14 @@ AdminIds = Callable[[], Awaitable[frozenset[int]]]
 
 
 def admin_ids(sctx: StandaloneContext) -> AdminIds:
-    """The admin list as `StandaloneSettings.install()` reads it now, env included."""
+    """The admin list read now by `current_admin_ids`, the one reader of the installation."""
+    from ..jobs import temporary_errors
+    from ..settings import current_admin_ids
 
     async def read() -> frozenset[int]:
-        install, _ = await sctx.port("settings").install()
-        return frozenset(install.telegram.admin_ids)
+        with temporary_errors():
+            ids = await asyncio.to_thread(current_admin_ids, sctx.db, sctx.env)
+        return frozenset(int(value) for value in ids)
 
     return read
 

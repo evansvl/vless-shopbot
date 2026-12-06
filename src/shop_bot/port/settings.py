@@ -13,7 +13,7 @@ from shop_bot.port.stores import StoreSettings
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.settings import PRODUCTION_CAPABILITIES
 from sunrise_infrastructure.settings import Settings as CustomerSettings
-from vless_shopbot_core.settings.validators import tme_channel
+from vless_shopbot_core.settings.validators import admin_id_items, tme_channel
 
 
 class RuntimeSettings(CustomerSettings):
@@ -25,7 +25,10 @@ class RuntimeSettings(CustomerSettings):
     force_channel: bool = False
 
     def current_admin_ids(self):
-        """The admin list read now, env included, as the settings screen reads it (row 3.7)."""
+        """The admin list read now, `.env` and env included (row 3.7).
+
+        Without a bound database nobody is an admin: never the snapshot of the start.
+        """
         from shop_bot.port.context import current
         from shop_bot.standalone.settings import current_admin_ids
 
@@ -113,17 +116,17 @@ class ApplicationPolicy:
 
 def website_settings(instance_id, stores=None):
     core, stores = get_settings(), stores or StoreSettings()
-    admins = [
-        value.strip()
-        for value in (get_setting("admin_telegram_id") or "").split(",")
-        if value.strip()
-    ]
+    valid, bad = admin_id_items(get_setting("admin_telegram_id") or "")
+    admins = [str(value) for value in valid]
     token = get_setting("telegram_bot_token") or ""
+    if bad:
+        # The rule of the settings screen (row 3.7); the value itself is not logged.
+        raise ValueError(
+            "Invalid Telegram administrator IDs (ADMIN_TELEGRAM_ID or the website setting): "
+            "use positive numeric IDs separated by commas"
+        )
     if not admins or not token:
         raise ValueError("Configure Telegram token and administrator IDs in the website")
-    for value in admins:
-        if not value.isascii() or not value.isdecimal() or not 0 < int(value) < 2**63:
-            raise ValueError("Invalid Telegram administrator ID")
     username = (get_setting("telegram_bot_username") or "").lstrip("@")
     channel = get_setting("channel_url") or ""
     # The same rule as the core's channel gate and the session guard (row 3.7).
