@@ -332,11 +332,40 @@ def facts(runtime):
     return payments, len(rows), term
 
 
-async def due_jobs(runtime, controller):
-    """Runs the core jobs now, as the controller's loop would after their delay."""
+OPEN_JOBS = ("pending", "scheduled", "in_flight", "running")
+
+
+def set_aside_earlier_jobs(runtime):
+    """Every open job waits a day: an example of a property starts with only its own jobs.
+
+    Kept facts and provisioning of earlier examples share the database; the engine's job
+    runner and the core's would retry them all in every later example (re-audit of 70684b6).
+    """
+    later = now() + timedelta(days=1)
     with runtime.db.transaction() as session:
+        for job in session.scalars(select(Job).where(Job.state.in_(OPEN_JOBS))):
+            job.available_at = max(job.available_at, later)
+
+
+async def due_jobs(runtime, controller, order_id=None):
+    """Runs the core jobs now, as the controller's loop would after their delay.
+
+    With `order_id` only the jobs of that order and its account are made due; the jobs earlier
+    examples of a property kept in the shared database wait a day, so an example runs its own
+    jobs only (re-audit of 70684b6: they made each example grow to about 9 s).
+    """
+    with runtime.db.transaction() as session:
+        account = session.get(Order, order_id).account_id if order_id else None
         for job in session.scalars(select(Job).where(Job.state.in_(("pending", "scheduled")))):
-            job.available_at = min(job.available_at, now())
+            mine = (
+                order_id is None
+                or job.account_id == account
+                or (job.payload or {}).get("payment_id") == order_id
+            )
+            if mine:
+                job.available_at = min(job.available_at, now())
+            else:
+                job.available_at = max(job.available_at, now() + timedelta(days=1))
     await controller.applications["shop"].run_due_jobs()
 
 
@@ -536,6 +565,7 @@ async def test_any_order_of_deliveries_records_one_payment_or_keeps_the_fact(
     runtime, _, product = shop
     controller, telegram = core
     payer = next(_payers)
+    await asyncio.to_thread(set_aside_earlier_jobs, runtime)
     account_id = (await asyncio.to_thread(runtime.commerce.resolve_telegram, payer))["id"]
     order_id, stars = await asyncio.to_thread(
         old_order_of, runtime, account_id, product, kind, payer
@@ -556,10 +586,14 @@ async def test_any_order_of_deliveries_records_one_payment_or_keeps_the_fact(
             except Exception:
                 assert delta != 0, "the old path records the right amount"
         else:
-            await due_jobs(runtime, controller)
+            await due_jobs(runtime, controller, order_id)
     amount, currency, rows = recorded(runtime, order_id)
     after = term_of(runtime, account_id)
     charged = {"update", "dup_update", "old_scan"} & set(deliveries)
+    if delta == 0:
+        # The right amount keeps no fact and alerts nobody, however it arrived.
+        assert kept_facts(runtime, order_id) == [], deliveries
+        assert owner_alerts(runtime, charge) == [], deliveries
     if delta == 0 and charged:
         assert rows == [("telegram_stars", charge, amount, currency)], (deliveries, rows)
         upgraded = higher_product(runtime) if kind == "upgrade" else None
