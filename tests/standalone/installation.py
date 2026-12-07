@@ -41,10 +41,6 @@ def running_installation(standalone_database, monkeypatch, payment_credentials):
         "shop_bot.port.runtime.Redis.from_url", lambda *a, **k: fakeredis.FakeRedis(server=server)
     )
     monkeypatch.setattr(
-        "shop_bot.port.runtime.AsyncRedis.from_url",
-        lambda *a, **k: fakeredis.FakeAsyncRedis(server=server),
-    )
-    monkeypatch.setattr(
         "redis.asyncio.Redis.from_url", lambda *a, **k: fakeredis.FakeAsyncRedis(server=server)
     )
 

@@ -77,7 +77,8 @@ def fake_redis(monkeypatch):
         "shop_bot.port.runtime.Redis.from_url", lambda *a, **k: fakeredis.FakeRedis(server=server)
     )
     monkeypatch.setattr(
-        "shop_bot.port.runtime.AsyncRedis.from_url",
+        # The core bot's conversations (`compose.application_for`).
+        "redis.asyncio.Redis.from_url",
         lambda *a, **k: fakeredis.aioredis.FakeRedis(server=server),
     )
 
@@ -179,16 +180,21 @@ def test_theme_seed_adds_promo_and_faq_icons_without_overwriting_custom_values(c
     assert theme["styles"] == {"promo": "success"}
 
 
-async def test_real_main_and_admin_menus_use_shared_services(customer_runtime):
+async def test_core_main_and_admin_menus_survive_a_restart(customer_runtime):
+    """The menus of the bot the controller builds, ported from the old app (row 3.8, design
+    section 4). Custom emoji on buttons are not asserted: the core has none yet (Q4)."""
+    from shop_bot.standalone.compose import application_for
+
     runtime, session = customer_runtime, FakeSession()
-    application = runtime.application_for(Bot(TOKEN, session=session))
+    redis = fakeredis.aioredis.FakeRedis()
+    application = application_for(runtime, Bot(TOKEN, session=session), env={}, redis=redis)
     try:
-        await application.dispatcher.feed_update(application.bot, message_update())
+        await application.app.feed(application.ctx.bot, message_update())
         menu = next(call for call in reversed(session.calls) if getattr(call, "reply_markup", None))
         labels = [button.text for row in menu.reply_markup.inline_keyboard for button in row]
         for expected in (
             "Каталог",
-            "Подписки",
+            "Мои подписки (",
             "Профиль",
             "Бонусы",
             "Промокод",
@@ -201,50 +207,26 @@ async def test_real_main_and_admin_menus_use_shared_services(customer_runtime):
             for text in labels
             for label in ("История платежей", "Уведомления", "Новости серверов")
         ), labels
-        from shop_bot.bot.appearance import ICONS
-
-        assert (
-            next(
-                button
-                for row in menu.reply_markup.inline_keyboard
-                for button in row
-                if button.text == "Промокод"
-            ).icon_custom_emoji_id
-            == ICONS["bonus"]
-        )
-        assert (
-            next(
-                button
-                for row in menu.reply_markup.inline_keyboard
-                for button in row
-                if button.text == "FAQ"
-            ).icon_custom_emoji_id
-            == ICONS["help"]
-        )
-        assert any(
-            button.icon_custom_emoji_id
-            for row in menu.reply_markup.inline_keyboard
-            for button in row
-        )
-        await application.dispatcher.feed_update(
-            application.bot, callback_update(find_button(session, "Админ-панель"))
+        await application.app.feed(
+            application.ctx.bot,
+            callback_update(find_button(session, "Админ-панель")),
         )
         assert find_button(session, "Товары")
         assert find_button(session, "Статистика")
-        # Restart from persistent conversations; the same admin callback remains usable.
+        # A restart over the same Redis: the admin callback of the old screen still works.
         token = find_button(session, "Товары")
-        second = runtime.application_for(Bot(TOKEN, session=session))
+        before = len(session.calls)
+        second = application_for(runtime, Bot(TOKEN, session=session), env={}, redis=redis)
         try:
-            await second.dispatcher.feed_update(second.bot, callback_update(token))
+            await second.app.feed(second.ctx.bot, callback_update(token))
             assert any(
-                "товар" in (getattr(call, "text", "") or "").lower() for call in session.calls
-            )
+                "товар" in (getattr(call, "text", "") or "").lower()
+                for call in session.calls[before:]
+            ), session.calls[before:]
         finally:
-            await second.conversations.redis.aclose()
-            await second.bot.session.close()
+            await second.app.close()
     finally:
-        await application.conversations.redis.aclose()
-        await application.bot.session.close()
+        await application.app.close()
 
 
 class Panel:

@@ -57,7 +57,7 @@ class BotController:
     async def _serve_webhook(self, name, ready):
         bot = None
         control_bot = None
-        alerts = None
+        jobs = None
         delivery = None
         activity = ActivityMiddleware()
         stopping = asyncio.Event()
@@ -71,7 +71,7 @@ class BotController:
             from shop_bot.port.context import current
 
             runtime = current() if name == "shop" else None
-            # The core ShopApp behind SHOPBOT_CORE_APP, otherwise the old BotApplication.
+            # The core ShopApp; without the customer runtime the 2.x handlers below (row 8).
             application = compose.application_for(runtime, bot) if runtime else None
             if application:
                 self.applications[name] = application
@@ -85,23 +85,16 @@ class BotController:
             dp.callback_query.outer_middleware(activity)
             if application:
 
-                async def deliver_alerts():
-                    # The core bot also runs its due jobs here: a kept stars payment and the
-                    # payment checks (`StandaloneShop.run_due_jobs`); the old bot has none.
-                    run_jobs = getattr(application, "run_due_jobs", None)
+                async def run_core_jobs():
+                    # The due core jobs: a kept stars payment and the payment checks.
                     while True:
                         try:
-                            await application.deliver_owner_alerts()
+                            await application.run_due_jobs()
                         except Exception as error:
-                            log.error("operation=owner_alerts error_type=%s", type(error).__name__)
-                        if run_jobs is not None:
-                            try:
-                                await run_jobs()
-                            except Exception as error:
-                                log.error("operation=core_jobs error_type=%s", type(error).__name__)
+                            log.error("operation=core_jobs error_type=%s", type(error).__name__)
                         await asyncio.sleep(30)
 
-                alerts = asyncio.create_task(deliver_alerts(), name="owner-alerts")
+                jobs = asyncio.create_task(run_core_jobs(), name="core-jobs")
                 # Outbox rows and device alerts, every few seconds, never delaying the jobs above.
                 delivery = asyncio.create_task(
                     compose.delivery_loop(compose.delivery_for(runtime, bot, application)),
@@ -147,7 +140,7 @@ class BotController:
             self.bots.pop(name, None)
             self.control_bots.pop(name, None)
             application = self.applications.pop(name, None)
-            for task in (alerts, delivery):
+            for task in (jobs, delivery):
                 if task:
                     task.cancel()
                     await asyncio.gather(task, return_exceptions=True)

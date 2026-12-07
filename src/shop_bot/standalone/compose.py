@@ -1,11 +1,10 @@
 """Standalone build of the core `ShopApp` for the single bot of an installation (plan 3.4, row 3.1).
 
-The core bot is switched on by the environment variable `SHOPBOT_CORE_APP` (`1`, `true`, `yes`
-or `on`). It is off by default: then `application_for` returns exactly what
-`Runtime.application_for` returns, the old `BotApplication`, and nothing changes. Row 3.8 makes
-the core the default and removes the old path.
+The core bot is the only bot (row 3.8, owner question Q1 a): the old `BotApplication` path is
+gone. The environment variable `SHOPBOT_CORE_APP` is ignored; set to an off value it logs one
+fixed warning at start (`operation=startup warning=SHOPBOT_CORE_APP_ignored`).
 
-With the flag on the bot gets `ShopApp` over `build_backends(ctx)`: the ports of this
+The bot gets `ShopApp` over `build_backends(ctx)`: the ports of this
 installation, one `ShopScope` (`bot_id` "shop") and conversation state in Redis under
 `shopbot:<instance>:conversations:<telegram bot id>:...`. Keys of the old bot
 (`...:conversations:<user>`) are not read; they expire after their 900 seconds (plan 6.1).
@@ -55,7 +54,6 @@ __all__ = [
     "compose",
     "context_for",
     "conversation_storage",
-    "core_app_enabled",
     "delivery_for",
     "delivery_loop",
     "standalone_app",
@@ -72,14 +70,15 @@ DELIVERY_TIMEOUT = 60
 OUTBOX_PER_ROUND, ALERTS_PER_ROUND = 20, 10
 
 FLAG_ENV = "SHOPBOT_CORE_APP"
-"""Environment switch of the core bot; off by default until row 3.8."""
+"""The former switch of the core bot, ignored since row 3.8 (Q1 a): an off value only warns."""
 _ON = frozenset({"1", "true", "yes", "on"})
 
 
-def core_app_enabled(env: Mapping[str, str] | None = None) -> bool:
-    """Whether the running bot uses the core `ShopApp` instead of the old `BotApplication`."""
-    value = (os.environ if env is None else env).get(FLAG_ENV, "")
-    return value.strip().lower() in _ON
+def _warn_if_switched_off(env: Mapping[str, str] | None) -> None:
+    """One fixed line when the old switch asks for the removed app; the value is not logged."""
+    value = (os.environ if env is None else env).get(FLAG_ENV, "").strip().lower()
+    if value and value not in _ON:
+        log.warning("operation=startup warning=SHOPBOT_CORE_APP_ignored")
 
 
 @contextmanager
@@ -260,7 +259,7 @@ class StandaloneShop:
     `dispatcher` receives the updates, `conversations.redis` is closed when the bot stops.
     Owner alerts are not delivered here: the delivery task of `delivery_for` sends them with
     the outbox (row 3.7). `run_due_jobs` runs the due core jobs (`payment_check`,
-    `stars_scan`, `stars_refund`); `BotController` calls it every 30 seconds.
+    `stars_scan`, `stars_refund`); `BotController` calls it every 30 seconds (`core-jobs`).
     """
 
     def __init__(self, app: ShopApp, redis: AsyncRedis, ctx: StandaloneContext):
@@ -271,9 +270,6 @@ class StandaloneShop:
     @property
     def dispatcher(self) -> Dispatcher:
         return self.app.dispatcher
-
-    async def deliver_owner_alerts(self) -> int:
-        return 0
 
     async def run_due_jobs(self, limit: int = 20) -> int:
         """Runs the due jobs of `StandaloneJobs` through the core's `run_job`."""
@@ -289,13 +285,12 @@ def application_for(
     *,
     env: Mapping[str, str] | None = None,
     redis: AsyncRedis | None = None,
-) -> Any:
-    """The application for the shop bot: the old `BotApplication` unless the flag is on.
+) -> StandaloneShop:
+    """The core bot of the installation, whatever `SHOPBOT_CORE_APP` says (row 3.8).
 
     `redis` replaces the asyncio Redis client made from the runtime's `redis_url` (tests).
     """
-    if not core_app_enabled(env):
-        return runtime.application_for(bot)
+    _warn_if_switched_off(env)
     from redis.asyncio import Redis
 
     from shop_bot.standalone.safety import GuardedSession, ProductionBotSafety
@@ -356,25 +351,15 @@ class Delivery:
         return sent
 
 
-def delivery_for(runtime: Any, bot: Bot, application: Any) -> Delivery:
-    """The delivery of the running shop bot, with the flag on or off (row 3.7).
+def delivery_for(runtime: Any, bot: Bot, application: StandaloneShop) -> Delivery:
+    """The delivery of the running shop bot: outbox rows (ticket answers, withdrawal decisions,
+    owner events) and the owner's device alerts (rows 3.7, 3.8)."""
+    from .telegram_admin.alerts import DeviceAlerts
 
-    The web panel queues outbox rows (ticket answers, withdrawal decisions) whatever the flag,
-    so the rows are sent either way. Device alerts are sent here only with the core bot: the old
-    `BotApplication` keeps sending them itself.
-    """
-    if isinstance(application, StandaloneShop):
-        from .telegram_admin.alerts import DeviceAlerts
-
-        ctx = application.ctx
-        alerts = DeviceAlerts(
-            runtime.console, runtime.commerce, bot, getattr(runtime.settings, "owner_id", None)
-        )
-    else:
-        ctx = context_for(runtime, bot)
-        build_backends(ctx)
-        alerts = None
-    return Delivery(ctx.port("outbox"), alerts)
+    alerts = DeviceAlerts(
+        runtime.console, runtime.commerce, bot, getattr(runtime.settings, "owner_id", None)
+    )
+    return Delivery(application.ctx.port("outbox"), alerts)
 
 
 async def delivery_loop(

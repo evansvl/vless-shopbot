@@ -2135,61 +2135,61 @@ note = "fixed in panel.py: panel unreadable at confirm queued unlinks from stale
 
 # --- tests/standalone/test_compose.py
 ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in[HTTPS://T.ME/example_vpn-0]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in"]
+note = "the same links with the core only: the flag no longer switches the app (row 3.8, Q1 a)"
 
 ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in[HTTPS://T.ME/example_vpn-1]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in"]
+note = "the same links with the core only: the flag no longer switches the app (row 3.8, Q1 a)"
 
 ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in[https://t.me/example_vpn?utm_source=site-0]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in"]
+note = "the same links with the core only: the flag no longer switches the app (row 3.8, Q1 a)"
 
 ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in[https://t.me/example_vpn?utm_source=site-1]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in"]
+note = "the same links with the core only: the flag no longer switches the app (row 3.8, Q1 a)"
 
 ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in[https://telegram.me/example_vpn#x-0]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in"]
+note = "the same links with the core only: the flag no longer switches the app (row 3.8, Q1 a)"
 
 ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in[https://telegram.me/example_vpn#x-1]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_a_channel_link_with_a_query_or_capitals_lets_members_in"]
+note = "the same links with the core only: the flag no longer switches the app (row 3.8, Q1 a)"
 
 ["tests/standalone/test_compose.py::test_controller_uses_the_old_application_without_the_flag"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_controller_uses_the_core_app_without_the_flag_or_with_it_off"]
+note = "the controller runs the core unset or with SHOPBOT_CORE_APP=0, with the core-jobs and outbox-delivery tasks and no owner-alerts loop"
 
 ["tests/standalone/test_compose.py::test_flag_is_off_unless_set"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_the_flag_is_ignored_and_an_off_value_warns_once"]
+note = "the same values: unset, empty and on values build the core silently; 0, false and others build it and log the fixed warning"
 
 ["tests/standalone/test_compose.py::test_flag_off_keeps_the_old_application"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+reason = "the old BotApplication is removed: an off flag no longer selects it, the core runs and a fixed warning is logged (checked by test_the_flag_is_ignored_and_an_off_value_warns_once)"
+cite = "design 3.8 core-default, section 2, Q1 a (lead for commit 5, owner answer pending; reversible by revert)"
 
 ["tests/standalone/test_compose.py::test_the_controller_delivers_the_outbox_in_both_modes[0]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_the_controller_delivers_the_outbox_and_the_device_alerts"]
+note = "one mode: the delivery task sends the outbox row and the device alert, and the alert job is done"
 
 ["tests/standalone/test_compose.py::test_the_controller_delivers_the_outbox_in_both_modes[1]"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_the_controller_delivers_the_outbox_and_the_device_alerts"]
+note = "one mode: the delivery task sends the outbox row and the device alert, and the alert job is done"
 
 ["tests/standalone/test_compose.py::test_without_the_flag_a_changed_channel_shows_the_failed_check_screen"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_the_guard_checks_the_channel_the_settings_name_now"]
+note = "the old bot checked the channel of its start; the core gate and the guard read the stored channel, so a new channel works without a restart"
 
 ["tests/standalone/test_compose.py::test_without_the_flag_device_alerts_are_sent_once_by_the_old_bot"]
-gap = "5"
-note = "flag tests: rewritten as «flag ignored + warning», «controller always core», single-mode delivery"
+replaced_by = ["tests/standalone/test_compose.py::test_with_the_flag_off_device_alerts_are_sent_once_by_the_delivery_task"]
+note = "with SHOPBOT_CORE_APP=0 the alert is sent exactly once, by DeviceAlerts of the delivery task"
 
 # --- tests/test_customer_runtime.py
 ["tests/test_customer_runtime.py::test_real_main_and_admin_menus_use_shared_services"]
-gap = "5"
-note = "ported to the core through application_for; emoji asserts dropped (Q4), restart of the admin callback kept"
+replaced_by = ["tests/test_customer_runtime.py::test_core_main_and_admin_menus_survive_a_restart"]
+note = "ported to the core through compose.application_for: main menu labels, no removed entries, Админ-панель opens Товары and Статистика, the Товары callback works after a restart over the same Redis; custom emoji asserts dropped until Q4"
 
 # --- tests/test_membership_gate.py
 ["tests/test_membership_gate.py::test_a_handler_error_after_the_check_is_not_swallowed"]

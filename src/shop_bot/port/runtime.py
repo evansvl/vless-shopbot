@@ -5,7 +5,6 @@ import logging
 from urllib.parse import urlsplit
 
 from redis import Redis
-from redis.asyncio import Redis as AsyncRedis
 from sqlalchemy import select
 
 from shop_bot.integrations.payments import CHECKOUT_PROVIDERS
@@ -14,8 +13,6 @@ from shop_bot.port.importer import initialize
 from shop_bot.port.payments import Payments
 from shop_bot.port.settings import ApplicationPolicy, startup_reason, website_settings
 from shop_bot.port.stores import StoreSettings
-from shop_bot.standalone.safety import ProductionBotSafety
-from sunrise_bot.adapter import BotApplication
 from sunrise_infrastructure.accounts import Accounts
 from sunrise_infrastructure.admin import Admin
 from sunrise_infrastructure.bot_admin import BotAdmin
@@ -44,7 +41,7 @@ class Runtime:
         from shop_bot.port.lifecycle import Lifecycle
 
         self.lock = Lifecycle()
-        self.settings = self.commerce = self.application = self.panel = self.redis = None
+        self.settings = self.commerce = self.panel = self.redis = None
         from shop_bot.db.settings import get_setting
         from shop_bot.port.web import Web
 
@@ -141,7 +138,6 @@ class Runtime:
             self._initialize_methods()
             self._initialize_theme()
             self.refresh_mappings(candidate)
-            candidate.application = None
         except BaseException:
             if getattr(candidate, "panel", None):
                 candidate.panel.client.close()
@@ -229,34 +225,6 @@ class Runtime:
         from shop_bot.standalone.theme_seed import seed_theme
 
         seed_theme(self.db)
-
-    def application_for(self, bot):
-        from shop_bot.standalone.settings import live_channel
-
-        conversations = AsyncRedis.from_url(
-            self.settings.redis_url, socket_timeout=5, socket_connect_timeout=5
-        )
-        application = BotApplication(
-            bot,
-            self.commerce,
-            ProductionBotSafety(self.policy, live_channel(self.db)),
-            accounts=self.accounts,
-            admin=self.admin,
-            admin_console=self.console,
-            customer_operations=self.customer,
-            instance=self.settings.instance,
-            custom_emoji=self.settings.telegram_custom_emoji_verified,
-            conversation_redis=conversations,
-            conversation_prefix=self.policy.scope.redis.key_prefix + "conversations:",
-        )
-        self.application = application
-        from shop_bot.port.membership import Membership
-
-        application.dispatcher.message.outer_middleware(Membership(application, self.settings))
-        application.dispatcher.callback_query.outer_middleware(
-            Membership(application, self.settings)
-        )
-        return application
 
     WORK_GROUPS = (
         ("payments", 15),

@@ -1,4 +1,4 @@
-"""Standalone build of the core `ShopApp` behind `SHOPBOT_CORE_APP` (plan 3.4, row 3.1)."""
+"""Standalone build of the core `ShopApp`, the only bot of an installation (plan 3.4, rows 3.1, 3.8)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ from shop_bot.standalone.compose import (
     compose,
     context_for,
     conversation_storage,
-    core_app_enabled,
 )
 from shop_bot.standalone.outbox import OWNER_KEY
 from shop_bot.standalone.safety import GuardedSession
@@ -32,29 +31,6 @@ from vless_shopbot_core.testing import data
 
 from .installation import CONTROLLER_TOKEN
 from .installation import no_network as _no_network
-
-
-def test_flag_is_off_unless_set():
-    assert not core_app_enabled({})
-    assert not core_app_enabled({FLAG_ENV: "0"})
-    assert not core_app_enabled({FLAG_ENV: "maybe"})
-    assert core_app_enabled({FLAG_ENV: "1"})
-    assert core_app_enabled({FLAG_ENV: " On "})
-
-
-def test_flag_off_keeps_the_old_application():
-    old = object()
-    calls = []
-
-    def old_application_for(bot):
-        calls.append(bot)
-        return old
-
-    runtime = SimpleNamespace(application_for=old_application_for)
-    bot = Bot("7100000001:example-token", session=FakeSession())
-    assert application_for(runtime, bot, env={}) is old
-    assert application_for(runtime, bot, env={FLAG_ENV: "false"}) is old
-    assert calls == [bot, bot]
 
 
 def dummy_screen(seen):
@@ -101,10 +77,10 @@ async def test_compose_serves_the_installation_bot_on_postgres(standalone_harnes
     await app.close()
 
 
-async def test_flag_on_builds_the_core_app_with_redis_state(standalone_harness):
+async def _core_runtime(standalone_harness):
+    """A runtime with what `application_for` reads, over a standalone shop; its scope."""
     scope = await standalone_harness.new_shop()
     shop = standalone_harness.shop(scope)
-    redis = fakeredis.FakeAsyncRedis()
     policy = SimpleNamespace(
         production=True,
         scope=SimpleNamespace(bot_id=str(scope.tg_bot_id)),
@@ -117,6 +93,12 @@ async def test_flag_on_builds_the_core_app_with_redis_state(standalone_harness):
         policy=policy,
         commerce=shop.ctx.extra[COMMERCE_KEY],
     )
+    return runtime, scope
+
+
+async def test_flag_on_builds_the_core_app_with_redis_state(standalone_harness):
+    runtime, scope = await _core_runtime(standalone_harness)
+    redis = fakeredis.FakeAsyncRedis()
     session = FakeSession()
     bot = Bot(f"{scope.tg_bot_id}:example-token", session=session)
 
@@ -128,11 +110,41 @@ async def test_flag_on_builds_the_core_app_with_redis_state(standalone_harness):
     assert application.ctx.scope.tg_bot_id == scope.tg_bot_id
     assert application.conversations.redis is redis
     assert application.ctx.extra[COMMERCE_KEY] is runtime.commerce
-    assert await application.deliver_owner_alerts() == 0
     # The default screens answer /start (row 3.2): one message to the customer, nothing else.
     await application.dispatcher.feed_update(bot, _update(bot, "/start"))
     assert [type(call).__name__ for call in session.calls] == ["SendMessage"]
     await application.app.close()
+
+
+IGNORED = "operation=startup warning=SHOPBOT_CORE_APP_ignored"
+
+
+@pytest.mark.parametrize(
+    "env, warns",
+    [
+        ({}, False),
+        ({FLAG_ENV: ""}, False),
+        ({FLAG_ENV: "1"}, False),
+        ({FLAG_ENV: " On "}, False),
+        ({FLAG_ENV: "0"}, True),
+        ({FLAG_ENV: "false"}, True),
+        ({FLAG_ENV: "maybe"}, True),
+    ],
+)
+async def test_the_flag_is_ignored_and_an_off_value_warns_once(
+    standalone_harness, caplog, env, warns
+):
+    """Row 3.8, Q1 a: the core always runs; `SHOPBOT_CORE_APP=0` only logs a fixed line."""
+    runtime, scope = await _core_runtime(standalone_harness)
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=FakeSession())
+    with caplog.at_level("WARNING", logger="shop_bot.standalone.compose"):
+        application = application_for(runtime, bot, env=env, redis=fakeredis.FakeAsyncRedis())
+    try:
+        assert isinstance(application, StandaloneShop)
+        lines = [r.getMessage() for r in caplog.records if r.name == "shop_bot.standalone.compose"]
+        assert lines == ([IGNORED] if warns else [])
+    finally:
+        await application.app.close()
 
 
 def _update(bot, text):
@@ -180,17 +192,26 @@ async def _start_shop_bot():
     return controller
 
 
-async def test_controller_uses_the_old_application_without_the_flag(
-    running_installation, monkeypatch
+@pytest.mark.parametrize("flag", [None, "0"])
+async def test_controller_uses_the_core_app_without_the_flag_or_with_it_off(
+    running_installation, monkeypatch, flag
 ):
-    from sunrise_bot.adapter import BotApplication
+    """Row 3.8: the old `BotApplication` is gone; the controller runs the core, its due jobs
+    and the delivery of outbox rows and device alerts, whatever the flag says."""
+    import asyncio
 
-    monkeypatch.delenv(FLAG_ENV, raising=False)
+    if flag is None:
+        monkeypatch.delenv(FLAG_ENV, raising=False)
+    else:
+        monkeypatch.setenv(FLAG_ENV, flag)
     controller = await _start_shop_bot()
     try:
         application = controller.applications["shop"]
-        assert isinstance(application, BotApplication)
-        assert controller.dispatchers["shop"] is application.dispatcher
+        assert isinstance(application, StandaloneShop)
+        assert controller.dispatchers["shop"] is application.app.dispatcher
+        names = {task.get_name() for task in asyncio.all_tasks()}
+        assert {"core-jobs", "outbox-delivery"} <= names, names
+        assert "owner-alerts" not in names
     finally:
         await controller.close()
 
@@ -472,46 +493,6 @@ async def test_the_guard_checks_the_channel_the_settings_name_now(standalone_har
         await application.app.close()
 
 
-async def test_without_the_flag_a_changed_channel_shows_the_failed_check_screen(
-    running_installation, monkeypatch
-):
-    """The old bot checks the channel of its start; the guard checks the stored one (row 3.7)."""
-    from aiogram.client.session.aiohttp import AiohttpSession
-
-    from shop_bot.db.settings import update_setting
-
-    monkeypatch.delenv(FLAG_ENV, raising=False)
-    update_setting("channel_url", "https://t.me/example_vpn_news")
-    update_setting("force_subscription", "true")
-    running_installation.configure()
-    sent = []
-
-    async def answer_messages(self, bot, method, timeout=None):
-        if type(method).__name__ != "SendMessage":
-            return await _no_network(self, bot, method, timeout)
-        sent.append(method)
-        return Message.model_validate(
-            {
-                "message_id": 1,
-                "date": 1791384304,
-                "chat": {"id": method.chat_id, "type": "private"},
-                "text": method.text,
-            },
-            context={"bot": bot},
-        )
-
-    monkeypatch.setattr(AiohttpSession, "make_request", answer_messages)
-    controller = await _start_shop_bot()
-    try:
-        update_setting("channel_url", "https://t.me/example_vpn_new")  # no restart
-        await controller._feed_update("shop", message("/start", uid=777002))
-        [screen] = sent
-        assert str(screen.chat_id) == "777002"
-        assert "Не удалось проверить подписку на канал. Попробуйте позже" in screen.text
-    finally:
-        await controller.close()
-
-
 # --- one reader of the admin list (row 3.7, commit 1) -----------------------------------------
 
 
@@ -726,18 +707,18 @@ async def _queue_owner_event(runtime, key):
     await StandaloneOutbox(ctx).to_owner(scope, event, key)
 
 
-@pytest.mark.parametrize("flag", ["0", "1"])
-async def test_the_controller_delivers_the_outbox_in_both_modes(
-    running_installation, monkeypatch, flag
+async def test_the_controller_delivers_the_outbox_and_the_device_alerts(
+    running_installation, monkeypatch
 ):
-    """The web panel queues outbox rows whatever the flag: the bot sends them either way."""
+    """The web panel queues outbox rows and the engine device alerts: the delivery task of
+    the core bot sends both (row 3.8: one mode)."""
     import asyncio
 
     from aiogram.client.session.aiohttp import AiohttpSession
 
     from shop_bot.standalone import compose as compose_module
 
-    monkeypatch.setenv(FLAG_ENV, flag)
+    monkeypatch.delenv(FLAG_ENV, raising=False)
     monkeypatch.setattr(compose_module, "DELIVERY_INTERVAL", 0.01)
     sent = []
 
@@ -764,8 +745,6 @@ async def test_the_controller_delivers_the_outbox_in_both_modes(
         def delivered():
             texts = [text for _, text, _ in sent]
             outbox_sent = any(t.startswith("<b>Новое обращение в поддержку</b>") for t in texts)
-            if flag != "1":  # without the flag `BotApplication` keeps sending device alerts
-                return outbox_sent
             alert_sent = any(t.startswith("<b>Устройство отвязано</b>") for t in texts)
             return outbox_sent and alert_sent and _job_state(running_installation, job_id) == "done"
 
@@ -779,7 +758,6 @@ async def test_the_controller_delivers_the_outbox_in_both_modes(
         await controller.close()
 
 
-@pytest.mark.parametrize("flag", ["0", "1"])
 @pytest.mark.parametrize(
     "url",
     [
@@ -789,7 +767,7 @@ async def test_the_controller_delivers_the_outbox_in_both_modes(
     ],
 )
 async def test_a_channel_link_with_a_query_or_capitals_lets_members_in(
-    running_installation, monkeypatch, flag, url
+    running_installation, monkeypatch, url
 ):
     """Review of ce1de59: the snapshot, the guard and the core read one channel name."""
     from aiogram.client.session.aiohttp import AiohttpSession
@@ -797,7 +775,7 @@ async def test_a_channel_link_with_a_query_or_capitals_lets_members_in(
 
     from shop_bot.db.settings import update_setting
 
-    monkeypatch.setenv(FLAG_ENV, flag)
+    monkeypatch.delenv(FLAG_ENV, raising=False)
     update_setting("channel_url", url)
     update_setting("force_subscription", "true")
     running_installation.configure()
@@ -975,10 +953,11 @@ async def test_a_slow_telegram_round_leaves_nothing_sending_and_alerts_still_go(
     ]
 
 
-async def test_without_the_flag_device_alerts_are_sent_once_by_the_old_bot(
+async def test_with_the_flag_off_device_alerts_are_sent_once_by_the_delivery_task(
     running_installation, monkeypatch
 ):
-    """Review of 632d26d: the new task never sends device alerts with the flag off."""
+    """Review of 632d26d, row 3.8: with `SHOPBOT_CORE_APP=0` the alert is still sent once,
+    by `DeviceAlerts` of the delivery task; nothing else sends it."""
     import asyncio
 
     from aiogram.client.session.aiohttp import AiohttpSession
@@ -1023,6 +1002,6 @@ async def test_without_the_flag_device_alerts_are_sent_once_by_the_old_bot(
         await asyncio.sleep(0.2)  # several rounds of the delivery task
         assert _job_state(running_installation, job_id) == "done"
         assert sum("Устройство отвязано" in text for text in sent) == 1
-        assert new_task == []
+        assert new_task
     finally:
         await controller.close()
