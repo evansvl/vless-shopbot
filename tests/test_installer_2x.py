@@ -14,11 +14,17 @@ import hashlib
 import os
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from shop_bot.db.migrations import SCHEMA
+
+# install.sh is a Linux script: these tests drive it with bash and stub commands. Windows CI has
+# neither, and `os.geteuid` does not exist there; test_preflight.py imports the fixtures only.
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="install.sh runs on Linux only")
+AS_ROOT = getattr(os, "geteuid", lambda: -1)() == 0
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "install.sh"
@@ -290,7 +296,7 @@ def three_imported_2x_earlier(root):
     (root / ".stores-initialized").touch()
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="past the check the installer needs a sandbox")
+@pytest.mark.skipif(AS_ROOT, reason="past the check the installer needs a sandbox")
 @pytest.mark.parametrize(
     "layout",
     [
@@ -344,7 +350,7 @@ def test_a_fresh_install_next_to_2x_stops_on_its_nginx_config_before_any_write(t
     assert conf.read_text() == V2_NGINX
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="past the check the installer needs a sandbox")
+@pytest.mark.skipif(AS_ROOT, reason="past the check the installer needs a sandbox")
 @pytest.mark.parametrize(
     ("layout", "nginx"),
     [
