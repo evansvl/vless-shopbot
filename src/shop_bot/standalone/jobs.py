@@ -8,8 +8,8 @@ twice is one job. A job with a kept stars fact (`JobRequest.fact`, a `successful
 The row uses its own states (`scheduled`, `running`, `done`, `failed`), never `pending`: the
 generic fallback of `Commerce.run_jobs` takes every `pending` job of a kind it does not know and
 defers it. `StandaloneJobs.run_due` is the worker loop for these jobs, called by the core bot's
-background loop (`compose.StandaloneShop.run_due_jobs`, every 30 seconds next to the owner
-alerts): it claims due rows with a lease, so a worker that dies mid-job leaves the row to be
+background loop (`compose.StandaloneShop.run_due_jobs`, the `core-jobs` task of the controller,
+every `compose.JOBS_INTERVAL` seconds): it claims due rows with a lease, so a worker that dies mid-job leaves the row to be
 claimed again, and hands each one to the handler (`vless_shopbot_core.jobs.run_job`). A
 `TemporaryFailure` reschedules the job; only after `GIVE_UP_AFTER` past its `run_at`, or on any
 other error, the job fails, and the failure becomes a record of the operations queue. A row

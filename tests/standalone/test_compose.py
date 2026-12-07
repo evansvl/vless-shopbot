@@ -1005,3 +1005,104 @@ async def test_with_the_flag_off_device_alerts_are_sent_once_by_the_delivery_tas
         assert new_task
     finally:
         await controller.close()
+
+
+# --- review of 9ca1182: the core jobs loop goes round, Redis is closed ----------------------------
+
+
+async def test_the_core_jobs_task_runs_a_job_queued_after_its_first_pass(
+    running_installation, monkeypatch
+):
+    """`core-jobs` is a loop: a job that becomes due after its first pass still runs."""
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+
+    from shop_bot.standalone import compose as compose_module
+    from vless_shopbot_core.models import JobRequest
+
+    monkeypatch.setattr(compose_module, "JOBS_INTERVAL", 0.01)
+    passes, handled = [], []
+    real_run_due_jobs = StandaloneShop.run_due_jobs
+
+    async def counted(self, *args, **kwargs):
+        passes.append(1)
+        return await real_run_due_jobs(self, *args, **kwargs)
+
+    async def handle(backends, scope, job):
+        handled.append(job.payment_id)
+
+    monkeypatch.setattr(StandaloneShop, "run_due_jobs", counted)
+    monkeypatch.setattr(compose_module, "run_job", handle)
+    controller = await _start_shop_bot()
+    try:
+        for _ in range(300):
+            if passes:
+                break
+            await asyncio.sleep(0.01)
+        assert passes and handled == []
+        application = controller.applications["shop"]
+        job = JobRequest(
+            kind="payment_check",
+            payment_id="example-loop",
+            run_at=datetime.now(UTC) - timedelta(seconds=1),
+        )
+        await application.ctx.port("jobs").schedule(application.ctx.scope, job)
+        for _ in range(300):
+            if handled:
+                break
+            await asyncio.sleep(0.01)
+        assert handled == ["example-loop"]
+    finally:
+        await controller.close()
+
+
+async def test_stopping_the_bot_closes_its_conversation_redis(running_installation):
+    controller = await _start_shop_bot()
+    closed = []
+    try:
+        redis = controller.applications["shop"].conversations.redis
+        real_aclose = redis.aclose
+
+        async def aclose(*args, **kwargs):
+            closed.append(1)
+            return await real_aclose(*args, **kwargs)
+
+        redis.aclose = aclose
+    finally:
+        await controller.close()
+    assert closed == [1]
+
+
+@pytest.mark.parametrize("part", ["standalone_app", "compose"])
+async def test_a_failed_build_leaves_no_redis_client_open(standalone_harness, monkeypatch, part):
+    """`application_for` closes the client it made when the build fails after it."""
+    import asyncio
+
+    import redis.asyncio
+
+    from shop_bot.standalone import compose as compose_module
+
+    runtime, scope = await _core_runtime(standalone_harness)
+    runtime.settings = SimpleNamespace(redis_url="redis://example.test/0")
+    made, closed = [], []
+
+    class Client(fakeredis.FakeAsyncRedis):
+        async def aclose(self, *args, **kwargs):
+            closed.append(self)
+            return await super().aclose(*args, **kwargs)
+
+    def from_url(*args, **kwargs):
+        made.append(Client())
+        return made[-1]
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("example build failure")
+
+    monkeypatch.setattr(redis.asyncio.Redis, "from_url", from_url)
+    monkeypatch.setattr(compose_module, part, broken)
+    bot = Bot(f"{scope.tg_bot_id}:example-token", session=FakeSession())
+    with pytest.raises(RuntimeError, match="example build failure"):
+        application_for(runtime, bot, env={})
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert closed == made

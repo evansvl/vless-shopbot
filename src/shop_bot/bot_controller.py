@@ -92,7 +92,7 @@ class BotController:
                             await application.run_due_jobs()
                         except Exception as error:
                             log.error("operation=core_jobs error_type=%s", type(error).__name__)
-                        await asyncio.sleep(30)
+                        await asyncio.sleep(compose.JOBS_INTERVAL)
 
                 jobs = asyncio.create_task(run_core_jobs(), name="core-jobs")
                 # Outbox rows and device alerts, every few seconds, never delaying the jobs above.

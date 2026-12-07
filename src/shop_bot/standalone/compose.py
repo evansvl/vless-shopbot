@@ -59,6 +59,8 @@ __all__ = [
     "standalone_app",
 ]
 
+JOBS_INTERVAL = 30
+"""Seconds between passes of the `core-jobs` task over the due core jobs (row 3.8)."""
 DELIVERY_INTERVAL = 5
 """Seconds between rounds of the delivery task: outbox rows and device alerts (row 3.7)."""
 DELIVERY_BUDGET = 45
@@ -259,7 +261,8 @@ class StandaloneShop:
     `dispatcher` receives the updates, `conversations.redis` is closed when the bot stops.
     Owner alerts are not delivered here: the delivery task of `delivery_for` sends them with
     the outbox (row 3.7). `run_due_jobs` runs the due core jobs (`payment_check`,
-    `stars_scan`, `stars_refund`); `BotController` calls it every 30 seconds (`core-jobs`).
+    `stars_scan`, `stars_refund`); the `core-jobs` task of `BotController` calls it every
+    `JOBS_INTERVAL` seconds.
     """
 
     def __init__(self, app: ShopApp, redis: AsyncRedis, ctx: StandaloneContext):
@@ -301,19 +304,45 @@ def application_for(
     if not isinstance(bot.session, GuardedSession):
         bot.session = GuardedSession(bot.session, safety)
     ctx = context_for(runtime, bot, env)
+    parts = standalone_app(ctx, runtime)
+    made = redis is None
     if redis is None:
         redis = Redis.from_url(
             runtime.settings.redis_url, socket_timeout=5, socket_connect_timeout=5
         )
-    parts = standalone_app(ctx, runtime)
-    app = compose(
-        ctx,
-        storage=conversation_storage(redis, ctx),
-        screens=parts.screens,
-        extra_routers=parts.extra_routers,
-        options=parts.options,
-    )
+    try:
+        app = compose(
+            ctx,
+            storage=conversation_storage(redis, ctx),
+            screens=parts.screens,
+            extra_routers=parts.extra_routers,
+            options=parts.options,
+        )
+    except BaseException:
+        if made:
+            _close_later(redis)
+        raise
     return StandaloneShop(app, redis, ctx)
+
+
+_CLOSING: set[asyncio.Task] = set()
+"""Closes scheduled by `_close_later`, kept until done so they are not collected mid-way."""
+
+
+def _close_later(redis: AsyncRedis) -> None:
+    """Closes a client this module made for a bot whose build failed (review of 9ca1182).
+
+    `application_for` is synchronous: inside a running loop the close is a task, outside one
+    it runs at once.
+    """
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        asyncio.run(redis.aclose())
+        return
+    task = loop.create_task(redis.aclose())
+    _CLOSING.add(task)
+    task.add_done_callback(_CLOSING.discard)
 
 
 class Delivery:
