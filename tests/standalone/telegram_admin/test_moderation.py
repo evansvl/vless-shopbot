@@ -135,7 +135,9 @@ async def test_signed_hw1_buttons_lead_to_the_same_drafts_and_forged_ones_to_not
     )
     admin.console.calls.clear()
     forged = owner_notice_callback("b", event, "x" * 40)
-    tampered = owner_notice_callback("w", event, secret)[:-1] + "0"
+    valid = owner_notice_callback("w", event, secret)
+    # Flip the last signature character; a fixed "0" equals the real one in 1 run of 16.
+    tampered = valid[:-1] + ("1" if valid[-1] == "0" else "0")
     for data in (forged, tampered):
         await admin.feed(press(data, OWNER))
     assert admin.console.calls == []
