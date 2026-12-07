@@ -37,7 +37,15 @@ INVOICE_CLAIM_TTL = timedelta(seconds=60)
 again by the next «Создать заказ» (`Payments.claim_stars_invoice`, spec 4.5)."""
 
 Refusal = Literal[
-    "not_found", "not_stars", "not_pending", "expired", "currency", "amount", "terms", "closed"
+    "not_found",
+    "not_stars",
+    "not_pending",
+    "review",
+    "expired",
+    "currency",
+    "amount",
+    "terms",
+    "closed",
 ]
 
 
@@ -71,9 +79,9 @@ def checkout_refusal(
     """Why Telegram must not charge the payer, or None when it may (spec 4.5, 8.6).
 
     `payment` is the one found by `invoice_payload` among this payer's payments (None if there
-    is none). It must be a pending, unexpired stars payment for exactly this amount in XTR; the
-    accepted terms must match the invoice's edition or be newer; the bot must still sell (a new
-    subscription) or renew (any other order) for stars.
+    is none). It must be a pending stars payment, not on review and unexpired, for exactly this
+    amount in XTR; the accepted terms must match the invoice's edition or be newer; the bot must
+    still sell (a new subscription) or renew (any other order) for stars.
     """
     if payment is None:
         return "not_found"
@@ -81,6 +89,9 @@ def checkout_refusal(
         return "not_stars"
     if payment.status != "pending":
         return "not_pending"
+    if payment.review:
+        # An invoice sent before the review is not charged after it (re-audit of 87e52e7).
+        return "review"
     if payment.expires_at is None or now >= payment.expires_at:
         return "expired"
     if currency != CURRENCY:

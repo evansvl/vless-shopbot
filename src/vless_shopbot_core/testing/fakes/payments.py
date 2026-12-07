@@ -87,6 +87,10 @@ class PaymentPorts(SubscriptionPorts):
             raise Stale()
         if quote.kind != "downgrade":
             self._check_can_buy(shop, customer, new=quote.kind == "purchase")
+        target = quote.request.subscription_id
+        if target is not None:
+            # A quote taken before the hold is not opened, paid or redeemed (re-audit of 87e52e7).
+            self._check_not_held(self._subscription(shop, customer_id, target))
         return quote
 
     def _settle_order(self, shop: ShopState, row: PaymentRow) -> Settlement:

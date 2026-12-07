@@ -22,9 +22,11 @@ devices), 4.5 (bonuses, methods) and 8.3, and the steps of the current bot (`sun
 
 The seam to row 3.5: an order that needs payment ends on «Создать заказ», a menu button with the
 action `CHECKOUT` and the data `{"q": <quote id>, "m": "merchant" | "stars", "mm": <merchant
-method id>}`; row 3.5 opens the payment (`Payments.open`) from it. An order without payment
-(`total_kop` 0: a downgrade, an upgrade worth nothing, bonuses covering everything) is confirmed
-here with `Payments.redeem` and opens the subscription card.
+method id>, "sid": <subscription id>}`; row 3.5 opens the payment (`Payments.open`) from it. An
+order without payment (`total_kop` 0: a downgrade, an upgrade worth nothing, bonuses covering
+everything) is confirmed here with `Payments.redeem` and opens the subscription card. `sid`, on
+every button of a quote that changes a subscription, is read again before the port is asked:
+a quote taken before the subscription was held is refused (`refuse_held_target`).
 
 The main balance (row 3.10, spec 4.13): with `balance.enabled` on, or off with money left that
 covers the order, the order is priced for the method «С баланса» and the step of methods is
@@ -264,6 +266,7 @@ class _Redeem:
         if not isinstance(quote_id, str) or not isinstance(request_key, str):
             raise NotFound()
         customer_id = _customer_id(ctx)
+        await refuse_held_target(ctx, action.data)
         # The key of the quote screen: a second tap sends the same request (spec 8.5).
         settled = await ctx.backends.payments.redeem(ctx.scope, customer_id, quote_id, request_key)
         found = None
@@ -707,6 +710,8 @@ async def show_quote(ctx: UpdateContext, draft: Draft, quote: Quote) -> None:
             checkout: dict[str, Any] = {"q": quote.id, "m": draft.method, "key": key}
             if draft.merchant is not None:
                 checkout["mm"] = draft.merchant
+            if draft.sid is not None:
+                checkout["sid"] = draft.sid
             create = label("checkout", texts("button_create_order"))
             pay = ctx.button(create, CHECKOUT, style="success", **checkout)
         rows.append([pay])
@@ -723,6 +728,8 @@ async def show_quote(ctx: UpdateContext, draft: Draft, quote: Quote) -> None:
     else:
         confirm = label("checkout", texts("button_confirm_order"))
         data = {"q": quote.id, "key": ctx.request_key(REDEEM)}
+        if draft.sid is not None:
+            data["sid"] = draft.sid
         rows.append([ctx.button(confirm, REDEEM, style="success", **data)])
     rows.append(_nav(ctx, back))
     await ctx.show(card("quote_heading", texts("quote_title"), "\n\n".join(parts)), rows)
@@ -951,10 +958,25 @@ async def _subscription(ctx: UpdateContext, draft: Draft) -> Subscription:
     one is refused (an order started before the hold, row 3.8)."""
     if draft.sid is None:
         raise NotFound()
-    found = await ctx.backends.subscriptions.get(ctx.scope, _customer_id(ctx), draft.sid)
+    return await _own_subscription(ctx, draft.sid)
+
+
+async def _own_subscription(ctx: UpdateContext, sid: str) -> Subscription:
+    found = await ctx.backends.subscriptions.get(ctx.scope, _customer_id(ctx), sid)
     if found is None:
         raise NotFound()
     return refuse_held(ctx, found)
+
+
+async def refuse_held_target(ctx: UpdateContext, data: Mapping[str, Any]) -> None:
+    """Re-reads the subscription a quote button changes and refuses it when held: a quote
+    taken before the hold must not reach the port (re-audit of 87e52e7)."""
+    sid = data.get("sid")
+    if sid is None:
+        return
+    if not isinstance(sid, str):
+        raise NotFound()
+    await _own_subscription(ctx, sid)
 
 
 async def _tariffs(ctx: UpdateContext, draft: Draft) -> list[TariffGroup]:

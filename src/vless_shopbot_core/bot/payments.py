@@ -59,7 +59,7 @@ from ..money.stars import CURRENCY, SCAN_DELAY, checkout_refusal, invoice_amount
 from ..render import CHECK_PAYMENT, order_message
 from . import ScreenDeps
 from .info import rub
-from .purchase import CHECKOUT
+from .purchase import CHECKOUT, refuse_held_target
 from .start import show_documents
 from .support import await_ticket, contact_rows
 from .ui import card, label, nav_row
@@ -98,6 +98,7 @@ async def on_checkout(query: CallbackQuery, ctx: UpdateContext, action: Action) 
         method=method,
         merchant_method=data.get("mm") if method == "merchant" else None,
     )
+    await refuse_held_target(ctx, data)
     payment = await ctx.backends.payments.open(ctx.scope, _customer_id(ctx), request)
     await present(ctx, query, payment)
 

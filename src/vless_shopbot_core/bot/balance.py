@@ -35,7 +35,7 @@ from . import Action, Expecting, OnAction, ScreenDeps, UpdateContext
 from .info import rub, section
 from .menu import BALANCE, MenuEntry, MenuFacts
 from .payments import present, show_order
-from .purchase import PAY_BALANCE, PAY_METHOD, TOPUP_PAY, Draft, forward
+from .purchase import PAY_BALANCE, PAY_METHOD, TOPUP_PAY, Draft, forward, refuse_held_target
 from .start import pending_consent, show_consent
 from .ui import card, label, moment, nav_row
 
@@ -346,6 +346,7 @@ async def on_pay_balance(query: CallbackQuery, ctx: UpdateContext, action: Actio
     quote_id, key = data.get("q"), data.get("key")
     if not isinstance(quote_id, str) or not isinstance(key, str):
         raise InvalidInput()
+    await refuse_held_target(ctx, data)
     try:
         settled = await ctx.backends.balance.pay(ctx.scope, _customer_id(ctx), quote_id, key)
     except InsufficientFunds:

@@ -188,3 +188,11 @@ def test_an_order_of_exactly_one_invoice_of_stars_fits():
     assert caught.value.message == (
         "Звёздами можно оплатить не больше 100 000 ⭐ за раз. Выберите другой способ оплаты."
     )
+
+
+@given(stars, kinds, st.sampled_from(["pending", "succeeded", "failed"]))
+def test_a_payment_on_review_is_never_charged(amount, kind, status):
+    # Re-audit of 87e52e7: an invoice sent before the review must not be paid after it.
+    assert refusal(payment(amount, kind=kind, status=status, review=True)) is not None
+    if status == "pending":
+        assert refusal(payment(amount, kind=kind, review=True)) == "review"

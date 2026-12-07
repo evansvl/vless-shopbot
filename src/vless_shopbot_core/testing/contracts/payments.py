@@ -28,6 +28,7 @@ from ._support import (
     renew_quote,
 )
 from .harness import Harness
+from .subscriptions import REFUSED
 
 NOTICE = MessageRef(chat_id=500_000_001, message_id=42)
 
@@ -324,6 +325,61 @@ async def downgrade_is_redeemed_without_a_payment(h: Harness) -> None:
     assert await b.payments.redeem(s, c.id, quote.id, request_key) == settled
     sub = await b.subscriptions.get(s, c.id, sub_id)
     assert sub is not None and sub.tariff_id == lower[0].id
+
+
+@contract("Payments")
+async def a_quote_taken_before_the_hold_is_not_paid(h: Harness) -> None:
+    """A renewal or a downgrade quoted before the hold is neither opened nor paid from the
+    balance nor redeemed once the subscription is held (re-audit of 87e52e7).
+
+    The core refuses its own buttons first; this holds at the port for an older button.
+    """
+    for state in h.hold_states():
+        s = await h.new_shop()
+        await h.store_raw_setting(s, "balance.enabled", False)
+        b = h.backends(s)
+        c = await customer(h, s)
+        _, bought = await buy(h, s, c)
+        sid = bought.subscription_id
+        assert sid is not None
+        renewal = await renew_quote(b, s, c.id, sid)
+        await h.hold_subscription(s, sid, state)
+        jobs = await h.jobs(s)
+        with raises(*REFUSED):
+            await open_payment(b, s, c, renewal)
+        await h.store_raw_setting(s, "balance.enabled", True)
+        await h.adjust_balance(s, c.id, renewal.total_kop, "Тест", f"adj_example_{state}")
+        with raises(*REFUSED):
+            await b.balance.pay(s, c.id, renewal.id, key(s))
+        assert (await b.balance.account(s, c.id)).balance_kop == renewal.total_kop, state
+        assert await h.jobs(s) == jobs, state
+
+
+@contract("Payments")
+async def a_downgrade_quoted_before_the_hold_is_not_redeemed(h: Harness) -> None:
+    """«Подтвердить» of a downgrade quoted before the hold changes nothing (re-audit of 87e52e7)."""
+    s = await h.new_shop()
+    await capability(h, s, "tariff_change")
+    b = h.backends(s)
+    for state in h.hold_states():
+        c = await customer(h, s)
+        tariffs = await b.catalog.tariffs(s, c.id, "new", None)
+        top = max(tariffs, key=lambda t: t.tier_level)
+        request = QuoteRequest(purpose="new", option_id=top.options[0].id, tariff_id=top.id)
+        payment = await open_payment(b, s, c, await b.catalog.quote(s, c.id, request))
+        sid = (await b.payments.settle(s, payment.id, fact(payment, b.clock.now()))).subscription_id
+        assert sid is not None
+        lower = min(await b.catalog.tariffs(s, c.id, "change", sid), key=lambda t: t.tier_level)
+        change = QuoteRequest(purpose="change", tariff_id=lower.id, subscription_id=sid)
+        quote = await b.catalog.quote(s, c.id, change)
+        assert quote.kind == "downgrade"
+        await h.hold_subscription(s, sid, state)
+        jobs = await h.jobs(s)
+        with raises(*REFUSED):
+            await b.payments.redeem(s, c.id, quote.id, key(s))
+        held = await b.subscriptions.get(s, c.id, sid)
+        assert held is not None and held.tariff_id == top.id, state
+        assert await h.jobs(s) == jobs, state
 
 
 # MerchantGateway
