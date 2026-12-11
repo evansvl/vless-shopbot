@@ -264,8 +264,7 @@ async def test_a_delete_warns_that_history_stays_and_a_repeated_confirmation_del
 
 async def test_leaving_the_delete_confirmation_deletes_nothing(admin):
     """Part of `test_delete_cancel_returns_to_detail_and_original_list_page`: «Назад» and a
-    stray text on the confirmation delete nothing. («Назад» leads to the list's first page,
-    not back to the card and its page as in the old bot: an open decision of row 3.8.)"""
+    stray text on the confirmation delete nothing; «Назад» leads back to the card."""
     save = await to_review(admin, "KEEP")
     await admin.feed(press(save, OWNER))
     await admin.feed(press(admin.button("Промокоды"), OWNER))
@@ -274,5 +273,39 @@ async def test_leaving_the_delete_confirmation_deletes_nothing(admin):
     assert "Удалить промокод KEEP?" in last(admin).text
     await admin.feed(message("не удалять", OWNER))
     await admin.feed(press(admin.button("Назад"), OWNER))
-    assert "Выберите промокод." in last(admin).text
+    assert "KEEP · " in last(admin).text and "Удалить промокод KEEP?" not in last(admin).text
     assert "KEEP" in promos(admin) and "delete_bot_promo" not in admin.admin_calls
+
+
+async def test_back_returns_to_the_card_and_to_the_list_page_it_was_opened_from(admin, monkeypatch):
+    """`test_delete_cancel_returns_to_detail_and_original_list_page` (plan 10.16, Б5): from
+    the delete confirmation «Назад» opens the card, from the card the page of the list the card
+    was opened from, not the first one."""
+    listed(
+        admin,
+        monkeypatch,
+        [
+            dict(
+                code=f"P{i}",
+                reward_type="percent",
+                percent="10",
+                total_limit=None,
+                remaining_uses=None,
+                per_account_limit=1,
+                activated_users=0,
+                redeemed_count=0,
+            )
+            for i in range(7)
+        ],
+    )
+    await open_promos(admin)
+    await admin.feed(press(admin.button("Следующая"), OWNER))
+    await admin.feed(press(admin.button("P6"), OWNER))
+    await admin.feed(press(admin.button("Удалить промокод"), OWNER))
+    assert "Удалить промокод P6?" in last(admin).text
+    await admin.feed(press(admin.button("Назад"), OWNER))
+    assert "P6 · Скидка 10%" in last(admin).text
+    await admin.feed(press(admin.button("Назад"), OWNER))
+    shown = labels(last(admin))
+    assert any("P6 " in label for label in shown) and not any("P4 " in label for label in shown)
+    assert "delete_bot_promo" not in admin.admin_calls

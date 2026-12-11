@@ -140,6 +140,11 @@ _LINE_TEXTS = {
     "minimum": "quote_line_minimum",
     "bonus": "quote_bonus",
 }
+_DISCOUNT_TEXTS = {
+    source: f"quote_discount_{source}"
+    for source in ("near_expiry_renewal", "renewal_campaign", "loyalty", "configured_secondary")
+}
+"""`QuoteLine.detail` of a secondary discount: the source the engine chose (spec 8.5)."""
 _WARNINGS = {
     "device_limit_decreases": "quote_warning_fewer_devices",
     "no_refund_for_fewer_devices": "quote_warning_no_refund",
@@ -797,9 +802,10 @@ def _line(ctx: UpdateContext, line: QuoteLine) -> str:
     if line.kind == "promo" and line.detail:
         title = texts("quote_line_promo", code=line.detail)
     elif line.kind == "discount":
-        # The secondary discount the port chose (renewal, campaign), named as the current bot
-        # names it; the method discount is in the method line, not here.
-        title = texts("quote_other_discounts")
+        # The secondary discount the port chose, named by its source as the old bot named it
+        # (plan 10.16, Б4); an unknown source stays «Другие скидки». The method discount is in
+        # the method line, not here.
+        title = texts(_DISCOUNT_TEXTS.get(line.detail, "quote_other_discounts"))
     elif line.kind == "promo":
         title = texts("quote_discount")
     else:

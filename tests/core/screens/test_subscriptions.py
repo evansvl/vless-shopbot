@@ -19,6 +19,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from vless_shopbot_core.conversations import STATE_KEY, VERSION
 from vless_shopbot_core.errors import TemporaryFailure
 from vless_shopbot_core.models import Device, Subscription, TgUser
+from vless_shopbot_core.texts import render
 
 from .fixture import LIMITED_SID, NOW, SECOND_SID, UID, Fixture
 from .runner import ERROR_TITLE, World, open_world, play
@@ -301,3 +302,33 @@ async def test_list_names_get_their_number_when_they_repeat(world):
     state(world).subscriptions[SECOND_SID] = (owner, replace(second, name=None))
     recorded = await play(world, (("send", "/subscriptions"),))
     assert labels(last_screen(recorded))[1] == "🎫 Подписка #2 (осталось 3 дня)"
+
+
+# «Устройства» of the profile (plan 10.16, Б3): «Назад» leads back to the profile.
+
+PROFILE_DEVICES = (("send", "/start"), ("press", "Профиль"), ("press", "Устройства"))
+
+
+async def test_back_from_the_card_opened_from_the_profile_returns_to_the_profile(world):
+    """One subscription: «Устройства» of the profile opens its card, «Назад» the profile."""
+    del state(world).subscriptions[SECOND_SID]
+    recorded = await play(world, PROFILE_DEVICES)
+    assert "Стандартный" in last_screen(recorded)["text"]
+    recorded = await play(world, (("press", "Назад"),))
+    assert render("profile_title") in last_screen(recorded)["text"]
+
+
+async def test_back_from_the_list_and_card_opened_from_the_profile_leads_to_the_profile(world):
+    """Several subscriptions: card → «Назад» → the list → «Назад» → the profile."""
+    recorded = await play(world, (*PROFILE_DEVICES, ("press", "Для семьи")))
+    assert "Для семьи" in last_screen(recorded)["text"]
+    recorded = await play(world, (("press", "Назад"),))
+    assert render("subscriptions_choose") in last_screen(recorded)["text"]
+    recorded = await play(world, (("press", "Назад"),))
+    assert render("profile_title") in last_screen(recorded)["text"]
+
+
+async def test_back_from_the_list_of_the_menu_still_leads_to_the_main_menu(world):
+    recorded = await play(world, (("send", "/subscriptions"), ("press", "Назад")))
+    assert render("profile_title") not in last_screen(recorded)["text"]
+    assert any("Профиль" in label for label in labels(last_screen(recorded)))

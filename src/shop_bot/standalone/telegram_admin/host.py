@@ -9,7 +9,7 @@ each call again (`authorize_admin`); the host checks it first only to show the r
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from vless_shopbot_core.middleware import UpdateContext
@@ -73,10 +73,13 @@ class AdminHost:
     def link(text: str, url: str, *, icon: str = "open") -> Button:
         return Button(icon_label(icon, text), url=url)
 
-    def footer(self, back: str | None = MENU) -> list[Button]:
+    def footer(
+        self, back: str | None = MENU, back_data: Mapping[str, Any] | None = None
+    ) -> list[Button]:
+        """«Назад» to `back` with `back_data` (a card and its list page) and «Главное меню»."""
         row = []
         if back is not None:
-            row.append(self.button(texts.BACK, back, icon="back"))
+            row.append(self.button(texts.BACK, back, icon="back", **(back_data or {})))
         row.append(self.button(texts.MAIN, MAIN, icon="main"))
         return row
 
@@ -90,9 +93,10 @@ class AdminHost:
         rows: Sequence[Sequence[Button]] = (),
         *,
         back: str | None = MENU,
+        back_data: Mapping[str, Any] | None = None,
     ) -> None:
         """The screen in place of the pressed message, with «Назад» and «Главное меню»."""
-        await self.ctx.show(card(icon, title, body), [*rows, self.footer(back)])
+        await self.ctx.show(card(icon, title, body), [*rows, self.footer(back, back_data)])
 
     async def unavailable(self) -> None:
         self.ctx.conversation.finish()

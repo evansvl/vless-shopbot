@@ -639,8 +639,8 @@ gap = "6"
 note = "owner: card has no «первого подключения пока нет» hint driven by the engine's connection_help_due. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M (same commit as first connection). Cite: shipap-borrow.md:820, 1305"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_notification_renewal_action_uses_authoritative_offer_and_normal_order_confirmation"]
-gap = "6"
-note = "owner: reminder «Продлить» opens the normal renewal (navigation tested: tests/core/screens/test_purchase.py::test_a_reminder_renews_from_the_subscription_card_back); no test that the quote names the campaign discount source; purchase/render are not this package's files. Proposal: build: check that the quote screen names the discount line by its source (catalog.py passes detail=selected_secondary.source; render the name «Кампания продления: N%»), S, in the purchase package; or retire if renewal campaigns are not configurable in 3.0.0. Cite: shipap-borrow.md:2184 (1.1)"
+replaced_by = ["tests/core/screens/test_purchase.py::test_a_reminder_renews_from_the_subscription_card_back", "tests/core/screens/test_purchase_r38.py::test_the_second_discount_is_named_by_its_source"]
+note = "plan 10.16, Б4: a reminder's «Продлить» opens the normal renewal; the campaign discount is named «Кампания продления» with the port's amount instead of «: 20%»"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_operation_entry_refreshes_selected_subscription_before_choices[device_quote-devices]"]
 replaced_by = ["tests/standalone/test_quote_refresh_r38.py::test_a_paid_change_reads_only_its_subscription[extra_devices]"]
@@ -1083,7 +1083,7 @@ note = "owner Q4: authored custom emoji in tariff name (button icon) and descrip
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_quote_itemizes_actual_promo_other_and_payment_discounts"]
 replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_quote_names_promo_period_other_and_method_discounts"]
-note = "FIXED purchase._line: secondary discount is «Другие скидки» (was «Скидка»); promo, period, method discount amounts as given"
+note = "FIXED purchase._line: the secondary discount is named by its source, «Кампания продления» here (plan 10.16, Б4; «Другие скидки» for an unknown source); promo, period, method discount amounts as given"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_scoped_order_reentry_reads_same_order_without_manual_refresh_or_new_order[awaiting_payment]"]
 replaced_by = ["tests/core/screens/test_payments.py::test_link_order", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[checkout_paid]"]
@@ -1127,16 +1127,16 @@ replaced_by = ["tests/core/screens/test_screens.py::test_screens_match_snapshot_
 note = "payment method buttons have no style; the snapshot compares styles exactly"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_profile_device_picker_keeps_origin_for_multiple_subscriptions[False]"]
-gap = "6"
-note = "owner: profile «Устройства» opens «Мои подписки» without an origin: «Назад» goes card → list → main menu, never back to the profile. Proposal: build: the profile button carries origin=profile (bot/info.py) and show_list/show_card keep it in «Назад» (bot/subscriptions.py), as referrals do with origin=profile; S, 1 commit + core screen test. Or retire if the owner accepts list → main. Cite: tests/core/screens/deviations.toml [[profile]] keyboard, row 3.6 (button «🗂 Устройства» opens the subscriptions list)"
+replaced_by = ["tests/core/screens/test_subscriptions.py::test_back_from_the_list_and_card_opened_from_the_profile_leads_to_the_profile"]
+note = "plan 10.16, Б3: the profile's «Устройства» keeps origin=profile; with several subscriptions «Назад» goes card → list → profile (the old bot went card → profile); the deletion-notice part has no core analog (no dashboard notices)"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_profile_device_picker_keeps_origin_for_multiple_subscriptions[True]"]
-gap = "6"
-note = "owner: profile «Устройства» opens «Мои подписки» without an origin: «Назад» goes card → list → main menu, never back to the profile. Proposal: build: the profile button carries origin=profile (bot/info.py) and show_list/show_card keep it in «Назад» (bot/subscriptions.py), as referrals do with origin=profile; S, 1 commit + core screen test. Or retire if the owner accepts list → main. Cite: tests/core/screens/deviations.toml [[profile]] keyboard, row 3.6 (button «🗂 Устройства» opens the subscriptions list)"
+replaced_by = ["tests/core/screens/test_subscriptions.py::test_back_from_the_list_and_card_opened_from_the_profile_leads_to_the_profile"]
+note = "plan 10.16, Б3: the profile's «Устройства» keeps origin=profile; with several subscriptions «Назад» goes card → list → profile (the old bot went card → profile); the deletion-notice part has no core analog (no dashboard notices)"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_profile_devices_back_preserves_profile_origin"]
-gap = "6"
-note = "owner: profile «Устройства» opens «Мои подписки» without an origin: «Назад» goes card → list → main menu, never back to the profile. Proposal: build: the profile button carries origin=profile (bot/info.py) and show_list/show_card keep it in «Назад» (bot/subscriptions.py), as referrals do with origin=profile; S, 1 commit + core screen test. Or retire if the owner accepts list → main. Cite: tests/core/screens/deviations.toml [[profile]] keyboard, row 3.6 (button «🗂 Устройства» opens the subscriptions list)"
+replaced_by = ["tests/core/screens/test_subscriptions.py::test_back_from_the_card_opened_from_the_profile_returns_to_the_profile", "tests/core/screens/test_subscriptions.py::test_back_from_the_list_of_the_menu_still_leads_to_the_main_menu"]
+note = "plan 10.16, Б3: one subscription, the profile's «Устройства» opens its card and «Назад» returns to the profile; the menu's list still goes back to the main menu"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_quote_labels_wallet_spend_separately_from_named_coupon[fixed_rub-5-]"]
 replaced_by = ["tests/core/screens/test_purchase_r38.py::test_bonuses_and_a_named_coupon_are_separate_lines"]
@@ -1591,8 +1591,8 @@ note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.se
 
 # --- tests/port_reference/test_promo_admin_management.py
 ["tests/port_reference/test_promo_admin_management.py::test_delete_cancel_returns_to_detail_and_original_list_page"]
-gap = "6"
-note = "owner: «Назад» on the delete confirmation and on the promo card leads to the list's page 1; the old bot went back to the card and its list page (back_data). Deleting nothing on «Назад»/stray text is tested: tests/standalone/telegram_admin/test_promos_r38.py::test_leaving_the_delete_confirmation_deletes_nothing. Proposal: build: «Назад» with data: AdminHost.show/footer take back=(action, data) (host.py) and promos.py passes code+page to DETAIL and page to PROMOS; ~15 lines + 1 test, no snapshot touched. Cite: "
+replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_back_returns_to_the_card_and_to_the_list_page_it_was_opened_from", "tests/standalone/telegram_admin/test_promos_r38.py::test_leaving_the_delete_confirmation_deletes_nothing"]
+note = "plan 10.16, Б5: «Назад» on the delete confirmation opens the card, on the card the list page it came from; a stray text or «Назад» deletes nothing"
 
 ["tests/port_reference/test_promo_admin_management.py::test_fixed_discount_reservation_is_separate_from_completed_use"]
 replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_reserves_of_unpaid_orders_are_apart_from_completed_uses"]
@@ -1676,12 +1676,12 @@ replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscri
 note = "held subscription: renew and upgrade refused «Удаление VPN-подписки требует проверки», no order"
 
 ["tests/port_reference/test_retention_display.py::test_quote_identifies_the_selected_discount_without_promising_other_candidate[near_expiry_renewal-10-\\u0421\\u043a\\u0438\\u0434\\u043a\\u0430 \\u043d\\u0430 \\u043f\\u0440\\u043e\\u0434\\u043b\\u0435\\u043d\\u0438\\u0435: 10%]"]
-gap = "6"
-note = "owner: the quote names the chosen secondary discount only as «Другие скидки» (after this row's fix), without its source and percent. Proposal: build: texts quote_line_discount_<source> («Скидка на продление», «Кампания продления») with {percent}; QuoteLine.detail already has the source, percent needs a field; purchase._line + texts.py + models.py, ~1 commit. Cite: standalone/store/catalog.py translate (detail=selected_secondary.source); texts.py quote_other_discounts"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_second_discount_is_named_by_its_source"]
+note = "plan 10.16, Б4: the line is «Скидка на продление» / «Кампания продления» by QuoteLine.detail, only the chosen source; the core shows the port's amount instead of the old «: 10%»"
 
 ["tests/port_reference/test_retention_display.py::test_quote_identifies_the_selected_discount_without_promising_other_candidate[renewal_campaign-20-\\u041a\\u0430\\u043c\\u043f\\u0430\\u043d\\u0438\\u044f \\u043f\\u0440\\u043e\\u0434\\u043b\\u0435\\u043d\\u0438\\u044f: 20%]"]
-gap = "6"
-note = "owner: the quote names the chosen secondary discount only as «Другие скидки» (after this row's fix), without its source and percent. Proposal: build: texts quote_line_discount_<source> («Скидка на продление», «Кампания продления») with {percent}; QuoteLine.detail already has the source, percent needs a field; purchase._line + texts.py + models.py, ~1 commit. Cite: standalone/store/catalog.py translate (detail=selected_secondary.source); texts.py quote_other_discounts"
+replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_second_discount_is_named_by_its_source"]
+note = "plan 10.16, Б4: the line is «Скидка на продление» / «Кампания продления» by QuoteLine.detail, only the chosen source; the core shows the port's amount instead of the old «: 10%»"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[1-1 \\u0434\\u0435\\u043d\\u044c]"]
 gap = "6"

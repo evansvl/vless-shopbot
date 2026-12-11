@@ -224,11 +224,49 @@ async def test_the_quote_names_promo_period_other_and_method_discounts():
         text = no_error(world)
         assert "Промокод OWNER: </b>-10,00 ₽" in text, text
         assert "Скидка за период: </b>-10,00 ₽" in text, text
-        assert "Другие скидки: </b>-2,00 ₽" in text, text
+        assert "Кампания продления: </b>-2,00 ₽" in text, text
         assert "Скидка за способ оплаты: -3,00 ₽" in text, text
         assert "Итого: </b>74,00 ₽" in text, text
         # The method discount is not a line of its own.
         assert text.count("-3,00 ₽") == 1, text
+    finally:
+        await world.close()
+
+
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        ("near_expiry_renewal", "Скидка на продление"),
+        ("renewal_campaign", "Кампания продления"),
+        ("loyalty", "Скидка за стаж"),
+        ("configured_secondary", "Скидка по условиям тарифа"),
+        ("", "Другие скидки"),
+        ("unknown_source", "Другие скидки"),
+    ],
+)
+async def test_the_second_discount_is_named_by_its_source(source, expected):
+    """test_quote_identifies_the_selected_discount_without_promising_other_candidate (plan
+    10.16, Б4): the line names the discount the port chose, as the old bot named it; a source
+    the core does not know keeps «Другие скидки». The old bot added the percent, the core
+    shows the port's amount."""
+
+    def secondary(quote):
+        lines = (
+            QuoteLine(kind="base", amount_kop=9_900),
+            QuoteLine(kind="discount", amount_kop=-990, detail=source),
+        )
+        return replace(quote, lines=lines, total_kop=8_910)
+
+    backend = memory_backend()
+    spied(backend, secondary)
+    world = await open_world(backend, Fixture(subscriptions=False))
+    try:
+        await to_methods(world)
+        await press(world, await merchant(world))
+        text = no_error(world)
+        assert f"{expected}: </b>-9,90 ₽" in text, text
+        others = {"Скидка на продление", "Кампания продления", "Другие скидки"} - {expected}
+        assert not any(other in text for other in others), text
     finally:
         await world.close()
 

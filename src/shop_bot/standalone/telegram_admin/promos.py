@@ -135,6 +135,12 @@ def _limit(value: object) -> str:
     return "без лимита" if value is None else str(value)
 
 
+def _page(action: Action) -> int:
+    """The list page in the button's data: 1 to 1000, anything else is the first page."""
+    page = action.data.get("page", 1)
+    return page if type(page) is int and 1 <= page <= 1000 else 1
+
+
 def register(router: Router, console: Any, admin: Any) -> None:
     async def allowed(host: AdminHost, *, keep_input: bool = False) -> bool:
         if not keep_input:
@@ -160,8 +166,7 @@ def register(router: Router, console: Any, admin: Any) -> None:
         if not await allowed(host):
             return
         items = list(await call(host, "bot_promos"))
-        page = action.data.get("page", 1)
-        page = page if type(page) is int and 1 <= page <= 1000 else 1
+        page = _page(action)
         visible = items[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
         rows = [[host.button("Создать промокод", CREATE, icon="admin_promo_create")]]
         rows += [
@@ -229,14 +234,19 @@ def register(router: Router, console: Any, admin: Any) -> None:
                     "остаток учитывает исторические резервы."
                 )
             )
+        page = _page(action)
         delete = host.button(
             "Удалить промокод",
             DELETE,
             icon="admin_promo_confirm",
             style="danger",
             code=promo["code"],
+            page=page,
         )
-        await host.show("admin_promos", "Промокоды", body, [[delete]], back=PROMOS)
+        # «Назад» to the list page the card was opened from (plan 10.16, Б5).
+        await host.show(
+            "admin_promos", "Промокоды", body, [[delete]], back=PROMOS, back_data={"page": page}
+        )
 
     async def delete(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
         host = AdminHost(ctx, console)
@@ -256,7 +266,15 @@ def register(router: Router, console: Any, admin: Any) -> None:
             style="danger",
             code=promo["code"],
         )
-        await host.show("admin_promos", "Промокоды", body, [[confirm]], back=PROMOS)
+        # «Назад» to the card, which keeps its list page (plan 10.16, Б5).
+        await host.show(
+            "admin_promos",
+            "Промокоды",
+            body,
+            [[confirm]],
+            back=DETAIL,
+            back_data={"code": promo["code"], "page": _page(action)},
+        )
 
     async def delete_confirm(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
         host = AdminHost(ctx, console)

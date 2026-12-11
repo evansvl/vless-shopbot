@@ -273,7 +273,7 @@ async def profile_screen(ctx: UpdateContext) -> tuple[str, list[list[Button]]]:
         referral = label("referral", texts("button_referral"))
         rows.append([ctx.button(referral, REFERRAL, origin="profile")])
     devices = label("subscriptions", texts("button_devices"))
-    rows.append([ctx.button(devices, SUBSCRIPTIONS)])
+    rows.append([ctx.button(devices, SUBSCRIPTIONS, origin="profile")])
     rows.append(nav_row(ctx))
     return card("profile_heading", texts("profile_title"), "\n".join(lines)), rows
 

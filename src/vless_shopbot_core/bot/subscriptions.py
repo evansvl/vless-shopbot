@@ -6,6 +6,8 @@ the behaviour of the current bot (`sunrise_bot.adapter`: `subscriptions`, `subsc
 
 - the list (`subscriptions`, the stable `a:subscriptions` of old notices and `/subscriptions`)
   opens the card directly when there is one subscription, unless «Назад» asks for the list;
+- «Устройства» of the profile opens the list with `origin=profile`: the list and the card keep
+  it, so «Назад» leads back to the profile and not to the main menu (plan 10.16, Б3);
 - the card shows the tariff, term, device limit and state and, where the backend keeps them
   (port `SubscriptionExtrasSource`), the traffic of the panel's last report. Its «Продлить»,
   «Повысить тариф», «Понизить тариф» and the devices screen's «Докупить устройство» are stable
@@ -75,6 +77,9 @@ UPGRADE = "upgrade"
 DOWNGRADE = "downgrade"
 EXTRA_DEVICES = "extra_devices"
 
+PROFILE = "profile"
+"""The only `origin` of the list and the card: «Устройства» of the profile (plan 10.16, Б3)."""
+
 PAGE = 5
 """Devices per page, as in the current bot."""
 BULK_LIMIT = 100
@@ -116,11 +121,11 @@ async def on_command(message: Message, ctx: UpdateContext) -> None:
 
 
 async def on_list(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
-    await show_list(ctx, show_all=bool(action.data.get("show_list")))
+    await show_list(ctx, show_all=bool(action.data.get("show_list")), origin=_origin(action))
 
 
 async def on_card(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
-    await show_card(ctx, await _subscription(ctx, action))
+    await show_card(ctx, await _subscription(ctx, action), origin=_origin(action))
 
 
 async def on_connect(query: CallbackQuery, ctx: UpdateContext, action: Action) -> None:
@@ -295,13 +300,17 @@ async def on_claim_link(message: Message, ctx: UpdateContext) -> None:
 # Screens
 
 
-async def show_list(ctx: UpdateContext, *, show_all: bool = False) -> None:
-    """«Мои подписки»: the card itself when there is one subscription and `show_all` is off."""
+async def show_list(
+    ctx: UpdateContext, *, show_all: bool = False, origin: str | None = None
+) -> None:
+    """«Мои подписки»: the card itself when there is one subscription and `show_all` is off.
+
+    With `origin` «Назад» goes back to that screen (the profile) instead of the main menu."""
     ctx.conversation.finish()
     texts = ctx.texts
     subscriptions = await ctx.backends.subscriptions.list(ctx.scope, _customer_id(ctx))
     if len(subscriptions) == 1 and not show_all:
-        await show_card(ctx, subscriptions[0])
+        await show_card(ctx, subscriptions[0], origin=origin, single=origin is not None)
         return
     if not subscriptions:
         # Someone moved here by an import (spec 4.10) lands on this screen: offer the claim.
@@ -312,12 +321,17 @@ async def show_list(ctx: UpdateContext, *, show_all: bool = False) -> None:
         await ctx.show(text, [[add], *await _claim_rows(ctx), nav_row(ctx)])
         return
     names = _names(ctx, subscriptions)
+    from_origin = {"origin": origin} if origin else {}
     rows = [
-        [ctx.button(label("subscription", _list_label(ctx, names, s)), CARD, sid=s.id)]
+        [
+            ctx.button(
+                label("subscription", _list_label(ctx, names, s)), CARD, sid=s.id, **from_origin
+            )
+        ]
         for s in subscriptions
     ]
     text = card("subscription_heading", texts("subscriptions_title"), texts("subscriptions_choose"))
-    await ctx.show(text, [*rows, nav_row(ctx)])
+    await ctx.show(text, [*rows, nav_row(ctx, origin or "main")])
 
 
 def _list_label(ctx: UpdateContext, names: dict[str, str], subscription: Subscription) -> str:
@@ -331,11 +345,21 @@ def _list_label(ctx: UpdateContext, names: dict[str, str], subscription: Subscri
     return ctx.texts("subscription_button_held", name=name, status=state)
 
 
-async def show_card(ctx: UpdateContext, subscription: Subscription) -> None:
-    """The card of one subscription; the `subscription` view other modules open (row 3.2)."""
+async def show_card(
+    ctx: UpdateContext,
+    subscription: Subscription,
+    *,
+    origin: str | None = None,
+    single: bool = False,
+) -> None:
+    """The card of one subscription; the `subscription` view other modules open (row 3.2).
+
+    `origin`: the screen the list was opened from; `single`: the list was skipped, so «Назад»
+    goes straight to `origin`."""
     texts = ctx.texts
+    back = _card_back(ctx, origin, single)
     if _held(subscription):
-        await _show_held_card(ctx, subscription)
+        await _show_held_card(ctx, subscription, back)
         return
     lines = [
         texts(
@@ -390,11 +414,22 @@ async def show_card(ctx: UpdateContext, subscription: Subscription) -> None:
     if not _rotating(subscription):
         rotate = label("link", texts("button_rotate"))
         rows.append([ctx.button(rotate, ROTATE_CONFIRM, sid=sid, back=CARD)])
-    rows.append(nav_row(ctx, SECTION, show_list=True))
+    rows.append(back)
     await ctx.show(text, rows)
 
 
-async def _show_held_card(ctx: UpdateContext, subscription: Subscription) -> None:
+def _card_back(ctx: UpdateContext, origin: str | None, single: bool) -> list[Button]:
+    """«Назад» of the card: the list, kept with its origin, or the origin itself."""
+    if origin is None:
+        return nav_row(ctx, SECTION, show_list=True)
+    if single:
+        return nav_row(ctx, origin)
+    return nav_row(ctx, SECTION, show_list=True, origin=origin)
+
+
+async def _show_held_card(
+    ctx: UpdateContext, subscription: Subscription, back: list[Button] | None = None
+) -> None:
     """A subscription held for deletion from the panel, or deleted from it (row 3.8): its
     tariff and state, the retention text, support and «Назад»; no panel data, no action."""
     texts = ctx.texts
@@ -408,7 +443,8 @@ async def _show_held_card(ctx: UpdateContext, subscription: Subscription) -> Non
         f"<b>{html_escape(_title(ctx, subscription))}</b>\n\n{held}\n\n"
         f"{_retention_text(ctx, subscription)}"
     )
-    await ctx.show(text, [*contact_rows(ctx), nav_row(ctx, SECTION, show_list=True)])
+    back = back or nav_row(ctx, SECTION, show_list=True)
+    await ctx.show(text, [*contact_rows(ctx), back])
 
 
 async def show_devices(ctx: UpdateContext, subscription: Subscription, *, page: int = 0) -> None:
@@ -506,6 +542,11 @@ async def _subscription(ctx: UpdateContext, action: Action) -> Subscription:
     if found is None:
         raise NotFound()
     return found
+
+
+def _origin(action: Action) -> str | None:
+    """The screen «Назад» returns to; anything but the profile is the default."""
+    return PROFILE if action.data.get("origin") == PROFILE else None
 
 
 def _held(subscription: Subscription) -> bool:
