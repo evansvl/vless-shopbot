@@ -223,14 +223,6 @@ async def test_snapshot_update_does_not_touch_the_reference(memory_screens, monk
     assert (SNAPSHOTS / f"{EXAMPLE}.json").read_bytes() == before
 
 
-def test_update_command_refuses_while_the_old_test_exists(tmp_path, capsys):
-    out = tmp_path / "snapshots"
-    out.mkdir()
-    code = update_reference.main([EXAMPLE], snapshots=out)
-    assert code == 2 and "deviations.toml" in capsys.readouterr().out
-    assert list(out.iterdir()) == []
-
-
 @pytest.mark.parametrize("name, message", [("nope", "unknown"), ("main_menu", "pending")])
 def test_update_command_refuses_unknown_and_pending_scenarios(tmp_path, capsys, name, message):
     if name in SCENARIOS and not SCENARIOS[name].pending:

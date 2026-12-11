@@ -3,8 +3,8 @@
 
 # --- tests/core/screens/test_harness.py
 ["tests/core/screens/test_harness.py::test_update_command_refuses_while_the_old_test_exists"]
-gap = "7"
-note = "the refusal goes when the old snapshot test is deleted; the reference is regenerated from the core"
+reason = "the old snapshot test (tests/test_screen_snapshots.py) is deleted with the old bot's tests, so update_reference has nothing to refuse; its refusal code and README lines go with the regenerated reference"
+cite = "дизайн 3.8 (vpn.supply docs/reviews/design-3.8-core-default.md), раздел 4, шаг 4 и раздел 7, коммиты 6 и 7"
 
 # --- tests/port_reference/test_admin_calendar.py
 ["tests/port_reference/test_admin_calendar.py::test_calendar_uses_real_leap_years[2000-True]"]

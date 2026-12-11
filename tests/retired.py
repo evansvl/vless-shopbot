@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 IDS = Path(__file__).with_name("retired_tests.ids")
 MAP = Path(__file__).with_name("retired_tests.toml")
 
-DELETION_DONE = False
+DELETION_DONE = True
 """Set by the commit that deletes the old tests (design 3.8, commit 6): from then on no `gap`."""
 
 COMMITS = frozenset({"1", "2", "3", "4a", "4b", "5", "6", "7", "8"})

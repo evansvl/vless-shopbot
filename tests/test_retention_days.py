@@ -411,26 +411,6 @@ def test_day_count_plural(count, text):
     assert day_count(count) == text
 
 
-@pytest.mark.parametrize("days, unit", [(1, "1 день"), (3, "3 дня"), (30, "30 дней")])
-def test_bot_notice_names_the_policy_days(days, unit):
-    from sunrise_bot import copy
-
-    notice = copy.retention_notice(
-        {"retention_state": "none", "cleanup_at": now().isoformat(), "cleanup_days": days}
-    )
-    assert notice.startswith(
-        f"Удаление VPN-подписки из панели запланировано через {unit} после окончания срока"
-    )
-    assert "—" not in notice
-
-
-def test_regression_guard_bot_notice_omits_deletion_when_off():
-    # Regression guard: without a planned deletion the notice has no deletion sentence.
-    from sunrise_bot import copy
-
-    assert copy.retention_notice({"retention_state": "none", "cleanup_at": None}) == ""
-
-
 def test_projection_carries_the_policy_days(jobs, monkeypatch):
     context = retention(
         jobs, monkeypatch, timedelta(days=1), {"enabled": True, "days_after_expiry": 3}

@@ -1,6 +1,7 @@
 """Every test row 3.8 removes, moves or renames is in the map (tests/retired.py, design 3.8)."""
 
 import pytest
+import retired
 from levels import COLLECTED, WHOLE_SUITE
 from retired import collection_problems, frozen_ids, load_map, map_problems
 
@@ -11,6 +12,14 @@ NEW = "tests/test_retired_tests.py::test_the_map_is_well_formed"
 def test_the_map_is_well_formed():
     problems = map_problems(frozen_ids(), load_map())
     assert not problems, "\n".join(problems)
+
+
+def test_the_old_tests_are_deleted_and_no_gap_is_left():
+    """Design 3.8, commit 6: from the deletion on every entry is a replacement or a reason."""
+    assert retired.DELETION_DONE
+    gaps = [key for key, entry in load_map().items() if "gap" in entry]
+    assert gaps == []
+    assert not (retired.ROOT / "tests" / "port_reference").exists()
 
 
 def test_every_test_gone_since_the_frozen_list_is_mapped(request):
