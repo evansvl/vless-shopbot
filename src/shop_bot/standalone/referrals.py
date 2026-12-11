@@ -263,7 +263,10 @@ def order_status_in(
         if event.kind in ("dispute", "dispute_won"):
             last_dispute = event.kind
         if event.kind == "dispute_won":
-            status = "succeeded"
+            # The won dispute no longer counts (`refund_totals`), the refunds before it still do:
+            # a full refund stays refunded, a partial one leaves the payment succeeded.
+            refunded = refund_totals(seen, order.id).refunded
+            status = refund_status("succeeded", "refund", refunded=refunded, payment_amount=amount)
             continue
         refunded = refund_totals(seen, order.id).refunded
         status = refund_status(status, event.kind, refunded=refunded, payment_amount=amount)

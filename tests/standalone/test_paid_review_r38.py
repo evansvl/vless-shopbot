@@ -301,6 +301,39 @@ async def test_disputes_and_refund_amounts_decide_over_checkout_statuses(
     assert (found.status, found.confirmation_url) == (status, None), (before, ledger, after)
 
 
+LEDGER_STEPS = ("dispute", "dispute_won", "refund_partial", "refund_full")
+MIXED_CASES = [
+    # (provider events in their order: checkout statuses and ledger steps, expected status)
+    (["paid", "refund", "refund_full", "chargeback", "dispute", "dispute_won"], "refunded"),
+    (
+        ["paid", "refund", "refund_full", "chargeback", "dispute", "dispute_won", "expired"],
+        "refunded",
+    ),
+    (["paid", "refund", "refund_partial", "chargeback", "dispute", "dispute_won"], "succeeded"),
+    (["paid", "chargeback", "dispute", "dispute_won", "refund", "refund_full"], "refunded"),
+    (["paid", "chargeback", "dispute", "dispute_won", "refund", "refund_partial"], "succeeded"),
+    (["paid", "chargeback", "dispute", "dispute_won", "refund_full", "expired"], "refunded"),
+]
+
+
+@pytest.mark.money
+@pytest.mark.parametrize(
+    "events,status", MIXED_CASES, ids=["-".join(case[0]) for case in MIXED_CASES]
+)
+async def test_refunds_before_and_after_a_won_dispute_are_counted(shop, events, status):
+    """Re-audit of 132f164: a won dispute restores the payment only as far as refunds allow:
+    a full refund before or after the win stays refunded, a partial one keeps it paid."""
+    h, s, raw = shop
+    c, payment = await link_order(h, s)
+    for event in events:
+        if event in LEDGER_STEPS:
+            await _ledger(raw, s, payment.id, event, payment.amount_kop)
+        else:
+            apply(raw, payment.id, event)
+    found = await seen(h, s, c, payment.id)
+    assert (found.status, found.confirmation_url) == (status, None), events
+
+
 @pytest.mark.money
 @settings(deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(
