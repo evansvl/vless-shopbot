@@ -422,32 +422,32 @@ note = "with local_test the review offers «Тест себе»"
 
 # --- tests/port_reference/test_catalog_description_content.py
 ["tests/port_reference/test_catalog_description_content.py::test_catalog_projection_preserves_separate_existing_intro_keys"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_catalog_projection_preserves_separate_existing_intro_keys"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_converter_rejects_non_string_or_unbounded_source[123]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_converter_rejects_non_string_or_unbounded_source"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_converter_rejects_non_string_or_unbounded_source[None]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_converter_rejects_non_string_or_unbounded_source"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_converter_rejects_non_string_or_unbounded_source[raw2]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_converter_rejects_non_string_or_unbounded_source"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_legacy_emoji_attribute_and_mixed_escaped_markup_keep_exact_id[emoji-id]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_legacy_emoji_attribute_and_mixed_escaped_markup_keep_exact_id"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_legacy_emoji_attribute_and_mixed_escaped_markup_keep_exact_id[emoji_id]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_legacy_emoji_attribute_and_mixed_escaped_markup_keep_exact_id"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_legacy_emoji_attribute_and_mixed_escaped_markup_keep_exact_id[id]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_legacy_emoji_attribute_and_mixed_escaped_markup_keep_exact_id"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_main_catalog_never_combines_lot_descriptions_and_selected_lot_keeps_premium[False]"]
 gap = "6"
@@ -458,36 +458,36 @@ gap = "6"
 note = "owner Q4: authored HTML/custom emoji in catalog intro and tariff text (core escapes); lot-only text: snapshot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_malformed_or_active_markup_never_reaches_telegram[<a href=\"javascript:bad()\">\\u041d\\u0435 \\u0441\\u0441\\u044b\\u043b\\u043a\\u0430</a>]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_malformed_or_active_markup_never_reaches_telegram"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_malformed_or_active_markup_never_reaches_telegram[<b>\\u041d\\u0435\\u0437\\u0430\\u043a\\u0440\\u044b\\u0442\\u044b\\u0439 \\u0442\\u0435\\u043a\\u0441\\u0442]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_malformed_or_active_markup_never_reaches_telegram"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_malformed_or_active_markup_never_reaches_telegram[<script>alert(1)</script><img src=\"https://example.test/image\" onerror=\"bad()\">]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_malformed_or_active_markup_never_reaches_telegram"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_malformed_or_active_markup_never_reaches_telegram[<tg-emoji emoji-id=\"123\" emoji-id=\"456\">\\U0001f310</tg-emoji>]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_malformed_or_active_markup_never_reaches_telegram"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_malformed_or_active_markup_never_reaches_telegram[<tg-emoji emoji-id=\"123\" onclick=\"bad()\">\\U0001f310</tg-emoji>]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_malformed_or_active_markup_never_reaches_telegram"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_owned_html_preserves_premium_bold_links_and_line_breaks[False]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_owned_html_preserves_premium_bold_links_and_line_breaks"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_owned_html_preserves_premium_bold_links_and_line_breaks[True]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_owned_html_preserves_premium_bold_links_and_line_breaks"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_paragraph_and_list_content_retains_readable_order"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_paragraph_and_list_content_retains_readable_order"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_period_buttons_display_authoritative_months_and_discounts_without_changing_payload"]
 replaced_by = ["tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[catalog]", "tests/standalone/screens/test_screens.py::test_screens_match_snapshot_on_standalone[catalog]"]
@@ -502,12 +502,12 @@ gap = "6"
 note = "owner Q4: configured custom emoji on «Промокод»/«FAQ» menu buttons"
 
 ["tests/port_reference/test_catalog_description_content.py::test_stray_list_text_is_preserved_as_safe_plain_fallback[ol]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_stray_list_text_is_preserved_as_safe_plain_fallback"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_stray_list_text_is_preserved_as_safe_plain_fallback[ul]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_stray_list_text_is_preserved_as_safe_plain_fallback"]
+note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 # --- tests/port_reference/test_checkout_moscow.py
 ["tests/port_reference/test_checkout_moscow.py::test_no_bonus_or_credit_skips_source_question_and_uses_server_quote"]
@@ -1213,8 +1213,8 @@ replaced_by = ["tests/standalone/test_conversations_r38.py::test_a_regular_butto
 note = "admin router built with secret=None: an admin's «Профиль» works, a forged hw1: button gives no error"
 
 ["tests/port_reference/test_owner_ui_round4.py::test_shared_default_connection_fallback_omits_removed_notice_only"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_telegram_content.py::test_shared_default_connection_fallback_omits_removed_notice_only"]
+note = "moved unchanged out of port_reference (row 3.8): engine help texts, no old bot"
 
 ["tests/port_reference/test_owner_ui_round4.py::test_signed_owner_notice_resolves_saved_event_then_opens_confirmation_without_mutation"]
 replaced_by = ["tests/standalone/telegram_admin/test_moderation.py::test_signed_hw1_buttons_lead_to_the_same_drafts_and_forged_ones_to_nothing", "tests/standalone/telegram_admin/test_moderation.py::test_the_alert_buttons_open_the_confirmation_of_the_event"]
@@ -1226,24 +1226,24 @@ note = "admin with users_read+device_unlinks_manage: warn/block/remove buttons, 
 
 # --- tests/port_reference/test_panel28_workflow.py
 ["tests/port_reference/test_panel28_workflow.py::test_panel28_workflow_generation_race_prevents_device_delete"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_panel28_workflow.py::test_panel28_workflow_generation_race_prevents_device_delete"]
+note = "the file moved out of port_reference unchanged (row 3.8); its database fixture is tests/engine_fixtures.py"
 
 ["tests/port_reference/test_panel28_workflow.py::test_panel28_workflow_inventory_and_bulk_revoke_generations_preserve_paid_expiry"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_panel28_workflow.py::test_panel28_workflow_inventory_and_bulk_revoke_generations_preserve_paid_expiry"]
+note = "the file moved out of port_reference unchanged (row 3.8); its database fixture is tests/engine_fixtures.py"
 
 ["tests/port_reference/test_panel28_workflow.py::test_panel28_workflow_password_only_rotation_preserves_url_and_proves_marker"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_panel28_workflow.py::test_panel28_workflow_password_only_rotation_preserves_url_and_proves_marker"]
+note = "the file moved out of port_reference unchanged (row 3.8); its database fixture is tests/engine_fixtures.py"
 
 ["tests/port_reference/test_panel28_workflow.py::test_panel28_workflow_rotation_rechecks_origin_before_post"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_panel28_workflow.py::test_panel28_workflow_rotation_rechecks_origin_before_post"]
+note = "the file moved out of port_reference unchanged (row 3.8); its database fixture is tests/engine_fixtures.py"
 
 ["tests/port_reference/test_panel28_workflow.py::test_panel28_workflow_uncertain_rotation_persists_proof_and_never_reposts"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_panel28_workflow.py::test_panel28_workflow_uncertain_rotation_persists_proof_and_never_reposts"]
+note = "the file moved out of port_reference unchanged (row 3.8); its database fixture is tests/engine_fixtures.py"
 
 # --- tests/port_reference/test_panel_freshness_display.py
 ["tests/port_reference/test_panel_freshness_display.py::test_active_subscription_does_not_prove_own_order_is_ready[None]"]
@@ -1497,8 +1497,8 @@ replaced_by = ["tests/standalone/test_session_guard.py::test_guard_denies_empty_
 note = "moved with the session guard to shop_bot.standalone"
 
 ["tests/port_reference/test_presentation.py::test_inline_formatting_preserves_spaces_around_bold_labels"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_core render_classic/plain)"
+replaced_by = ["tests/test_telegram_content.py::test_inline_formatting_preserves_spaces_around_bold_labels"]
+note = "moved unchanged out of port_reference (row 3.8) on sunrise_core.telegram_content"
 
 ["tests/port_reference/test_presentation.py::test_native_heading_preserves_shared_ast_level[1]"]
 reason = "behaviour intentionally removed: native rich messages (render_rich, SendRichMessage); prod never enabled them"
@@ -1521,8 +1521,8 @@ reason = "behaviour intentionally removed: native rich messages (render_rich, Se
 cite = "design-3.8 section 1 (content.py, presentation.py deleted); port/runtime.py:275 passed only custom_emoji"
 
 ["tests/port_reference/test_presentation.py::test_owner_quote_renders_supported_format_and_plain_fallback"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference; drop the render_rich line (rich messages removed)"
+replaced_by = ["tests/test_telegram_content.py::test_owner_quote_renders_supported_format_and_plain_fallback"]
+note = "moved out of port_reference (row 3.8) on sunrise_core.telegram_content; the render_rich line dropped: rich messages went with the old presenter"
 
 ["tests/port_reference/test_presentation.py::test_parse_error_retries_only_delivery_in_plaintext"]
 gap = "6"
@@ -1541,12 +1541,12 @@ reason = "behaviour intentionally removed: native rich messages (render_rich, Se
 cite = "design-3.8 section 1 (content.py, presentation.py deleted); port/runtime.py:275 passed only custom_emoji"
 
 ["tests/port_reference/test_presentation.py::test_semantic_content_escapes_names_and_keeps_emoji_string"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference; drop the render_rich line (rich messages removed)"
+replaced_by = ["tests/test_telegram_content.py::test_semantic_content_escapes_names_and_keeps_emoji_string"]
+note = "moved out of port_reference (row 3.8) on sunrise_core.telegram_content; the render_rich line dropped: rich messages went with the old presenter"
 
 ["tests/port_reference/test_presentation.py::test_semantic_inline_styles_breaks_and_ordered_lists_have_readable_fallback"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_core render_classic/plain)"
+replaced_by = ["tests/test_telegram_content.py::test_semantic_inline_styles_breaks_and_ordered_lists_have_readable_fallback"]
+note = "moved unchanged out of port_reference (row 3.8) on sunrise_core.telegram_content"
 
 ["tests/port_reference/test_presentation.py::test_session_denies_restored_recipient_without_network"]
 replaced_by = ["tests/standalone/test_session_guard.py::test_session_denies_restored_recipient_without_network"]
@@ -1566,28 +1566,28 @@ gap = "6"
 note = "owner Q4: custom emoji on core buttons/headers; flag to menu rendering; its RuntimeConfig part goes with plan 4"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_typed_emoji_flag_rejects_malformed_values[]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.settings flag)"
+replaced_by = ["tests/test_telegram_content.py::test_typed_emoji_flag_rejects_malformed_values"]
+note = "moved unchanged out of port_reference (row 3.8): sunrise_infrastructure.settings flag, no old bot"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_typed_emoji_flag_rejects_malformed_values[not-verified]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.settings flag)"
+replaced_by = ["tests/test_telegram_content.py::test_typed_emoji_flag_rejects_malformed_values"]
+note = "moved unchanged out of port_reference (row 3.8): sunrise_infrastructure.settings flag, no old bot"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_typed_emoji_flag_rejects_malformed_values[unknown]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.settings flag)"
+replaced_by = ["tests/test_telegram_content.py::test_typed_emoji_flag_rejects_malformed_values"]
+note = "moved unchanged out of port_reference (row 3.8): sunrise_infrastructure.settings flag, no old bot"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_typed_verified_emoji_flag_remains_off_until_enabled[None]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.settings flag)"
+replaced_by = ["tests/test_telegram_content.py::test_typed_verified_emoji_flag_remains_off_until_enabled"]
+note = "moved unchanged out of port_reference (row 3.8): sunrise_infrastructure.settings flag, no old bot"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_typed_verified_emoji_flag_remains_off_until_enabled[false]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.settings flag)"
+replaced_by = ["tests/test_telegram_content.py::test_typed_verified_emoji_flag_remains_off_until_enabled"]
+note = "moved unchanged out of port_reference (row 3.8): sunrise_infrastructure.settings flag, no old bot"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_typed_verified_emoji_flag_remains_off_until_enabled[true]"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference (sunrise_infrastructure.settings flag)"
+replaced_by = ["tests/test_telegram_content.py::test_typed_verified_emoji_flag_remains_off_until_enabled"]
+note = "moved unchanged out of port_reference (row 3.8): sunrise_infrastructure.settings flag, no old bot"
 
 # --- tests/port_reference/test_promo_admin_management.py
 ["tests/port_reference/test_promo_admin_management.py::test_delete_cancel_returns_to_detail_and_original_list_page"]
@@ -1996,24 +1996,24 @@ replaced_by = ["tests/standalone/telegram_admin/test_flow.py::test_an_admin_with
 note = "admin menu follows capabilities; a section without one says unavailable (product add gone, Q5a)"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_broadcast_delegates_to_common_consent_and_durable_delivery"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_bot_admin_engine.py::test_v11_bot_broadcast_delegates_to_common_consent_and_durable_delivery"]
+note = "moved unchanged out of port_reference (row 3.8): BotAdmin engine facade, no old bot"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_campaign_uses_real_web_visits_without_changing_telegram_first_touch"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_bot_admin_engine.py::test_v11_bot_campaign_uses_real_web_visits_without_changing_telegram_first_touch"]
+note = "moved unchanged out of port_reference (row 3.8): BotAdmin engine facade, no old bot"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_dangerous_change_does_not_depend_on_web_totp_freshness"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_bot_admin_engine.py::test_v11_bot_dangerous_change_does_not_depend_on_web_totp_freshness"]
+note = "moved unchanged out of port_reference (row 3.8): BotAdmin engine facade, no old bot"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_message_allows_admin_but_gift_and_backups_remain_owner_only"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_bot_admin_engine.py::test_v11_bot_message_allows_admin_but_gift_and_backups_remain_owner_only"]
+note = "moved unchanged out of port_reference (row 3.8): BotAdmin engine facade, no old bot"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_ordinary_admin_cannot_invoke_owner_mutations_and_owner_needs_no_web_mfa"]
-gap = "6"
-note = "keep: engine-only, move out of port_reference"
+replaced_by = ["tests/test_bot_admin_engine.py::test_v11_bot_ordinary_admin_cannot_invoke_owner_mutations_and_owner_needs_no_web_mfa"]
+note = "moved unchanged out of port_reference (row 3.8): BotAdmin engine facade, no old bot"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_owner_gift_and_premium_message_require_review_before_real_service_write"]
 replaced_by = ["tests/standalone/telegram_admin/test_gift_r38.py::test_a_gift_of_the_same_tariff_extends_the_paid_subscription_once", "tests/standalone/telegram_admin/test_gift_r38.py::test_an_admin_message_keeps_its_custom_emoji"]

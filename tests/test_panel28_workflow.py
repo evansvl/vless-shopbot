@@ -1,10 +1,10 @@
 """Shared `panel28_workflow` fixture: real Commerce, provisioning worker and customer operations over a
 scripted Remnawave 2.8 double (ported from shipap tests/integration/test_panel_28_workflows.py at cbcea3b).
 
-The fixture is imported by test_v7_device_parity.py and wrapped by test_shared_backend.py. It also keeps the source
-workflow tests about device revoke and link rotation, which check the fixture itself.
+It keeps the source workflow tests about device revoke and link rotation, which check the engine
+through the fixture (moved out of port_reference in row 3.8: they need no old bot).
 
-Adapted: shipap's isolated_database (PostgreSQL only) is replaced by the one in test_shared_backend.py
+Adapted: shipap's isolated_database (PostgreSQL only) is replaced by the one in engine_fixtures.py
 (SQLite in a tmp_path subfolder, a disposable PostgreSQL schema when SHOPBOT_TEST_POSTGRES_URL is set).
 SQUAD, new_job and panel_response are private copies of the helpers in shipap
 tests/integration/test_panel_auto_provisioning.py; accept_test_legal comes from shipap
@@ -24,7 +24,9 @@ from uuid import uuid4
 import fakeredis
 import httpx
 import pytest
+from engine_fixtures import SYNTHETIC_DATABASE_URL, SyntheticSettings, isolated_database
 from sqlalchemy import select
+
 from sunrise_infrastructure.accounts import Accounts
 from sunrise_infrastructure.commerce import Commerce
 from sunrise_infrastructure.customer_operations import CustomerOperations
@@ -33,8 +35,6 @@ from sunrise_infrastructure.panel import RemnawaveTest
 from sunrise_infrastructure.panel_events import PanelEvents
 from sunrise_infrastructure.provisioning import Provisioning
 from sunrise_infrastructure.security import RateGuard
-
-from .test_shared_backend import SYNTHETIC_DATABASE_URL, SyntheticSettings, isolated_database
 
 TG = "70000000000000001"
 NODE = "20000000-0000-4000-8000-000000000003"
@@ -89,15 +89,21 @@ def accept_test_legal(commerce, account_id):
     """shipap tests/legal_fixture.py: explicit synthetic consent before the purchase checks."""
     documents = [
         {"document_type": "offer", "version": "fixture-v6", "url": "https://example.test/offer"},
-        {"document_type": "privacy", "version": "fixture-v6", "url": "https://example.test/privacy"},
+        {
+            "document_type": "privacy",
+            "version": "fixture-v6",
+            "url": "https://example.test/privacy",
+        },
     ]
-    commerce.legal.configure(None, documents, "Явная подготовка синтетического теста", only_if_missing=True)
+    commerce.legal.configure(
+        None, documents, "Явная подготовка синтетического теста", only_if_missing=True
+    )
     commerce.accept_legal(account_id, commerce.legal.public()["documents"], "website", "checkout")
 
 
 @contextmanager
 def panel28_workflow_context(tmp_path):
-    """The fixture body; test_shared_backend.py wraps it lazily to avoid a circular import."""
+    """The fixture body, also wrapped by other tests."""
     folder = tmp_path / "panel28"
     folder.mkdir()
     with isolated_database(folder) as db:
@@ -139,7 +145,9 @@ def panel28_workflow_context(tmp_path):
             elif request.url.path == "/api/hwid/devices/delete":
                 body = json.loads(request.content)
                 assert body["userUuid"] == state["user"]["uuid"]
-                state["devices"] = [item for item in state["devices"] if item["hwid"] != body["hwid"]]
+                state["devices"] = [
+                    item for item in state["devices"] if item["hwid"] != body["hwid"]
+                ]
             elif request.method == "POST":
                 state["user"] = panel_response(json.loads(request.content)) | {
                     "id": 123,
@@ -152,7 +160,9 @@ def panel28_workflow_context(tmp_path):
             else:
                 result = state["user"]
             return (
-                httpx.Response(200, json={"response": result}) if result is not None else httpx.Response(404)
+                httpx.Response(200, json={"response": result})
+                if result is not None
+                else httpx.Response(404)
             )
 
         panel = RemnawaveTest(
@@ -209,7 +219,9 @@ def panel28_workflow(tmp_path):
         yield value
 
 
-def test_panel28_workflow_inventory_and_bulk_revoke_generations_preserve_paid_expiry(panel28_workflow):
+def test_panel28_workflow_inventory_and_bulk_revoke_generations_preserve_paid_expiry(
+    panel28_workflow,
+):
     db, _, commerce, events, operations, state, sid, _ = panel28_workflow
     assert events.reconcile_owned(sid, initial=True)["status"] == "ok"
     inventory = operations.inventory(301, sid)
@@ -246,9 +258,19 @@ def test_panel28_workflow_uncertain_rotation_persists_proof_and_never_reposts(pa
         sub = tx.get(Subscription, sid)
         record = tx.get(Setting, "panel_test:" + sid).value
         assert sub.panel_uuid == old[0] and sub.expires_at == old[2]
-        assert sub.short_uuid == record["binding"]["short_uuid"] == state["user"]["shortUuid"] != old[1]
+        assert (
+            sub.short_uuid
+            == record["binding"]["short_uuid"]
+            == state["user"]["shortUuid"]
+            != old[1]
+        )
         assert sub.connection_url == record["connection_url"] == state["user"]["subscriptionUrl"]
-    assert sum(method == "POST" and path.endswith("/actions/revoke") for method, path in state["calls"]) == 1
+    assert (
+        sum(
+            method == "POST" and path.endswith("/actions/revoke") for method, path in state["calls"]
+        )
+        == 1
+    )
 
 
 def test_panel28_workflow_rotation_rechecks_origin_before_post(panel28_workflow):
@@ -264,7 +286,9 @@ def test_panel28_workflow_rotation_rechecks_origin_before_post(panel28_workflow)
     assert commerce.provisioning.run_jobs() == 0
     with db.transaction() as tx:
         assert tx.get(Job, result["job_id"]).state == "review"
-    assert not any(method == "POST" and path.endswith("/actions/revoke") for method, path in state["calls"])
+    assert not any(
+        method == "POST" and path.endswith("/actions/revoke") for method, path in state["calls"]
+    )
 
 
 def test_panel28_workflow_password_only_rotation_preserves_url_and_proves_marker(panel28_workflow):

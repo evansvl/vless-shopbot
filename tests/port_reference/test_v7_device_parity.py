@@ -22,9 +22,9 @@ from aiogram import Bot
 from shop_bot.standalone.safety import BotSafety
 from sunrise_bot.adapter import BotApplication
 from sunrise_core.errors import DomainError
+from test_panel28_workflow import panel28_workflow  # noqa: F401 - fixture
 
 from .test_dispatcher import FakeCommerce, callback_update, find_button, message_update
-from .test_panel28_workflow import panel28_workflow  # noqa: F401 - fixture
 from .test_presentation import TOKEN, FakeSession
 
 AID = "9223372036854775700"
