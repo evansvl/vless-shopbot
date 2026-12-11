@@ -12,10 +12,8 @@
             [
               {
                 "text": "🛍 Каталог",
-                "callback": "products <token 1>",
-                "data": {
-                  "intent": "purchase"
-                },
+                "callback": "catalog <token 1>",
+                "data": {},
                 "style": "primary"
               }
             ],
@@ -27,7 +25,7 @@
                 "style": "primary"
               },
               {
-                "text": "🗂 Подписки",
+                "text": "🗂 Мои подписки (0)",
                 "callback": "subscriptions <token 3>",
                 "data": {}
               }
@@ -55,6 +53,18 @@
                 "callback": "help <token 7>",
                 "data": {}
               }
+            ],
+            [
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 8>",
+                "data": {}
+              },
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 9>",
+                "data": {}
+              }
             ]
           ]
         }
@@ -70,20 +80,27 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>Стандартный</b>\n\nТариф: Стандартный\nСрок: 04.12.2026 12:00 МСК\nУстройств: 1\nСостояние: Действует\nНазвание подписки: Пробный период\nТрафик: недоступен\nЛимит трафика: недоступен\nДанные панели: пока недоступны",
+          "text": "<b>Стандартный</b>\n\nТариф: Стандартный\nСрок: 04.12.2026 12:00 МСК\nУстройств: 4\nСостояние: Действует\nНазвание подписки: Подписка #1\nТрафик: недоступен\nЛимит трафика: недоступен\nДанные панели: пока недоступны",
           "keyboard": [
             [
               {
-                "text": "💬 Поддержка по подписке",
+                "text": "✍️ Написать в поддержку",
+                "callback": "support <token 10>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🔗 Другой способ связи",
                 "url": "https://support.example.test/"
               }
             ],
             [
               {
                 "text": "🔌 Подключить подписку",
-                "callback": "connect <token 8>",
+                "callback": "connect <token 11>",
                 "data": {
-                  "sid": "9007199254740999"
+                  "sid": "sub-2"
                 },
                 "style": "primary"
               }
@@ -91,37 +108,44 @@
             [
               {
                 "text": "📦 Продлить",
-                "callback": "periods <token 9>",
-                "data": {
-                  "intent": "renew",
-                  "product_id": "standard",
-                  "sid": "9007199254740999"
-                }
+                "callback": "a:renew:sub-2"
               }
             ],
             [
               {
                 "text": "📱 Устройства",
-                "callback": "devices <token 10>",
+                "callback": "devices <token 12>",
                 "data": {
-                  "sid": "9007199254740999"
+                  "sid": "sub-2"
                 }
               }
             ],
             [
               {
+                "text": "🖥 Докупить устройство",
+                "callback": "a:extra_devices:sub-2"
+              }
+            ],
+            [
+              {
                 "text": "⬆️ Повысить тариф",
-                "callback": "products <token 11>",
+                "callback": "a:upgrade:sub-2"
+              }
+            ],
+            [
+              {
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 13>",
                 "data": {
-                  "intent": "upgrade",
-                  "sid": "9007199254740999"
+                  "back": "subscription",
+                  "sid": "sub-2"
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "subscriptions <token 12>",
+                "callback": "subscriptions <token 14>",
                 "data": {
                   "show_list": true
                 },
@@ -129,7 +153,7 @@
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 13>",
+                "callback": "main <token 15>",
                 "data": {},
                 "style": "danger"
               }

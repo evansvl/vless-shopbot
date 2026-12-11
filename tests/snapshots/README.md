@@ -1,40 +1,37 @@
-# Снимки экранов бота
+# Эталон экранов бота
 
-Снимки ловят случайные изменения интерфейса при переносе экранов из `src/sunrise_bot/adapter.py`.
-Каждый JSON-файл здесь это один сценарий из `tests/test_screen_snapshots.py`: настоящий aiogram
-Dispatcher, фейковые данные (бот `@example_vpn_bot`, бренд «Example VPN»), без сети.
+Каждый JSON-файл здесь это один сценарий из `tests/core/screens/scenarios.py`, записанный с ядра
+на бэкенде memory: настоящий aiogram Dispatcher, фейковые данные (бот `@example_vpn_bot`, бренд
+«Example VPN»), без сети. До строки 3.8 здесь лежали снимки старого бота (этап 0); с 3.8 эталон
+пишет ядро, а замороженная копия старых снимков осталась только для каталога текстов
+(`tests/core/stage0_snapshots/`).
 
-В снимок попадает каждый запрос бота к Telegram за шаг сценария:
+В запись попадает каждый запрос бота к Telegram за шаг сценария:
 
 - `send` / `edit`: HTML-текст как он уходит в Telegram и клавиатура по рядам;
 - кнопка: подпись, затем `callback` (действие меню и `<token N>` вместо случайного токена)
-  с `data` (данные кнопки, ключи отсортированы, случайный ключ идемпотентности `key` заменён
-  на `<random>`), либо `url`, `copy_text` или `web_app`; плюс `style`, если он задан;
-- `photo`: имя файла и подпись (QR-код), `answer_callback`, `get_me`.
+  с `data`, либо `url`, `copy_text` или `web_app`; плюс `style`, если он задан;
+- `photo`: имя файла и подпись (QR-код), `invoice`, `answer_callback`.
 
 Часы заморожены на 2026-12-01 09:00 UTC, поэтому «осталось N дней» не плывёт.
-
-Шаги сценария: `send` (сообщение), `press` (кнопка на последнем экране), `repeat` (повторное
-нажатие кнопки с более раннего экрана), `callback` (сырые данные, например кнопка напоминания)
-и `do` (изменение фейковых сервисов между шагами, например «заказ оплачен»). Сценарии с ожидаемым
-экраном ошибки помечены в `SCENARIOS`; в остальных такой экран роняет тест.
 
 ## Проверка
 
 ```sh
-.venv/bin/python -m pytest -q tests/test_screen_snapshots.py
+.venv/bin/python -m pytest -q tests/core/screens
+SHOPBOT_TEST_PG_BASE_URL=... .venv/bin/python -m pytest -q tests/standalone/screens
 ```
 
-При расхождении тест падает с unified diff между сохранённым и текущим снимком.
+Отличие падает с путём, значением эталона, значением ядра и полным diff. Отличия standalone
+от эталона объявлены в `tests/core/screens/deviations.toml` с `backend = "standalone"`.
 
 ## Обновление
 
-Если экран изменён намеренно:
+Если экран изменён намеренно, эталон переписывает только команда с именами сценариев:
 
 ```sh
-SNAPSHOT_UPDATE=1 .venv/bin/python -m pytest -q tests/test_screen_snapshots.py
+.venv/bin/python tests/core/screens/update_reference.py main_menu promo
 git diff tests/snapshots/
 ```
 
-Просмотрите diff и закоммитьте снимки вместе с изменением кода. Новый сценарий добавляется
-в `SCENARIOS` в тесте, его файл создаётся тем же запуском с `SNAPSHOT_UPDATE=1`.
+Подробности в `tests/core/screens/README.md`, раздел «Обновление эталона».

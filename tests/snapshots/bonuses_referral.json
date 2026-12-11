@@ -7,21 +7,19 @@
         {
           "method": "send",
           "parse_mode": "HTML",
-          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1.",
           "keyboard": [
             [
               {
                 "text": "🛍 Каталог",
-                "callback": "products <token 1>",
-                "data": {
-                  "intent": "purchase"
-                },
+                "callback": "catalog <token 1>",
+                "data": {},
                 "style": "primary"
               }
             ],
             [
               {
-                "text": "🗂 Подписки",
+                "text": "🗂 Мои подписки (2)",
                 "callback": "subscriptions <token 2>",
                 "data": {}
               },
@@ -48,6 +46,18 @@
                 "text": "💬 FAQ",
                 "callback": "help <token 6>",
                 "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 7>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 8>",
+                "data": {}
               }
             ]
           ]
@@ -64,25 +74,27 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>🎉 Бонусы</b>\n\nБонусный баланс: 20,00 ₽\n\nДоступную скидку и сумму списания покажем в расчёте заказа.",
+          "text": "<b>🎉 Бонусы</b>\n\nБонусный баланс: 0,00 ₽\n\nДоступную скидку и сумму списания покажем в расчёте заказа.",
           "keyboard": [
             [
               {
                 "text": "👥 Реферальная система",
-                "callback": "referral <token 7>",
-                "data": {}
+                "callback": "referral <token 9>",
+                "data": {
+                  "origin": "bonuses"
+                }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "main <token 8>",
+                "callback": "main <token 10>",
                 "data": {},
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 9>",
+                "callback": "main <token 11>",
                 "data": {},
                 "style": "danger"
               }
@@ -104,24 +116,24 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>2\n\n💎 <b>Начислено: </b>40,00 ₽\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_101\">https://t.me/example_vpn_bot?start=ref_101</a>",
+          "text": "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>0\n\n💎 <b>Начислено: </b>0,00 ₽\n\nДруг получит скидку 5% на первую оплату.\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_r00001\">https://t.me/example_vpn_bot?start=ref_r00001</a>",
           "keyboard": [
             [
               {
                 "text": "Скопировать ссылку",
-                "copy_text": "https://t.me/example_vpn_bot?start=ref_101"
+                "copy_text": "https://t.me/example_vpn_bot?start=ref_r00001"
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "profile <token 10>",
+                "callback": "bonuses <token 12>",
                 "data": {},
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 11>",
+                "callback": "main <token 13>",
                 "data": {},
                 "style": "danger"
               }

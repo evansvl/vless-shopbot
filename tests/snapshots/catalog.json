@@ -12,16 +12,14 @@
             [
               {
                 "text": "🛍 Каталог",
-                "callback": "products <token 1>",
-                "data": {
-                  "intent": "purchase"
-                },
+                "callback": "catalog <token 1>",
+                "data": {},
                 "style": "primary"
               }
             ],
             [
               {
-                "text": "🗂 Подписки",
+                "text": "🗂 Мои подписки (0)",
                 "callback": "subscriptions <token 2>",
                 "data": {}
               },
@@ -48,6 +46,18 @@
                 "text": "💬 FAQ",
                 "callback": "help <token 6>",
                 "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 7>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 8>",
+                "data": {}
               }
             ]
           ]
@@ -69,33 +79,39 @@
             [
               {
                 "text": "📦 Стандартный",
-                "callback": "periods <token 7>",
+                "callback": "periods <token 9>",
                 "data": {
-                  "intent": "purchase",
-                  "product_id": "standard"
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "📦 Универсальный",
-                "callback": "periods <token 8>",
+                "callback": "periods <token 10>",
                 "data": {
-                  "intent": "purchase",
-                  "product_id": "universal"
+                  "p": "new",
+                  "t": "universal",
+                  "tr": [
+                    "tariffs"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "main <token 9>",
+                "callback": "main <token 11>",
                 "data": {},
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 10>",
+                "callback": "main <token 12>",
                 "data": {},
                 "style": "danger"
               }
@@ -114,60 +130,77 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ",
+          "text": "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее.",
           "keyboard": [
             [
               {
                 "text": "📆 1 месяц (30 дней) · 99,00 ₽",
-                "callback": "bonus_choice <token 11>",
+                "callback": "device_count <token 13>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               },
               {
                 "text": "📆 3 месяца (90 дней) · скидка 10% · 267,30 ₽",
-                "callback": "bonus_choice <token 12>",
+                "callback": "device_count <token 14>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 90,
-                  "product_id": "standard"
+                  "o": "standard-90",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "📆 6 месяцев (180 дней) · скидка 15% · 504,90 ₽",
-                "callback": "bonus_choice <token 13>",
+                "callback": "device_count <token 15>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 180,
-                  "product_id": "standard"
+                  "o": "standard-180",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               },
               {
                 "text": "📆 12 месяцев (365 дней) · скидка 20% · 950,40 ₽",
-                "callback": "bonus_choice <token 14>",
+                "callback": "device_count <token 16>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 365,
-                  "product_id": "standard"
+                  "o": "standard-365",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "products <token 15>",
+                "callback": "tariffs <token 17>",
                 "data": {
-                  "intent": "purchase"
+                  "p": "new",
+                  "t": "standard"
                 },
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 16>",
+                "callback": "main <token 18>",
                 "data": {},
                 "style": "danger"
               }

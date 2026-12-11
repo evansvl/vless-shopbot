@@ -3,14 +3,12 @@
     .venv/bin/python tests/core/screens/update_reference.py <scenario> [<scenario> ...]
 
 The scenarios run on the memory backend with the real screens; the command prints the diff
-against the current reference and writes tests/snapshots/<scenario>.json. It refuses:
+against the current reference and writes tests/snapshots/<scenario>.json. It refuses an
+unknown or pending scenario, and a run without scenario names (there is no "update
+everything").
 
-- while tests/test_screen_snapshots.py exists: the old `BotApplication` still has to match the
-  same files, so until row 3.8 removes it a changed screen is declared in deviations.toml;
-- a pending scenario, and a run without scenario names (there is no "update everything").
-
-`SNAPSHOT_UPDATE=1` is ignored by the core screen tests; it only rewrites the old app's files.
-After an update, delete the scenario's entries in deviations.toml: the test reports them as
+The reference is the core's own screens on memory since row 3.8; a standalone difference is
+declared in deviations.toml with `backend = "standalone"`. After an update, delete the scenario's entries in deviations.toml: the test reports them as
 stale. Commit the snapshot with the screen change and explain it in the report (plan 10.14).
 """
 
@@ -31,8 +29,6 @@ from core.screens.fixture import MemoryScreens  # noqa: E402
 from core.screens.runner import run_scenario  # noqa: E402
 from core.screens.scenarios import SCENARIOS  # noqa: E402
 
-OLD_TEST = Path(__file__).resolve().parents[2] / "test_screen_snapshots.py"
-
 
 async def _record(name: str) -> dict:
     scenario = SCENARIOS[name]
@@ -50,20 +46,12 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     snapshots: Path = SNAPSHOTS,
-    old_test: Path = OLD_TEST,
     out=None,
 ) -> int:
     out = out or sys.stdout
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("scenarios", nargs="+", help="scenario names from scenarios.py")
     args = parser.parse_args(argv)
-    if old_test.exists():
-        print(
-            f"refused: {old_test.name} still checks the old app against these files. "
-            "Until row 3.8 removes it, declare the change in tests/core/screens/deviations.toml.",
-            file=out,
-        )
-        return 2
     for name in args.scenarios:
         if name not in SCENARIOS:
             print(f"refused: unknown scenario {name!r}", file=out)

@@ -1,4 +1,7 @@
-# Intentional differences of the core screens from the stage 0 snapshots (plan 10.14).
+# Intentional differences of the core screens from the reference (plan 10.14).
+#
+# Since row 3.8 the reference is the core's own screens on memory (update_reference.py), so only
+# differences of another backend stay here; the stage 0 deviations were pruned with the update.
 #
 # One array of tables per scenario. Each entry is reviewed with the screen row that adds it,
 # and every test run lists the applied entries in the pytest terminal summary.
@@ -13,841 +16,150 @@
 # A path covers everything below it (`steps[0].calls` covers the whole step). An entry that
 # matches no difference fails the test: delete it when the screen returns to the reference.
 
-# Row 3.2: start, consent, main menu
-
-[[main_menu]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-[[main_menu_trial]]
-path = "steps[0].calls[0].keyboard[1]"
-row = "3.2"
-reason = "no «Пробный период» for a customer with subscriptions (spec 4.4, 8.3: `Catalog.trial` is None), so the buttons move up; «Мои подписки (N)» (plan 10.14 item 6)"
-now = [{text = "🗂 Мои подписки (2)", callback = "<callback>"}, {text = "👤 Профиль", callback = "<callback>"}]
-
-[[main_menu_trial]]
-path = "steps[0].calls[0].keyboard[2]"
-row = "3.2"
-reason = "no «Пробный период» for a customer with subscriptions (spec 4.4, 8.3), the buttons move up"
-now = [{text = "🎁 Бонусы", callback = "<callback>"}, {text = "🏷 Промокод", callback = "<callback>"}]
-
-[[main_menu_trial]]
-path = "steps[0].calls[0].keyboard[3][0]"
-row = "3.2"
-reason = "no «Пробный период» for a customer with subscriptions (spec 4.4, 8.3), «FAQ» moves up"
-now = {text = "💬 FAQ", callback = "<callback>"}
-
-[[main_menu_trial]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.2"
-reason = "no «Пробный период» for a customer with subscriptions (spec 4.4, 8.3): «FAQ» left this place"
-
-[[start_legal]]
-path = "steps[0].calls[0].text"
-row = "3.2"
-reason = "«Принимаю условия» instead of «Принять» (spec 8.6, plan 10.14 item 6)"
-now = "<b>⚖️ Добро пожаловать в Example VPN</b>\n\nПеред использованием сервиса ознакомьтесь с Пользовательским соглашением и Политикой конфиденциальности.\n\nНажимая «Принимаю условия», вы подтверждаете согласие с указанными документами.\n\nДействующие подписки: /subscriptions. Помощь: /help."
-
-[[start_legal]]
-path = "steps[0].calls[0].keyboard[2][0].text"
-row = "3.2"
-reason = "«Принимаю условия» instead of «Принять» (spec 8.6, plan 10.14 item 6)"
-now = "✅ Принимаю условия"
-
-[[start_legal]]
-path = "steps[1].step"
-row = "3.2"
-reason = "the step presses the renamed button «Принимаю условия» (scenarios.RENAMED)"
-now = "press: Принимаю условия"
-
-[[start_legal]]
-path = "steps[1].calls[1].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-[[stale_menu]]
-path = "steps[0].calls[1].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-# Row 3.2: the main menu step of scenarios of other rows
-
-[[trial]]
-path = "steps[0].calls[0].keyboard[1][1].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (0)"
-
-[[catalog]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (0)"
-
-[[catalog_closed]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (0)"
-
-[[checkout]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (0)"
-
-[[checkout_paid]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (0)"
-
-[[checkout_stars]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (0)"
-
-[[subscriptions]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-[[profile]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
+# Row 3.11: referrals
 
 [[bonuses_referral]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-[[promo]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-[[promo]]
-path = "steps[3].calls[1].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-[[help]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.2"
-reason = "«Мои подписки (N)» instead of «Подписки» (spec 8.3, plan 10.14 item 6)"
-now = "🗂 Мои подписки (2)"
-
-# Row 3.6: help, profile, promo codes
-
-[[profile]]
-path = "steps[1].calls[1].text"
-row = "3.6"
-backend = "memory"
-reason = "the account line keeps its meaning, the customer's account id (standalone: the engine account id), but the seeded shop has another id than the old fake's 9223372036854775700; bonus balance 0,00 ₽ because the 20,00 ₽ of the old fake are not seeded (fixture.FIXTURE_GAPS); new line «Потрачено» in rubles, stars apart when there are any (spec 8.3 «профиль»)"
-now = "<b>🪪 Профиль</b>\n\n🆔 <b>Аккаунт: </b>customer-1\n✉️ <b>Email: </b>Не привязан\n💎 <b>Бонусный баланс: </b>0,00 ₽\n💳 <b>Потрачено: </b>0,00 ₽"
-
-[[profile]]
-path = "steps[1].calls[1].text"
-row = "3.6"
+path = "steps[2].calls[1].text"
+row = "3.11"
+reason = "standalone differs from memory: the link carries the engine's referral code"
+now = "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>0\n\n💎 <b>Начислено: </b>0,00 ₽\n\nДруг получит скидку 5% на первую оплату.\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_1000000000\">https://t.me/example_vpn_bot?start=ref_1000000000</a>"
 backend = "standalone"
-reason = "the account line keeps its meaning, the customer's account id (standalone: the engine account id), but the seeded shop has another id than the old fake's 9223372036854775700; bonus balance 0,00 ₽ because the 20,00 ₽ of the old fake are not seeded (fixture.FIXTURE_GAPS); new line «Потрачено» in rubles, stars apart when there are any (spec 8.3 «профиль»)"
-now = "<b>🪪 Профиль</b>\n\n🆔 <b>Аккаунт: </b>1000000000\n✉️ <b>Email: </b>Не привязан\n💎 <b>Бонусный баланс: </b>0,00 ₽\n💳 <b>Потрачено: </b>0,00 ₽"
-
-[[profile]]
-path = "steps[1].calls[1].keyboard"
-row = "3.6"
-reason = "no «Связать аккаунты» in the core profile: вернётся в standalone в 3.7 (owner, 2.12.2026); the navigation row moves up"
-now = [[{text = "👥 Реферальная система", callback = "<callback>"}], [{text = "🗂 Устройства", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[help]]
-path = "steps[1].calls[1].keyboard"
-row = "3.6"
-reason = "the support link becomes the support rows of row 3.6a (`support.contact_rows`): «Написать в поддержку» for tickets and the old link as the extra contact «Другой способ связи» (spec 8.4, 8.7); no topics of the old site («Покупка на сайте», «Автопродление», «Оплата в один клик»): the core bot has none of these (plan 3.6 «за возможностями»)"
-now = [[{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "🏷 Промокоды и скидки", callback = "<callback>"}], [{text = "👥 Реферальная программа", callback = "<callback>"}], [{text = "💬 О проекте", callback = "<callback>"}], [{text = "💬 Поддержка", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[help]]
-path = "steps[2].calls[1].text"
-row = "3.6"
-reason = "the discounts for the period come from the tariffs (the old fake passed no periods to `help_center`, the core fixture's tariffs have 10, 15 and 20 %), zero discounts left out, no em dash; no sentences on autorenewal and promo channels, the core bot has neither (owner, 2.12.2026)"
-now = "<b>🛟 Промокоды и скидки</b>\n\nАктивируйте промокод кнопкой «Промокод» в главном меню. Он учитывается в текущем платеже по своим условиям, итоговая скидка показана перед оплатой. Скидки за срок на тариф: 3 мес.: 10%; 6 мес.: 15%; 12 мес.: 20%."
-
-[[help]]
-path = "steps[3].calls[1].keyboard"
-row = "3.6"
-reason = "the FAQ screen again: the support rows of row 3.6a, no topics of the old site"
-now = [[{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "🏷 Промокоды и скидки", callback = "<callback>"}], [{text = "👥 Реферальная программа", callback = "<callback>"}], [{text = "💬 О проекте", callback = "<callback>"}], [{text = "💬 Поддержка", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[help]]
-path = "steps[4].calls[1].keyboard"
-row = "3.6"
-reason = "«О проекте» shows the bot's channel (none in the fixture) and documents: agreement, policy and refunds (spec 8.3); support is its own section (row 3.6a)"
-now = [[{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "↩️ Возвраты", url = "https://example.test/offer#refund"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[help]]
-path = "steps[5].calls[1].keyboard"
-row = "3.6"
-reason = "the FAQ screen again: the support rows of row 3.6a, no topics of the old site"
-now = [[{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "🏷 Промокоды и скидки", callback = "<callback>"}], [{text = "👥 Реферальная программа", callback = "<callback>"}], [{text = "💬 О проекте", callback = "<callback>"}], [{text = "💬 Поддержка", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[help]]
-path = "steps[6].calls[1].keyboard"
-row = "3.6"
-reason = "the support topic shows the support rows of row 3.6a instead of the old support link: «Написать в поддержку» and the extra contact «Другой способ связи» (spec 8.4, 8.7)"
-now = [[{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-# Row 3.12: main menu by spec 8.3 (expiry line, «Документы»)
-
-[[main_menu]]
-path = "steps[0].calls[0].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[main_menu_trial]]
-path = "steps[0].calls[0].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[subscriptions]]
-path = "steps[0].calls[0].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[profile]]
-path = "steps[0].calls[0].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
 
 [[bonuses_referral]]
-path = "steps[0].calls[0].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
+path = "steps[2].calls[1].keyboard[0][0].copy_text"
+row = "3.11"
+reason = "standalone differs from memory: the link to copy carries the engine's referral code"
+now = "https://t.me/example_vpn_bot?start=ref_1000000000"
+backend = "standalone"
 
-[[promo]]
-path = "steps[0].calls[0].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[help]]
-path = "steps[0].calls[0].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[main_menu]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[main_menu_trial]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[catalog]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[catalog_closed]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[checkout]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[checkout_paid]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[checkout_stars]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[subscriptions]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[profile]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[bonuses_referral]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[promo]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[help]]
-path = "steps[0].calls[0].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[trial]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6); a new last row, where row 3.6a adds «Поддержка» too"
-
-[[start_legal]]
-path = "steps[1].calls[1].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[start_legal]]
-path = "steps[1].calls[1].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[stale_menu]]
-path = "steps[0].calls[1].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[stale_menu]]
-path = "steps[0].calls[1].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-[[promo]]
-path = "steps[3].calls[1].text"
-row = "3.12"
-reason = "the end of the nearest subscription and «ещё N» in the menu text, `menu.show_expiry` on by default (spec 8.3, 8.4)"
-now = "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1."
-
-[[promo]]
-path = "steps[3].calls[1].keyboard[3][1]"
-row = "3.12"
-reason = "«Документы» is always in the main menu (spec 8.3, 8.6)"
-now = {text = "📄 Документы", callback = "<callback>"}
-
-# Row 3.3: subscriptions, connection, link reset, devices
-
-[[subscriptions]]
-path = "steps[1].step"
-row = "3.3"
-reason = "the step presses the renamed menu button «Мои подписки (N)» of row 3.2 (scenarios.RENAMED)"
-now = "press: Мои подписки"
-
-[[trial]]
-path = "steps[1].calls[1].text"
-row = "3.3"
-reason = "«Устройств: 4»: the trial gets the base devices of the lowest tariff, as the running bot (`shop_bot/port/trials.py`: `product.included_devices`) and spec 4.4; the old fake hardcoded 1 although its tariff had 4. «Пробный период» → «Подписка #1»: the trial has no name of its own (the old fake named it), and a subscription without a name shows «Подписка #N» (owner, row 3.3)"
-now = "<b>Стандартный</b>\n\nТариф: Стандартный\nСрок: 04.12.2026 12:00 МСК\nУстройств: 4\nСостояние: Действует\nНазвание подписки: Подписка #1\nТрафик: недоступен\nЛимит трафика: недоступен\nДанные панели: пока недоступны"
-
-[[devices]]
-path = "steps[2].calls[1].keyboard[3][0].text"
-row = "3.3"
-reason = "«Сбросить ссылку» instead of «Перевыпустить ссылку» (spec 4.4, 8.3, plan 10.14 item 6)"
-now = "🔗 Сбросить ссылку"
-
-[[devices]]
-path = "steps[4].calls[1].text"
-row = "3.3"
-reason = "hosted removes the device by a direct panel call (spec 4.4 «устройства», 5.6), so the screen says it is done; standalone queues the engine's moderated revoke and keeps «Запрос сохранён…»"
-now = "<b>💻 Устройства</b>\n\nОтключение подтверждено панелью."
-backend = "memory"
-
-[[devices]]
-path = "steps[5].calls[1].keyboard[2][0].text"
-row = "3.3"
-reason = "«Сбросить ссылку» instead of «Перевыпустить ссылку» (spec 4.4, 8.3, plan 10.14 item 6)"
-now = "🔗 Сбросить ссылку"
-
-[[devices]]
-path = "steps[6].step"
-row = "3.3"
-reason = "the step presses the renamed button «Сбросить ссылку» (scenarios.RENAMED)"
-now = "press: Сбросить ссылку"
-
-[[devices]]
-path = "steps[8].calls[1].keyboard[2][0].text"
-row = "3.3"
-reason = "«Сбросить ссылку» instead of «Перевыпустить ссылку» (spec 4.4, 8.3, plan 10.14 item 6)"
-now = "🔗 Сбросить ссылку"
-
-[[devices_unlink_blocked]]
-path = "steps[2].calls[1].keyboard[3][0].text"
-row = "3.3"
-reason = "«Сбросить ссылку» instead of «Перевыпустить ссылку» (spec 4.4, 8.3, plan 10.14 item 6)"
-now = "🔗 Сбросить ссылку"
-
-# Row 3.6a: «Поддержка» in the main menu step of every scenario that shows the menu
-
-[[catalog]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[catalog_closed]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[help]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[main_menu]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[main_menu_trial]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[profile]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[promo]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[promo]]
-path = "steps[3].calls[1].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[stale_menu]]
-path = "steps[0].calls[1].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[start_legal]]
-path = "steps[1].calls[1].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[subscriptions]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[subscriptions]]
-path = "steps[2].calls[1].keyboard"
-row = "3.3"
-reason = "the card follows spec 8.3 «карточка подписки»: «Сбросить ссылку» always, and with a device limit «Устройства» and «Докупить устройство» when the tariff has its price; support is the ticket button with the extra contact under it instead of the external link «Поддержка по подписке» (new function, spec 8.7)"
-now = [[{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "🔌 Подключить подписку", callback = "<callback>", style = "primary"}], [{text = "📦 Продлить", callback = "<callback>"}], [{text = "📱 Устройства", callback = "<callback>"}], [{text = "🖥 Докупить устройство", callback = "<callback>"}], [{text = "⬆️ Повысить тариф", callback = "<callback>"}], [{text = "🔗 Сбросить ссылку", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[trial]]
-path = "steps[1].calls[1].keyboard"
-row = "3.3"
-reason = "the card follows spec 8.3 «карточка подписки»: «Сбросить ссылку» always, and with a device limit «Устройства» and «Докупить устройство» when the tariff has its price; support is the ticket button with the extra contact under it instead of the external link «Поддержка по подписке» (new function, spec 8.7)"
-now = [[{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "🔌 Подключить подписку", callback = "<callback>", style = "primary"}], [{text = "📦 Продлить", callback = "<callback>"}], [{text = "📱 Устройства", callback = "<callback>"}], [{text = "🖥 Докупить устройство", callback = "<callback>"}], [{text = "⬆️ Повысить тариф", callback = "<callback>"}], [{text = "🔗 Сбросить ссылку", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[devices]]
-path = "steps[1].calls[1].keyboard"
-row = "3.3"
-reason = "the card follows spec 8.3 «карточка подписки»: «Сбросить ссылку» always, and with a device limit «Устройства» and «Докупить устройство» when the tariff has its price; support is the ticket button with the extra contact under it instead of the external link «Поддержка по подписке» (new function, spec 8.7)"
-now = [[{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "🔌 Подключить подписку", callback = "<callback>", style = "primary"}], [{text = "📦 Продлить", callback = "<callback>"}], [{text = "📱 Устройства", callback = "<callback>"}], [{text = "🖥 Докупить устройство", callback = "<callback>"}], [{text = "⬆️ Повысить тариф", callback = "<callback>"}], [{text = "🔗 Сбросить ссылку", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[devices_unlink_blocked]]
-path = "steps[1].calls[1].keyboard"
-row = "3.3"
-reason = "the card follows spec 8.3 «карточка подписки»: «Сбросить ссылку» always, and with a device limit «Устройства» and «Докупить устройство» when the tariff has its price; support is the ticket button with the extra contact under it instead of the external link «Поддержка по подписке» (new function, spec 8.7)"
-now = [[{text = "✍️ Написать в поддержку", callback = "<callback>"}], [{text = "🔗 Другой способ связи", url = "https://support.example.test/"}], [{text = "🔌 Подключить подписку", callback = "<callback>", style = "primary"}], [{text = "📦 Продлить", callback = "<callback>"}], [{text = "📱 Устройства", callback = "<callback>"}], [{text = "🖥 Докупить устройство", callback = "<callback>"}], [{text = "⬆️ Повысить тариф", callback = "<callback>"}], [{text = "🔗 Сбросить ссылку", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
-
-[[devices]]
-path = "steps[6].calls[1].text"
-row = "3.3"
-reason = "«Сбросить ссылку?» instead of «Перевыпустить ссылку?» (owner's wording, plan 10.14 item 6)"
-now = "<b>🗃 Сбросить ссылку?</b>\n\nПосле подтверждённого перевыпуска старая ссылка перестанет работать. Потребуется заново импортировать новую ссылку во все приложения. Оплаченный срок, тариф и лимит устройств сохраняются."
-
-[[devices]]
-path = "steps[6].calls[1].keyboard[0][0].text"
-row = "3.3"
-reason = "«Подтвердить сброс» instead of «Подтвердить перевыпуск» (owner's wording, plan 10.14 item 6)"
-now = "🤝 Подтвердить сброс"
-
-[[devices]]
-path = "steps[7].step"
-row = "3.3"
-reason = "the step presses the renamed button «Подтвердить сброс» (scenarios.RENAMED)"
-now = "press: Подтвердить сброс"
-
-[[promo]]
-path = "steps[2].calls[0].text"
-row = "3.6"
-reason = "a new code replaces the waiting one (spec 4.5 step 4, owner 2.12.2026): «Новый код заменит текущий» instead of «Новый код можно активировать после использования текущего»"
-now = "<b>🎟 Промокод</b>\n\nПромокод активирован и сохранён. Он будет учтён в подходящем заказе. Новый код заменит текущий.\n\n🔖 <b>Код: </b>WELCOME10\n\n🎁 <b>Награда: </b>Скидка 10%"
-
-[[subscriptions]]
-path = "steps[1].calls[1].keyboard[1][0].text"
-row = "3.3"
-reason = "the list names subscriptions by their own name («Для семьи»), «#N» when names repeat, «Подписка #N» without a name (owner, row 3.3)"
-now = "🎫 Для семьи (осталось 3 дня)"
-
-[[devices]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.3"
-reason = "the list names subscriptions by their own name («Для семьи»), «#N» when names repeat, «Подписка #N» without a name (owner, row 3.3)"
-now = "🎫 Для семьи (осталось 3 дня)"
-
-[[devices_unlink_blocked]]
-path = "steps[0].calls[0].keyboard[1][0].text"
-row = "3.3"
-reason = "the list names subscriptions by their own name («Для семьи»), «#N» when names repeat, «Подписка #N» without a name (owner, row 3.3)"
-now = "🎫 Для семьи (осталось 3 дня)"
-
-# Row 3.4: catalog, purchase, renewal
-
-[[catalog]]
-path = "steps[2].calls[1].text"
-row = "3.4"
-reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
-now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
-
-[[renewal_reminder]]
-path = "steps[0].calls[1].text"
-row = "3.4"
-reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
-now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
-
-# --- checkout, checkout_paid, checkout_stars: un-pended by row 3.5 (order and payment screens)
-
-[[checkout]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[checkout]]
-path = "steps[2].calls[1].text"
-row = "3.4"
-reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
-now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
-
-[[checkout]]
-path = "steps[3].calls[1].text"
-row = "3.4"
-reason = "after the period comes «Сколько устройств?» (spec 3.3); the payment sources step is skipped because the core fixture has no bonus balance (FIXTURE_GAPS)"
-now = "<b>💻 Сколько устройств?</b>\n\n4 устройства включено, +50 ₽/мес за каждое следующее.\n\nВыбрано устройств: 4."
-
-[[checkout]]
-path = "steps[3].calls[1].keyboard"
-row = "3.4"
-reason = "the device step: «➕ Больше», «▶️ Продолжить» (primary) and the navigation instead of the bonus choice (spec 3.3)"
-
-[[checkout]]
-path = "steps[4].step"
-row = "3.4"
-reason = "«Продолжить» on the device step takes the place of «Без бонусов», a step the core skips without bonuses (FIXTURE_GAPS)"
-now = "press: Продолжить"
-
-[[checkout]]
-path = "steps[4].calls[1].text"
-row = "3.4"
-reason = "no «xRocket: Временно недоступен» line: the core fixture has no unavailable method (FIXTURE_GAPS)"
-now = "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер."
+# Rows 3.4 and 3.5: methods, quote and order
 
 [[checkout]]
 path = "steps[4].calls[1].keyboard"
-row = "3.4"
-reason = "no crypto method with 5 % off (FIXTURE_GAPS), «⭐ Звёзды Telegram» instead of «Telegram Stars» (spec 8.3), standalone names the method by its provider"
-
-[[checkout]]
-path = "steps[5].calls[1]"
-row = "3.4"
-reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend; memory keeps a quote 15 minutes"
-now = {method = "edit", parse_mode = "HTML", text = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:15 МСК\n\nСпособ оплаты: Банковская карта\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение.", keyboard = [[{text = "✔️ Создать заказ", callback = "<callback>", style = "success"}], [{text = "💵 Изменить способ оплаты", callback = "<callback>"}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]}
-backend = "memory"
-
-[[checkout]]
-path = "steps[5].calls[1]"
-row = "3.4"
-reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend; the standalone engine keeps a quote 10 minutes"
-now = {method = "edit", parse_mode = "HTML", text = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Platega\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение.", keyboard = [[{text = "✔️ Создать заказ", callback = "<callback>", style = "success"}], [{text = "💵 Изменить способ оплаты", callback = "<callback>"}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]}
+row = "3.5"
+reason = "standalone differs from memory: the methods are the standalone providers by name (Platega, CryptoBot and the rest the fixture enables), memory has one «Банковская карта»"
+now = [[{text = "Platega", callback = "<callback>"}], [{text = "CryptoBot", callback = "<callback>"}], [{text = "⭐ Звёзды Telegram", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
 backend = "standalone"
 
 [[checkout]]
 path = "steps[5].step"
+row = "3.5"
+reason = "standalone differs from memory: the step presses the first link method, named by its provider (scenarios.STAND_INS)"
+now = "press: Platega"
+backend = "standalone"
+
+[[checkout]]
+path = "steps[5].calls[1].text"
 row = "3.4"
-reason = "standalone names the link method by its provider"
+reason = "standalone differs from memory: the quote names the method by its provider"
+now = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Platega\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение."
 backend = "standalone"
 
 [[checkout]]
 path = "steps[6].calls[1].text"
 row = "3.5"
-reason = "the order is the core payment: its id and total (the fixture tariff costs 99 ₽); the memory link fake has an expiry, so «Оплатить до» is shown"
-now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 99,00 ₽\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\n⏱ <b>Оплатить до: </b>01.12.2026 13:00 МСК\n\nПосле оплаты статус обновится автоматически. Мы сообщим, когда доступ будет готов."
-backend = "memory"
-
-[[checkout]]
-path = "steps[6].calls[1].text"
-row = "3.5"
-reason = "the order is the core payment: its id and total (the fixture tariff costs 99 ₽); the standalone provider fake gives the link no expiry, so no «Оплатить до»"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
 now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 99,00 ₽\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nПосле оплаты статус обновится автоматически. Мы сообщим, когда доступ будет готов."
 backend = "standalone"
 
 [[checkout]]
-path = "steps[6].calls[1].keyboard"
+path = "steps[6].calls[1].keyboard[0][0].url"
 row = "3.5"
-reason = "the link of the provider fake; «🔄 Проверить оплату» under it (spec 4.5, 8.3); «💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
-
-[[checkout_paid]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[checkout_paid]]
-path = "steps[2].calls[1].text"
-row = "3.4"
-reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
-now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
-
-[[checkout_paid]]
-path = "steps[3].calls[1].text"
-row = "3.4"
-reason = "after the period comes «Сколько устройств?» (spec 3.3); the payment sources step is skipped because the core fixture has no bonus balance (FIXTURE_GAPS)"
-now = "<b>💻 Сколько устройств?</b>\n\n4 устройства включено, +50 ₽/мес за каждое следующее.\n\nВыбрано устройств: 4."
-
-[[checkout_paid]]
-path = "steps[3].calls[1].keyboard"
-row = "3.4"
-reason = "the device step: «➕ Больше», «▶️ Продолжить» (primary) and the navigation instead of the bonus choice (spec 3.3)"
-
-[[checkout_paid]]
-path = "steps[4].step"
-row = "3.4"
-reason = "«Продолжить» on the device step takes the place of «Без бонусов», a step the core skips without bonuses (FIXTURE_GAPS)"
-now = "press: Продолжить"
-
-[[checkout_paid]]
-path = "steps[4].calls[1].text"
-row = "3.4"
-reason = "no «xRocket: Временно недоступен» line: the core fixture has no unavailable method (FIXTURE_GAPS)"
-now = "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер."
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "https://pay.example/invoice/1"
+backend = "standalone"
 
 [[checkout_paid]]
 path = "steps[4].calls[1].keyboard"
-row = "3.4"
-reason = "no crypto method with 5 % off (FIXTURE_GAPS), «⭐ Звёзды Telegram» instead of «Telegram Stars» (spec 8.3), standalone names the method by its provider"
-
-[[checkout_paid]]
-path = "steps[5].calls[1]"
-row = "3.4"
-reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend; memory keeps a quote 15 minutes"
-now = {method = "edit", parse_mode = "HTML", text = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:15 МСК\n\nСпособ оплаты: Банковская карта\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение.", keyboard = [[{text = "✔️ Создать заказ", callback = "<callback>", style = "success"}], [{text = "💵 Изменить способ оплаты", callback = "<callback>"}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]}
-backend = "memory"
-
-[[checkout_paid]]
-path = "steps[5].calls[1]"
-row = "3.4"
-reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend; the standalone engine keeps a quote 10 minutes"
-now = {method = "edit", parse_mode = "HTML", text = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Platega\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение.", keyboard = [[{text = "✔️ Создать заказ", callback = "<callback>", style = "success"}], [{text = "💵 Изменить способ оплаты", callback = "<callback>"}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]}
+row = "3.5"
+reason = "standalone differs from memory: the methods are the standalone providers by name (Platega, CryptoBot and the rest the fixture enables), memory has one «Банковская карта»"
+now = [[{text = "Platega", callback = "<callback>"}], [{text = "CryptoBot", callback = "<callback>"}], [{text = "⭐ Звёзды Telegram", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
 backend = "standalone"
 
 [[checkout_paid]]
 path = "steps[5].step"
+row = "3.5"
+reason = "standalone differs from memory: the step presses the first link method, named by its provider (scenarios.STAND_INS)"
+now = "press: Platega"
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[5].calls[1].text"
 row = "3.4"
-reason = "standalone names the link method by its provider"
+reason = "standalone differs from memory: the quote names the method by its provider"
+now = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Platega\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение."
 backend = "standalone"
 
 [[checkout_paid]]
 path = "steps[6].calls[1].text"
 row = "3.5"
-reason = "the order is the core payment: its id and total (the fixture tariff costs 99 ₽); the memory link fake has an expiry, so «Оплатить до» is shown"
-now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 99,00 ₽\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\n⏱ <b>Оплатить до: </b>01.12.2026 13:00 МСК\n\nПосле оплаты статус обновится автоматически. Мы сообщим, когда доступ будет готов."
-backend = "memory"
-
-[[checkout_paid]]
-path = "steps[6].calls[1].text"
-row = "3.5"
-reason = "the order is the core payment: its id and total (the fixture tariff costs 99 ₽); the standalone provider fake gives the link no expiry, so no «Оплатить до»"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
 now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 99,00 ₽\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nПосле оплаты статус обновится автоматически. Мы сообщим, когда доступ будет готов."
 backend = "standalone"
 
 [[checkout_paid]]
-path = "steps[6].calls[1].keyboard"
+path = "steps[6].calls[1].keyboard[0][0].url"
 row = "3.5"
-reason = "the link of the provider fake; «🔄 Проверить оплату» under it (spec 4.5, 8.3); «💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
-
-[[checkout_paid]]
-path = "steps[8].calls[1].keyboard[0][0]"
-row = "3.5"
-reason = "«💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
-now = {text = "💬 Поддержка по заказу", callback = "<callback>"}
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "https://pay.example/invoice/1"
+backend = "standalone"
 
 [[checkout_paid]]
 path = "steps[8].calls[1].text"
 row = "3.5"
-reason = "the standalone stand has no panel sync, so the new subscription still waits for its link and the order says «Оплата получена, подключаем VPN» (spec 8.5)"
+reason = "standalone differs from memory: the standalone stand has no panel sync, so the new subscription still waits for its link and the order says «Оплата получена, подключаем VPN» (spec 8.5)"
+now = "<b>📑 Ваш заказ</b>\n\nОплата получена, подключаем VPN. Повторно оплачивать не нужно. Мы сообщим, когда доступ будет готов.\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>"
 backend = "standalone"
-
-[[checkout_stars]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
-
-[[checkout_stars]]
-path = "steps[2].calls[1].text"
-row = "3.4"
-reason = "the periods screen names the devices of the tariff, «N устройств включено, +X ₽/мес за каждое следующее» (spec 3.3, plan 10.3)"
-now = "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее."
-
-[[checkout_stars]]
-path = "steps[3].calls[1].text"
-row = "3.4"
-reason = "after the period comes «Сколько устройств?» (spec 3.3); the payment sources step is skipped because the core fixture has no bonus balance (FIXTURE_GAPS)"
-now = "<b>💻 Сколько устройств?</b>\n\n4 устройства включено, +50 ₽/мес за каждое следующее.\n\nВыбрано устройств: 4."
-
-[[checkout_stars]]
-path = "steps[3].calls[1].keyboard"
-row = "3.4"
-reason = "the device step: «➕ Больше», «▶️ Продолжить» (primary) and the navigation instead of the bonus choice (spec 3.3)"
-
-[[checkout_stars]]
-path = "steps[4].step"
-row = "3.4"
-reason = "«Продолжить» on the device step takes the place of «Без бонусов», a step the core skips without bonuses (FIXTURE_GAPS)"
-now = "press: Продолжить"
-
-[[checkout_stars]]
-path = "steps[4].calls[1].text"
-row = "3.4"
-reason = "no «xRocket: Временно недоступен» line: the core fixture has no unavailable method (FIXTURE_GAPS)"
-now = "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер."
 
 [[checkout_stars]]
 path = "steps[4].calls[1].keyboard"
-row = "3.4"
-reason = "no crypto method with 5 % off (FIXTURE_GAPS), «⭐ Звёзды Telegram» instead of «Telegram Stars» (spec 8.3), standalone names the method by its provider"
-
-[[checkout_stars]]
-path = "steps[5].calls[1]"
-row = "3.4"
-reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend; memory keeps a quote 15 minutes"
-now = {method = "edit", parse_mode = "HTML", text = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>66 ⭐\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:15 МСК\n\nСпособ оплаты: Звёзды Telegram\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение.", keyboard = [[{text = "✔️ Создать заказ", callback = "<callback>", style = "success"}], [{text = "💵 Изменить способ оплаты", callback = "<callback>"}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]}
-backend = "memory"
-
-[[checkout_stars]]
-path = "steps[5].calls[1]"
-row = "3.4"
-reason = "the quote of row 3.4: the fixture tariff costs 99 ₽, zero discount, bonus and balance lines are left out, dates from the core clock, the consent line «Оплачивая, вы принимаете пользовательское соглашение.» (spec 8.6) and the documents as buttons, the method as named on this backend; the standalone engine keeps a quote 10 minutes"
-now = {method = "edit", parse_mode = "HTML", text = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>66 ⭐\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Звёзды Telegram\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение.", keyboard = [[{text = "✔️ Создать заказ", callback = "<callback>", style = "success"}], [{text = "💵 Изменить способ оплаты", callback = "<callback>"}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]}
+row = "3.5"
+reason = "standalone differs from memory: the methods are the standalone providers by name (Platega, CryptoBot and the rest the fixture enables), memory has one «Банковская карта»"
+now = [[{text = "Platega", callback = "<callback>"}], [{text = "CryptoBot", callback = "<callback>"}], [{text = "⭐ Звёзды Telegram", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
 backend = "standalone"
 
 [[checkout_stars]]
-path = "steps[5].step"
+path = "steps[5].calls[1].text"
 row = "3.4"
-reason = "«Звёзды Telegram» instead of «Telegram Stars» (spec 8.3)"
-now = "press: Звёзды Telegram"
+reason = "standalone differs from memory: the quote's method line follows the standalone methods"
+now = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>66 ⭐\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Звёзды Telegram\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение."
+backend = "standalone"
 
 [[checkout_stars]]
 path = "steps[6].calls[1].text"
 row = "3.5"
-reason = "the order is the core payment: its id, the total in stars as the invoice asks it (the stars rate of the core fixture), no ruble total for a stars payment"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
 now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 66 ⭐\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nК оплате: 66 ⭐. Счёт Telegram Stars отправлен отдельным сообщением от бота. Оплатите его, чтобы заказ выполнился автоматически."
+backend = "standalone"
 
 [[checkout_stars]]
-path = "steps[6].calls[1].keyboard[0][0]"
+path = "steps[6].calls[2].description"
 row = "3.5"
-reason = "«💬 Поддержка по заказу» opens the support tickets of the bot (spec 8.7) instead of the external link"
-now = {text = "💬 Поддержка по заказу", callback = "<callback>"}
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "Оплата заказа <payment>"
+backend = "standalone"
 
 [[checkout_stars]]
-path = "steps[6].calls[2]"
+path = "steps[6].calls[2].payload"
 row = "3.5"
-reason = "the core sends the Telegram Stars invoice itself (plan 10.13 item 3, spec 4.5): XTR, one price, the payment id as payload, an empty provider token, «Оплатить N ⭐» and the documents under it (spec 8.6)"
-now = {method = "invoice", title = "Подписка Example VPN", description = "Оплата заказа <payment>", payload = "<payment>", currency = "XTR", prices = [["Подписка Example VPN", 66]], provider_token = "", keyboard = [[{text = "Оплатить 66 ⭐", pay = true}], [{text = "📄 Пользовательское соглашение", url = "https://example.test/offer"}], [{text = "🔒 Политика конфиденциальности", url = "https://example.test/privacy"}]]}
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "<payment>"
+backend = "standalone"
 
-[[bonuses_referral]]
-path = "steps[0].calls[0].keyboard[4]"
-row = "3.6a"
-reason = "«💬 Поддержка» is always in the main menu: support through the bot as tickets (spec 8.3, 8.7, plan 10.8), a new function"
-now = [{text = "💬 Поддержка", callback = "<callback>"}]
+# Row 3.3: devices
 
-[[bonuses_referral]]
+[[devices]]
+path = "steps[4].calls[1].text"
+row = "3.3"
+reason = "standalone differs from memory: standalone queues the engine's moderated revoke and says «Запрос сохранён…»; memory, like hosted, removes the device by a direct panel call (spec 4.4 «устройства», 5.6)"
+now = "<b>💻 Устройства</b>\n\nЗапрос сохранён. Ожидается подтверждение панели; действие ещё не завершено."
+backend = "standalone"
+
+# Row 3.6: profile
+
+[[profile]]
 path = "steps[1].calls[1].text"
 row = "3.6"
-reason = "bonus balance 0,00 ₽: the 20,00 ₽ of the old fake are not seeded (fixture.FIXTURE_GAPS)"
-now = "<b>🎉 Бонусы</b>\n\nБонусный баланс: 0,00 ₽\n\nДоступную скидку и сумму списания покажем в расчёте заказа."
-
-[[bonuses_referral]]
-path = "steps[2].calls[1].text"
-row = "3.11"
-backend = "memory"
-reason = "the link carries the backend's own referral code instead of the old fake's 101; «Приглашено: 0» and «Начислено: 0,00 ₽» because the old referral stats are not seeded (fixture.FIXTURE_GAPS); new line with the welcome discount of the first payment (owner question Q4 of row 3.11, spec 4.14 `welcome_percent`)"
-now = "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>0\n\n💎 <b>Начислено: </b>0,00 ₽\n\nДруг получит скидку 5% на первую оплату.\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_r00001\">https://t.me/example_vpn_bot?start=ref_r00001</a>"
-
-[[bonuses_referral]]
-path = "steps[2].calls[1].keyboard[0][0].copy_text"
-row = "3.11"
-backend = "memory"
-reason = "the link to copy carries the backend's own referral code instead of the old fake's 101"
-now = "https://t.me/example_vpn_bot?start=ref_r00001"
-
-[[bonuses_referral]]
-path = "steps[2].calls[1].text"
-row = "3.11"
+reason = "standalone differs from memory: the account line is the engine account id"
+now = "<b>🪪 Профиль</b>\n\n🆔 <b>Аккаунт: </b>1000000000\n✉️ <b>Email: </b>Не привязан\n💎 <b>Бонусный баланс: </b>0,00 ₽\n💳 <b>Потрачено: </b>0,00 ₽"
 backend = "standalone"
-reason = "the link carries the backend's own referral code instead of the old fake's 101; «Приглашено: 0» and «Начислено: 0,00 ₽» because the old referral stats are not seeded (fixture.FIXTURE_GAPS); new line with the welcome discount of the first payment (owner question Q4 of row 3.11, spec 4.14 `welcome_percent`)"
-now = "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>0\n\n💎 <b>Начислено: </b>0,00 ₽\n\nДруг получит скидку 5% на первую оплату.\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_1000000000\">https://t.me/example_vpn_bot?start=ref_1000000000</a>"
-
-[[bonuses_referral]]
-path = "steps[2].calls[1].keyboard[0][0].copy_text"
-row = "3.11"
-backend = "standalone"
-reason = "the link to copy carries the backend's own referral code instead of the old fake's 101"
-now = "https://t.me/example_vpn_bot?start=ref_1000000000"

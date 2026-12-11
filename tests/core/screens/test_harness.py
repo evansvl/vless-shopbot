@@ -27,7 +27,7 @@ from .compare import (
 )
 from .fixture import Fixture, verify_seed
 from .runner import open_world, run_scenario
-from .scenarios import RENAMED, ROW_MODULES, SCENARIOS, STAND_INS
+from .scenarios import ROW_MODULES, SCENARIOS, STAND_INS
 
 EXAMPLE = "main_menu_trial"
 
@@ -229,7 +229,7 @@ def test_update_command_refuses_unknown_and_pending_scenarios(tmp_path, capsys, 
         pytest.skip("main_menu runs already")
     out = tmp_path / "snapshots"
     out.mkdir()
-    code = update_reference.main([name], snapshots=out, old_test=tmp_path / "gone.py")
+    code = update_reference.main([name], snapshots=out)
     assert code == 2 and message in capsys.readouterr().out
     assert list(out.iterdir()) == []
 
@@ -304,7 +304,7 @@ async def test_seeded_shop_has_the_snapshot_data(memory_screens):
 
 
 def _snapshot_label(value: str) -> str:
-    return STAND_INS.get(value) or RENAMED.get(value, value)
+    return STAND_INS.get(value, value)
 
 
 def test_registry_covers_every_snapshot_with_the_same_steps():

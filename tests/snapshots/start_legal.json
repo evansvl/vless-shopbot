@@ -7,7 +7,7 @@
         {
           "method": "send",
           "parse_mode": "HTML",
-          "text": "<b>⚖️ Добро пожаловать в Example VPN</b>\n\nПеред использованием сервиса ознакомьтесь с Пользовательским соглашением и Политикой конфиденциальности.\n\nНажимая «Принять», вы подтверждаете согласие с указанными документами.\n\nДействующие подписки: /subscriptions. Помощь: /help.",
+          "text": "<b>⚖️ Добро пожаловать в Example VPN</b>\n\nПеред использованием сервиса ознакомьтесь с Пользовательским соглашением и Политикой конфиденциальности.\n\nНажимая «Принимаю условия», вы подтверждаете согласие с указанными документами.\n\nДействующие подписки: /subscriptions. Помощь: /help.",
           "keyboard": [
             [
               {
@@ -23,21 +23,11 @@
             ],
             [
               {
-                "text": "✅ Принять",
-                "callback": "accept_legal <token 1>",
+                "text": "✅ Принимаю условия",
+                "callback": "accept_terms <token 1>",
                 "data": {
-                  "documents": [
-                    {
-                      "document_type": "offer",
-                      "url": "https://example.test/offer",
-                      "version": "v1"
-                    },
-                    {
-                      "document_type": "privacy",
-                      "url": "https://example.test/privacy",
-                      "version": "v1"
-                    }
-                  ]
+                  "policy": "policy-v1",
+                  "terms": "terms-v1"
                 },
                 "style": "success"
               }
@@ -47,7 +37,7 @@
       ]
     },
     {
-      "step": "press: Принять",
+      "step": "press: Принимаю условия",
       "calls": [
         {
           "method": "answer_callback",
@@ -56,21 +46,19 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1.",
           "keyboard": [
             [
               {
                 "text": "🛍 Каталог",
-                "callback": "products <token 2>",
-                "data": {
-                  "intent": "purchase"
-                },
+                "callback": "catalog <token 2>",
+                "data": {},
                 "style": "primary"
               }
             ],
             [
               {
-                "text": "🗂 Подписки",
+                "text": "🗂 Мои подписки (2)",
                 "callback": "subscriptions <token 3>",
                 "data": {}
               },
@@ -96,6 +84,18 @@
               {
                 "text": "💬 FAQ",
                 "callback": "help <token 7>",
+                "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 8>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 9>",
                 "data": {}
               }
             ]

@@ -12,16 +12,14 @@
             [
               {
                 "text": "🛍 Каталог",
-                "callback": "products <token 1>",
-                "data": {
-                  "intent": "purchase"
-                },
+                "callback": "catalog <token 1>",
+                "data": {},
                 "style": "primary"
               }
             ],
             [
               {
-                "text": "🗂 Подписки",
+                "text": "🗂 Мои подписки (0)",
                 "callback": "subscriptions <token 2>",
                 "data": {}
               },
@@ -48,6 +46,18 @@
                 "text": "💬 FAQ",
                 "callback": "help <token 6>",
                 "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 7>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 8>",
+                "data": {}
               }
             ]
           ]
@@ -69,33 +79,39 @@
             [
               {
                 "text": "📦 Стандартный",
-                "callback": "periods <token 7>",
+                "callback": "periods <token 9>",
                 "data": {
-                  "intent": "purchase",
-                  "product_id": "standard"
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "📦 Универсальный",
-                "callback": "periods <token 8>",
+                "callback": "periods <token 10>",
                 "data": {
-                  "intent": "purchase",
-                  "product_id": "universal"
+                  "p": "new",
+                  "t": "universal",
+                  "tr": [
+                    "tariffs"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "main <token 9>",
+                "callback": "main <token 11>",
                 "data": {},
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 10>",
+                "callback": "main <token 12>",
                 "data": {},
                 "style": "danger"
               }
@@ -114,60 +130,77 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ",
+          "text": "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ\n\n4 устройства включено, +50 ₽/мес за каждое следующее.",
           "keyboard": [
             [
               {
                 "text": "📆 1 месяц (30 дней) · 99,00 ₽",
-                "callback": "bonus_choice <token 11>",
+                "callback": "device_count <token 13>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               },
               {
                 "text": "📆 3 месяца (90 дней) · скидка 10% · 267,30 ₽",
-                "callback": "bonus_choice <token 12>",
+                "callback": "device_count <token 14>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 90,
-                  "product_id": "standard"
+                  "o": "standard-90",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "📆 6 месяцев (180 дней) · скидка 15% · 504,90 ₽",
-                "callback": "bonus_choice <token 13>",
+                "callback": "device_count <token 15>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 180,
-                  "product_id": "standard"
+                  "o": "standard-180",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               },
               {
                 "text": "📆 12 месяцев (365 дней) · скидка 20% · 950,40 ₽",
-                "callback": "bonus_choice <token 14>",
+                "callback": "device_count <token 16>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 365,
-                  "product_id": "standard"
+                  "o": "standard-365",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ]
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "products <token 15>",
+                "callback": "tariffs <token 17>",
                 "data": {
-                  "intent": "purchase"
+                  "p": "new",
+                  "t": "standard"
                 },
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 16>",
+                "callback": "main <token 18>",
                 "data": {},
                 "style": "danger"
               }
@@ -186,45 +219,59 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>💸 Источники оплаты</b>\n\nБонусы: 20,00 ₽. Допустимую сумму проверит сервер.\n\nАктивированный промокод учитывается сервером при расчёте подходящего заказа.",
+          "text": "<b>💻 Сколько устройств?</b>\n\n4 устройства включено, +50 ₽/мес за каждое следующее.\n\nВыбрано устройств: 4.",
           "keyboard": [
             [
               {
-                "text": "💵 Без бонусов",
-                "callback": "quote <token 17>",
+                "text": "➕ Больше",
+                "callback": "device_count <token 19>",
                 "data": {
-                  "bonus_amount": "0.00",
-                  "intent": "purchase",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ],
+                  "x": 1
                 }
               }
             ],
             [
               {
-                "text": "🪙 Использовать допустимые бонусы",
-                "callback": "bonus_max <token 18>",
+                "text": "▶️ Продолжить",
+                "callback": "precheck <token 20>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 30,
-                  "product_id": "standard"
-                }
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods",
+                    "device_count"
+                  ],
+                  "x": 0
+                },
+                "style": "primary"
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "periods <token 19>",
+                "callback": "periods <token 21>",
                 "data": {
-                  "intent": "purchase",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs"
+                  ]
                 },
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 20>",
+                "callback": "main <token 22>",
                 "data": {},
                 "style": "danger"
               }
@@ -234,7 +281,7 @@
       ]
     },
     {
-      "step": "press: Без бонусов",
+      "step": "press: Продолжить",
       "calls": [
         {
           "method": "answer_callback",
@@ -243,62 +290,66 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер.\n\nxRocket: Временно недоступен",
+          "text": "<b>🗃 Способ оплаты</b>\n\nВыберите способ оплаты. Итоговую стоимость и скидку рассчитает сервер.",
           "keyboard": [
             [
               {
                 "text": "Банковская карта",
-                "callback": "quote <token 21>",
-                "data": {
-                  "bonus_amount": "0.00",
-                  "intent": "purchase",
-                  "payment_method": "card",
-                  "period_days": 30,
-                  "product_id": "standard"
-                }
-              }
-            ],
-            [
-              {
-                "text": "Криптовалюта (−5%)",
-                "callback": "quote <token 22>",
-                "data": {
-                  "bonus_amount": "0.00",
-                  "intent": "purchase",
-                  "payment_method": "crypto",
-                  "period_days": 30,
-                  "product_id": "standard"
-                }
-              }
-            ],
-            [
-              {
-                "text": "⭐ Telegram Stars",
                 "callback": "quote <token 23>",
                 "data": {
-                  "bonus_amount": "0.00",
-                  "intent": "purchase",
-                  "payment_method": "telegram_stars",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "m": "merchant",
+                  "mm": "card",
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods",
+                    "device_count",
+                    "pay_method"
+                  ],
+                  "x": 0
+                }
+              }
+            ],
+            [
+              {
+                "text": "⭐ Звёзды Telegram",
+                "callback": "quote <token 24>",
+                "data": {
+                  "m": "stars",
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods",
+                    "device_count",
+                    "pay_method"
+                  ],
+                  "x": 0
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "bonus_choice <token 24>",
+                "callback": "device_count <token 25>",
                 "data": {
-                  "bonus_amount": "0.00",
-                  "intent": "purchase",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ],
+                  "x": 0
                 },
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 25>",
+                "callback": "main <token 26>",
                 "data": {},
                 "style": "danger"
               }
@@ -308,7 +359,7 @@
       ]
     },
     {
-      "step": "press: Telegram Stars",
+      "step": "press: Звёзды Telegram",
       "calls": [
         {
           "method": "answer_callback",
@@ -317,16 +368,16 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>75,00 ₽\n📉 <b>Скидка: </b>0,00 ₽\n🪙 <b>Бонусы со счёта: </b>0,00 ₽\n👛 <b>Денежный остаток: </b>0,00 ₽\n💳 <b>Итого: </b>75,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>01.01.2027 03:00 МСК\n⏱ <b>Расчёт действует до: </b>07.10.2026 23:00 МСК\n\nСпособ оплаты: Telegram Stars\nСкидка за способ оплаты: 0,00 ₽\n\nСоздавая заказ, вы подтверждаете согласие с текущим Пользовательским соглашением и Политикой конфиденциальности.\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>",
+          "text": "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>66 ⭐\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:15 МСК\n\nСпособ оплаты: Звёзды Telegram\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение.",
           "keyboard": [
             [
               {
                 "text": "✔️ Создать заказ",
-                "callback": "checkout <token 26>",
+                "callback": "checkout <token 27>",
                 "data": {
-                  "_checkout_generation": 5,
                   "key": "<random>",
-                  "quote_id": "q1"
+                  "m": "stars",
+                  "q": "quote-3"
                 },
                 "style": "success"
               }
@@ -334,31 +385,53 @@
             [
               {
                 "text": "💵 Изменить способ оплаты",
-                "callback": "quote <token 27>",
+                "callback": "pay_method <token 28>",
                 "data": {
-                  "bonus_amount": "0.00",
-                  "intent": "purchase",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "m": "stars",
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods",
+                    "device_count"
+                  ],
+                  "x": 0
                 }
               }
             ],
             [
               {
+                "text": "📄 Пользовательское соглашение",
+                "url": "https://example.test/offer"
+              }
+            ],
+            [
+              {
+                "text": "🔒 Политика конфиденциальности",
+                "url": "https://example.test/privacy"
+              }
+            ],
+            [
+              {
                 "text": "⬅️ Назад",
-                "callback": "bonus_choice <token 28>",
+                "callback": "device_count <token 29>",
                 "data": {
-                  "bonus_amount": "0.00",
-                  "intent": "purchase",
-                  "payment_method": "telegram_stars",
-                  "period_days": 30,
-                  "product_id": "standard"
+                  "m": "stars",
+                  "o": "standard-30",
+                  "p": "new",
+                  "t": "standard",
+                  "tr": [
+                    "tariffs",
+                    "periods"
+                  ],
+                  "x": 0
                 },
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 29>",
+                "callback": "main <token 30>",
                 "data": {},
                 "style": "danger"
               }
@@ -377,19 +450,18 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>📑 Ваш заказ</b>\n\nЗаказ: o1\nСостояние: Ожидает оплаты\nИтого: 75,00 ₽\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nК оплате: 50 ⭐. Счёт Telegram Stars отправлен отдельным сообщением от бота. Оплатите его, чтобы заказ выполнился автоматически.",
+          "text": "<b>📑 Ваш заказ</b>\n\nЗаказ: pay-4\nСостояние: Ожидает оплаты\nИтого: 66 ⭐\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nК оплате: 66 ⭐. Счёт Telegram Stars отправлен отдельным сообщением от бота. Оплатите его, чтобы заказ выполнился автоматически.",
           "keyboard": [
             [
               {
                 "text": "💬 Поддержка по заказу",
-                "url": "https://support.example.test/"
+                "callback": "a:support"
               }
             ],
             [
               {
                 "text": "🗂 Мои подписки",
-                "callback": "subscriptions <token 30>",
-                "data": {}
+                "callback": "a:subscriptions"
               }
             ],
             [
@@ -404,6 +476,40 @@
                 "callback": "main <token 32>",
                 "data": {},
                 "style": "danger"
+              }
+            ]
+          ]
+        },
+        {
+          "method": "invoice",
+          "title": "Подписка Example VPN",
+          "description": "Оплата заказа pay-4",
+          "payload": "pay-4",
+          "currency": "XTR",
+          "prices": [
+            [
+              "Подписка Example VPN",
+              66
+            ]
+          ],
+          "provider_token": "",
+          "keyboard": [
+            [
+              {
+                "text": "Оплатить 66 ⭐",
+                "pay": true
+              }
+            ],
+            [
+              {
+                "text": "📄 Пользовательское соглашение",
+                "url": "https://example.test/offer"
+              }
+            ],
+            [
+              {
+                "text": "🔒 Политика конфиденциальности",
+                "url": "https://example.test/privacy"
               }
             ]
           ]

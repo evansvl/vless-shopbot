@@ -7,52 +7,56 @@
         {
           "method": "send",
           "parse_mode": "HTML",
-          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1.",
           "keyboard": [
             [
               {
                 "text": "🛍 Каталог",
-                "callback": "products <token 1>",
-                "data": {
-                  "intent": "purchase"
-                },
-                "style": "primary"
-              }
-            ],
-            [
-              {
-                "text": "🛍 Пробный период",
-                "callback": "trial <token 2>",
+                "callback": "catalog <token 1>",
                 "data": {},
                 "style": "primary"
-              },
-              {
-                "text": "🗂 Подписки",
-                "callback": "subscriptions <token 3>",
-                "data": {}
               }
             ],
             [
+              {
+                "text": "🗂 Мои подписки (2)",
+                "callback": "subscriptions <token 2>",
+                "data": {}
+              },
               {
                 "text": "👤 Профиль",
-                "callback": "profile <token 4>",
-                "data": {}
-              },
-              {
-                "text": "🎁 Бонусы",
-                "callback": "bonuses <token 5>",
+                "callback": "profile <token 3>",
                 "data": {}
               }
             ],
             [
               {
-                "text": "🏷 Промокод",
-                "callback": "promo <token 6>",
+                "text": "🎁 Бонусы",
+                "callback": "bonuses <token 4>",
                 "data": {}
               },
               {
+                "text": "🏷 Промокод",
+                "callback": "promo <token 5>",
+                "data": {}
+              }
+            ],
+            [
+              {
                 "text": "💬 FAQ",
-                "callback": "help <token 7>",
+                "callback": "help <token 6>",
+                "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 7>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 8>",
                 "data": {}
               }
             ]

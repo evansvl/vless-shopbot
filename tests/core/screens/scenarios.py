@@ -1,6 +1,6 @@
-"""The 18 scenarios of tests/test_screen_snapshots.py for the core app, with their plan rows.
+"""The 18 screen scenarios of the core app, with their plan rows.
 
-Steps and variants are the old ones (`SCENARIOS` there); `do` actions work on the backend
+Steps and variants are those of the old bot's snapshot test (removed in row 3.8); `do` actions work on the backend
 through `World` instead of the old fakes. `rows` names the plan rows (plan 8, stage 3) whose
 screens the scenario walks through. A scenario is pending until every module of its rows is in
 `vless_shopbot_core.bot.SCREEN_MODULES`; from then on it runs on memory and on standalone and
@@ -26,22 +26,11 @@ ROW_MODULES: dict[str, tuple[str, ...]] = {
 }
 """Screen modules each row adds to `SCREEN_MODULES` (plan 8, column "Файлы")."""
 
-RENAMED: dict[str, str] = {
-    "Принимаю условия": "Принять",  # row 3.2
-    "Мои подписки": "Подписки",  # row 3.2, pressed in a scenario of row 3.3
-    "Сбросить ссылку": "Перевыпустить ссылку",  # row 3.3
-    "Подтвердить сброс": "Подтвердить перевыпуск",  # row 3.3
-    "Звёзды Telegram": "Telegram Stars",  # row 3.4, spec 8.3
-}
-"""Button labels renamed by the owner (plan 10.14 п. 6): a step presses the new label, the
-snapshot names the step with the old one, and the scenario declares `steps[i].step`."""
-
 STAND_INS: dict[str, str] = {
     MERCHANT: "Банковская карта",  # the shop's first link method, named by the backend
-    "Продолжить": "Без бонусов",  # row 3.4: the device step in place of the bonus step
 }
-"""Steps that press another button in place of the snapshot's step; the snapshot names it
-with the label on the right. A different recorded step is declared as `steps[i].step`."""
+"""Steps that press a button the backend names: the reference (memory) names it with the label
+on the right; another backend's label is declared as `steps[i].step`."""
 
 
 @dataclass(frozen=True)
@@ -84,8 +73,7 @@ CHECKOUT: tuple[Step, ...] = (
     ("press", "Каталог"),
     ("press", "Стандартный"),
     ("press", "1 месяц"),
-    # Row 3.4: the device step (spec 3.3) takes the place of «Без бонусов», whose step the core
-    # skips without bonuses (`FIXTURE_GAPS`): the later steps keep their snapshot indices.
+    # The device step (spec 3.3); the core skips the bonus step without bonuses (`FIXTURE_GAPS`).
     ("press", "Продолжить"),
 )
 

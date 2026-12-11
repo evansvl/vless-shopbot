@@ -1,5 +1,5 @@
-"""The data of the stage 0 snapshots (`SnapshotCommerce` in tests/test_screen_snapshots.py),
-seeded into the core ports of any backend.
+"""The data of the stage 0 snapshots (`SnapshotCommerce` of the old bot's snapshot test, gone in
+row 3.8), seeded into the core ports of any backend.
 
 The old fixture is a dict-shaped fake of the engine; the core speaks `ShopSettings`, tariffs,
 `Subscription` and the contract harness. `seed` puts the same shop into a backend through

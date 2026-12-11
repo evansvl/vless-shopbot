@@ -4,8 +4,7 @@ Markers (registered in pyproject.toml):
 
 - postgres: needs a real PostgreSQL server; set from the fixtures that open one;
 - slow: starts real Python processes (process death, import checks); marked in the test files;
-- snapshot: screen snapshots and their harness (`tests/core/screens`, `tests/standalone/screens`,
-  `tests/test_screen_snapshots.py`);
+- snapshot: screen snapshots and their harness (`tests/core/screens`, `tests/standalone/screens`);
 - money: money rules checked with many generated examples (`tests/core/test_money_*.py`,
   `tests/test_device_terms.py`);
 - mutation: deliberately broken fakes a contract must catch.
@@ -46,7 +45,6 @@ POSTGRES_FIXTURES = frozenset({"standalone_postgres", "postgres", "restored", "m
 SNAPSHOT_PATHS = (
     "tests/core/screens/",
     "tests/standalone/screens/",
-    "tests/test_screen_snapshots.py",
 )
 MONEY_PATHS = ("tests/core/test_money_", "tests/test_device_terms.py")
 MUTATION_PATHS = ("tests/core/test_contracts_money_mutants.py",)

@@ -20,7 +20,7 @@
             ],
             [
               {
-                "text": "🎫 Универсальный (осталось 3 дня)",
+                "text": "🎫 Для семьи (осталось 3 дня)",
                 "callback": "subscription <token 2>",
                 "data": {
                   "sid": "9007199254740998"
@@ -59,14 +59,21 @@
           "keyboard": [
             [
               {
-                "text": "💬 Поддержка по подписке",
+                "text": "✍️ Написать в поддержку",
+                "callback": "support <token 5>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🔗 Другой способ связи",
                 "url": "https://support.example.test/"
               }
             ],
             [
               {
                 "text": "🔌 Подключить подписку",
-                "callback": "connect <token 5>",
+                "callback": "connect <token 6>",
                 "data": {
                   "sid": "9007199254740997"
                 },
@@ -76,12 +83,7 @@
             [
               {
                 "text": "📦 Продлить",
-                "callback": "periods <token 6>",
-                "data": {
-                  "intent": "renew",
-                  "product_id": "standard",
-                  "sid": "9007199254740997"
-                }
+                "callback": "a:renew:9007199254740997"
               }
             ],
             [
@@ -95,10 +97,22 @@
             ],
             [
               {
+                "text": "🖥 Докупить устройство",
+                "callback": "a:extra_devices:9007199254740997"
+              }
+            ],
+            [
+              {
                 "text": "⬆️ Повысить тариф",
-                "callback": "products <token 8>",
+                "callback": "a:upgrade:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 8>",
                 "data": {
-                  "intent": "upgrade",
+                  "back": "subscription",
                   "sid": "9007199254740997"
                 }
               }
@@ -140,11 +154,8 @@
                 "text": "🔓 Отключить: Телефон",
                 "callback": "revoke_confirm <token 11>",
                 "data": {
-                  "selection": [
-                    [
-                      "d1",
-                      1
-                    ]
+                  "hwids": [
+                    "d1-phone"
                   ],
                   "sid": "9007199254740997"
                 },
@@ -156,11 +167,8 @@
                 "text": "🔓 Отключить: Ноутбук",
                 "callback": "revoke_confirm <token 12>",
                 "data": {
-                  "selection": [
-                    [
-                      "d2",
-                      2
-                    ]
+                  "hwids": [
+                    "d2-laptop"
                   ],
                   "sid": "9007199254740997"
                 },
@@ -173,15 +181,9 @@
                 "callback": "revoke_confirm <token 13>",
                 "data": {
                   "bulk": true,
-                  "selection": [
-                    [
-                      "d1",
-                      1
-                    ],
-                    [
-                      "d2",
-                      2
-                    ]
+                  "hwids": [
+                    "d1-phone",
+                    "d2-laptop"
                   ],
                   "sid": "9007199254740997"
                 },
@@ -190,9 +192,10 @@
             ],
             [
               {
-                "text": "🔗 Перевыпустить ссылку",
+                "text": "🔗 Сбросить ссылку",
                 "callback": "rotate_confirm <token 14>",
                 "data": {
+                  "back": "devices",
                   "sid": "9007199254740997"
                 }
               }
@@ -203,7 +206,6 @@
                 "callback": "devices <token 15>",
                 "data": {
                   "page": 0,
-                  "refresh": true,
                   "sid": "9007199254740997"
                 }
               }
@@ -211,16 +213,13 @@
             [
               {
                 "text": "🖥 Докупить устройство",
-                "callback": "device_quote <token 16>",
-                "data": {
-                  "sid": "9007199254740997"
-                }
+                "callback": "a:extra_devices:9007199254740997"
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "subscription <token 17>",
+                "callback": "subscription <token 16>",
                 "data": {
                   "sid": "9007199254740997"
                 },
@@ -228,7 +227,7 @@
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 18>",
+                "callback": "main <token 17>",
                 "data": {},
                 "style": "danger"
               }
@@ -252,15 +251,13 @@
             [
               {
                 "text": "🚫 Подтвердить отключение",
-                "callback": "revoke <token 19>",
+                "callback": "revoke <token 18>",
                 "data": {
-                  "key": "<random>",
-                  "selection": [
-                    [
-                      "d1",
-                      1
-                    ]
+                  "bulk": false,
+                  "hwids": [
+                    "d1-phone"
                   ],
+                  "key": "<random>",
                   "sid": "9007199254740997"
                 },
                 "style": "danger"
@@ -269,21 +266,15 @@
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "devices <token 20>",
+                "callback": "devices <token 19>",
                 "data": {
-                  "selection": [
-                    [
-                      "d1",
-                      1
-                    ]
-                  ],
                   "sid": "9007199254740997"
                 },
                 "style": "danger"
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 21>",
+                "callback": "main <token 20>",
                 "data": {},
                 "style": "danger"
               }
@@ -302,30 +293,21 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>💻 Устройства</b>\n\nЗапрос сохранён. Ожидается подтверждение панели; действие ещё не завершено.",
+          "text": "<b>💻 Устройства</b>\n\nОтключение подтверждено панелью.",
           "keyboard": [
             [
               {
                 "text": "🔎 Обновить статус",
-                "callback": "devices <token 22>",
+                "callback": "devices <token 21>",
                 "data": {
-                  "key": "<random>",
-                  "refresh": true,
-                  "selection": [
-                    [
-                      "d1",
-                      1
-                    ]
-                  ],
-                  "sid": "9007199254740997",
-                  "submitted": true
+                  "sid": "9007199254740997"
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "subscription <token 23>",
+                "callback": "subscription <token 22>",
                 "data": {
                   "sid": "9007199254740997"
                 },
@@ -333,7 +315,7 @@
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 24>",
+                "callback": "main <token 23>",
                 "data": {},
                 "style": "danger"
               }
@@ -357,13 +339,10 @@
             [
               {
                 "text": "🔓 Отключить: Ноутбук",
-                "callback": "revoke_confirm <token 25>",
+                "callback": "revoke_confirm <token 24>",
                 "data": {
-                  "selection": [
-                    [
-                      "d2",
-                      2
-                    ]
+                  "hwids": [
+                    "d2-laptop"
                   ],
                   "sid": "9007199254740997"
                 },
@@ -373,14 +352,11 @@
             [
               {
                 "text": "🚫 Отключить все",
-                "callback": "revoke_confirm <token 26>",
+                "callback": "revoke_confirm <token 25>",
                 "data": {
                   "bulk": true,
-                  "selection": [
-                    [
-                      "d2",
-                      2
-                    ]
+                  "hwids": [
+                    "d2-laptop"
                   ],
                   "sid": "9007199254740997"
                 },
@@ -389,9 +365,10 @@
             ],
             [
               {
-                "text": "🔗 Перевыпустить ссылку",
-                "callback": "rotate_confirm <token 27>",
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 26>",
                 "data": {
+                  "back": "devices",
                   "sid": "9007199254740997"
                 }
               }
@@ -399,10 +376,9 @@
             [
               {
                 "text": "🔎 Обновить список",
-                "callback": "devices <token 28>",
+                "callback": "devices <token 27>",
                 "data": {
                   "page": 0,
-                  "refresh": true,
                   "sid": "9007199254740997"
                 }
               }
@@ -410,16 +386,13 @@
             [
               {
                 "text": "🖥 Докупить устройство",
-                "callback": "device_quote <token 29>",
-                "data": {
-                  "sid": "9007199254740997"
-                }
+                "callback": "a:extra_devices:9007199254740997"
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "subscription <token 30>",
+                "callback": "subscription <token 28>",
                 "data": {
                   "sid": "9007199254740997"
                 },
@@ -427,7 +400,7 @@
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 31>",
+                "callback": "main <token 29>",
                 "data": {},
                 "style": "danger"
               }
@@ -437,7 +410,7 @@
       ]
     },
     {
-      "step": "press: Перевыпустить ссылку",
+      "step": "press: Сбросить ссылку",
       "calls": [
         {
           "method": "answer_callback",
@@ -446,13 +419,14 @@
         {
           "method": "edit",
           "parse_mode": "HTML",
-          "text": "<b>🗃 Перевыпустить ссылку?</b>\n\nПосле подтверждённого перевыпуска старая ссылка перестанет работать. Потребуется заново импортировать новую ссылку во все приложения. Оплаченный срок, тариф и лимит устройств сохраняются.",
+          "text": "<b>🗃 Сбросить ссылку?</b>\n\nПосле подтверждённого перевыпуска старая ссылка перестанет работать. Потребуется заново импортировать новую ссылку во все приложения. Оплаченный срок, тариф и лимит устройств сохраняются.",
           "keyboard": [
             [
               {
-                "text": "🤝 Подтвердить перевыпуск",
-                "callback": "rotate <token 32>",
+                "text": "🤝 Подтвердить сброс",
+                "callback": "rotate <token 30>",
                 "data": {
+                  "back": "devices",
                   "key": "<random>",
                   "sid": "9007199254740997"
                 }
@@ -461,7 +435,7 @@
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "devices <token 33>",
+                "callback": "devices <token 31>",
                 "data": {
                   "sid": "9007199254740997"
                 },
@@ -469,7 +443,7 @@
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 34>",
+                "callback": "main <token 32>",
                 "data": {},
                 "style": "danger"
               }
@@ -479,7 +453,7 @@
       ]
     },
     {
-      "step": "press: Подтвердить перевыпуск",
+      "step": "press: Подтвердить сброс",
       "calls": [
         {
           "method": "answer_callback",
@@ -493,19 +467,16 @@
             [
               {
                 "text": "🔎 Обновить статус",
-                "callback": "devices <token 35>",
+                "callback": "devices <token 33>",
                 "data": {
-                  "key": "<random>",
-                  "refresh": true,
-                  "sid": "9007199254740997",
-                  "submitted": true
+                  "sid": "9007199254740997"
                 }
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "subscription <token 36>",
+                "callback": "subscription <token 34>",
                 "data": {
                   "sid": "9007199254740997"
                 },
@@ -513,7 +484,7 @@
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 37>",
+                "callback": "main <token 35>",
                 "data": {},
                 "style": "danger"
               }
@@ -537,13 +508,10 @@
             [
               {
                 "text": "🔓 Отключить: Ноутбук",
-                "callback": "revoke_confirm <token 38>",
+                "callback": "revoke_confirm <token 36>",
                 "data": {
-                  "selection": [
-                    [
-                      "d2",
-                      2
-                    ]
+                  "hwids": [
+                    "d2-laptop"
                   ],
                   "sid": "9007199254740997"
                 },
@@ -553,14 +521,11 @@
             [
               {
                 "text": "🚫 Отключить все",
-                "callback": "revoke_confirm <token 39>",
+                "callback": "revoke_confirm <token 37>",
                 "data": {
                   "bulk": true,
-                  "selection": [
-                    [
-                      "d2",
-                      2
-                    ]
+                  "hwids": [
+                    "d2-laptop"
                   ],
                   "sid": "9007199254740997"
                 },
@@ -569,9 +534,10 @@
             ],
             [
               {
-                "text": "🔗 Перевыпустить ссылку",
-                "callback": "rotate_confirm <token 40>",
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 38>",
                 "data": {
+                  "back": "devices",
                   "sid": "9007199254740997"
                 }
               }
@@ -579,10 +545,9 @@
             [
               {
                 "text": "🔎 Обновить список",
-                "callback": "devices <token 41>",
+                "callback": "devices <token 39>",
                 "data": {
                   "page": 0,
-                  "refresh": true,
                   "sid": "9007199254740997"
                 }
               }
@@ -590,16 +555,13 @@
             [
               {
                 "text": "🖥 Докупить устройство",
-                "callback": "device_quote <token 42>",
-                "data": {
-                  "sid": "9007199254740997"
-                }
+                "callback": "a:extra_devices:9007199254740997"
               }
             ],
             [
               {
                 "text": "⬅️ Назад",
-                "callback": "subscription <token 43>",
+                "callback": "subscription <token 40>",
                 "data": {
                   "sid": "9007199254740997"
                 },
@@ -607,7 +569,7 @@
               },
               {
                 "text": "🏠 Главное меню",
-                "callback": "main <token 44>",
+                "callback": "main <token 41>",
                 "data": {},
                 "style": "danger"
               }

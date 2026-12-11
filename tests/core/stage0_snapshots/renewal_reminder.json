@@ -1,0 +1,82 @@
+{
+  "scenario": "renewal_reminder",
+  "steps": [
+    {
+      "step": "callback: notice:renew:9007199254740997",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>Выберите период</b>\n\nДополнительные скидки и бонусы применяются в расчёте. Итоговую сумму покажем перед подтверждением.\n\nСтандартный\n\nПриватный доступ",
+          "keyboard": [
+            [
+              {
+                "text": "📆 1 месяц (30 дней) · 99,00 ₽",
+                "callback": "bonus_choice <token 1>",
+                "data": {
+                  "intent": "renew",
+                  "period_days": 30,
+                  "product_id": "standard",
+                  "sid": "9007199254740997"
+                }
+              },
+              {
+                "text": "📆 3 месяца (90 дней) · скидка 10% · 267,30 ₽",
+                "callback": "bonus_choice <token 2>",
+                "data": {
+                  "intent": "renew",
+                  "period_days": 90,
+                  "product_id": "standard",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "📆 6 месяцев (180 дней) · скидка 15% · 504,90 ₽",
+                "callback": "bonus_choice <token 3>",
+                "data": {
+                  "intent": "renew",
+                  "period_days": 180,
+                  "product_id": "standard",
+                  "sid": "9007199254740997"
+                }
+              },
+              {
+                "text": "📆 12 месяцев (365 дней) · скидка 20% · 950,40 ₽",
+                "callback": "bonus_choice <token 4>",
+                "data": {
+                  "intent": "renew",
+                  "period_days": 365,
+                  "product_id": "standard",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscription <token 5>",
+                "data": {
+                  "intent": "renew",
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 6>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

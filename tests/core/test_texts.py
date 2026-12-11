@@ -23,9 +23,17 @@ from vless_shopbot_core.texts import (
     validate_override,
 )
 
-from .screens.scenarios import RENAMED
-
-SNAPSHOTS = Path(__file__).resolve().parents[1] / "snapshots"
+# The old bot's screens before row 3.8, frozen (stage0_snapshots/README.md): the catalog defaults
+# must give today's wording, with the owner's renames below.
+SNAPSHOTS = Path(__file__).resolve().parent / "stage0_snapshots"
+STAGE0_LABELS = {
+    "Принять",
+    "Подписки",
+    "Перевыпустить ссылку",
+    "Подтвердить перевыпуск",
+    "Telegram Stars",
+}
+"""Button labels the owner renamed (plan 10.14 item 6): the stage 0 snapshots keep the old ones."""
 BRAND = "Example VPN"
 LINKS = (
     '<a href="https://example.test/offer">Пользовательское соглашение</a>\n\n'
@@ -685,7 +693,7 @@ def test_every_snapshot_button_comes_from_the_catalog_or_data():
                         text = label(button["text"])
                         if text in DATA_LABELS or PERIOD.fullmatch(text):
                             continue
-                        if text in RENAMED.values():
+                        if text in STAGE0_LABELS:
                             continue  # renamed by the owner (plan 10.14 item 6)
                         if not any(pattern.fullmatch(text) for pattern in patterns):
                             unknown.add(text)
