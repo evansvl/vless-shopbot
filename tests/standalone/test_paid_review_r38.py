@@ -190,6 +190,9 @@ PAID_REFUND_EXPIRED = [
     ["paid", "refunded", "canceled"],
     ["paid", "chargeback", "expired"],
     ["paid", "review", "refund", "expired"],
+    # Both reversals, neither last: the chargeback is the order's state.
+    ["paid", "refund", "chargeback", "expired"],
+    ["paid", "chargeback", "refund", "canceled"],
 ]
 
 
@@ -235,6 +238,116 @@ async def test_a_refund_after_the_fulfilled_payment_wins_over_a_later_expiry(sho
     apply(raw, payment.id, "expired")
     found = await seen(h, s, c, payment.id)
     assert (found.status, found.review, found.confirmation_url) == ("refunded", False, None)
+
+
+# Review of 892eb86: the provider's ledger events (refund amounts, disputes) decide over the
+# checkout statuses. A won dispute restores the payment, a lost one stays charged back; only
+# refunds covering the order make it refunded, a partial refund keeps it paid.
+
+LATER = ("expired", "canceled", "paid", "failed", "review")
+DISPUTE = "dp_example_1"
+
+
+async def _ledger(raw, s, payment_id: str, step: str, amount_kop: int) -> None:
+    port = ports(raw)
+    if step == "dispute":
+        await port.provider_event(s, payment_id, "dispute", DISPUTE, amount_kop)
+    elif step == "dispute_won":
+        await port.provider_event(s, payment_id, "dispute_won", DISPUTE, amount_kop)
+    elif step == "refund_partial":
+        await port.provider_event(s, payment_id, "refund", "re_example_part", 100)
+    elif step == "refund_full":
+        await port.provider_event(s, payment_id, "refund", "re_example_full", amount_kop)
+    else:
+        raise AssertionError(step)
+
+
+LEDGER_CASES = [
+    # (checkout statuses before, ledger steps, checkout statuses after, expected status)
+    (["paid", "chargeback"], ["dispute", "dispute_won"], [], "succeeded"),
+    (["paid", "chargeback"], ["dispute", "dispute_won"], ["expired"], "succeeded"),
+    (["paid", "chargeback"], ["dispute", "dispute_won"], ["paid"], "succeeded"),
+    (["paid", "chargeback"], ["dispute", "dispute_won"], ["canceled", "review"], "succeeded"),
+    (["paid", "chargeback"], ["dispute"], [], "charged_back"),
+    (["paid", "chargeback"], ["dispute"], ["expired"], "charged_back"),
+    (["paid", "chargeback"], ["dispute"], ["paid"], "charged_back"),
+    (["paid", "refund"], ["refund_partial"], [], "succeeded"),
+    (["paid", "refund"], ["refund_partial"], ["expired"], "succeeded"),
+    (["paid", "refunded"], ["refund_partial"], ["canceled"], "succeeded"),
+    (["paid", "refund"], ["refund_full"], [], "refunded"),
+    (["paid", "refund"], ["refund_full"], ["expired"], "refunded"),
+    (["paid", "refund"], ["refund_partial", "refund_full"], ["expired"], "refunded"),
+]
+
+
+@pytest.mark.money
+@pytest.mark.parametrize(
+    "before,ledger,after,status",
+    LEDGER_CASES,
+    ids=["-".join(case[0] + case[1] + case[2]) for case in LEDGER_CASES],
+)
+async def test_disputes_and_refund_amounts_decide_over_checkout_statuses(
+    shop, before, ledger, after, status
+):
+    h, s, raw = shop
+    c, payment = await link_order(h, s)
+    for event in before:
+        apply(raw, payment.id, event)
+    for step in ledger:
+        await _ledger(raw, s, payment.id, step, payment.amount_kop)
+    for event in after:
+        apply(raw, payment.id, event)
+    found = await seen(h, s, c, payment.id)
+    assert (found.status, found.confirmation_url) == (status, None), (before, ledger, after)
+
+
+@pytest.mark.money
+@settings(deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    reversal=st.sampled_from(["chargeback", "refund", "refunded"]),
+    outcome=st.sampled_from(["won", "lost", "partial", "full"]),
+    later=st.lists(st.sampled_from(LATER), max_size=4),
+)
+def test_a_reversal_with_its_ledger_outcome_holds_after_any_later_status(
+    standalone_harness, reversal, outcome, later
+):
+    """Property: after paid and a reversal, the ledger outcome (a won or lost dispute, a
+    partial or full refund) is the status, whatever checkout statuses the provider sends later."""
+    asyncio.run(_ledger_case(standalone_harness, reversal, outcome, later))
+
+
+async def _ledger_case(h, reversal, outcome, later) -> None:
+    s = getattr(h, "ledger_shop", None)
+    if s is None:
+        s = h.ledger_shop = await h.new_shop()
+    raw = h.shop(s)
+    c, payment = await link_order(h, s)
+    apply(raw, payment.id, "paid")
+    apply(raw, payment.id, reversal)
+    steps = {
+        "won": ["dispute", "dispute_won"],
+        "lost": ["dispute"],
+        "partial": ["refund_partial"],
+        "full": ["refund_full"],
+    }[outcome]
+    for step in steps:
+        await _ledger(raw, s, payment.id, step, payment.amount_kop)
+    for event in later:
+        apply(raw, payment.id, event)
+    found = await seen(h, s, c, payment.id)
+    if reversal == "chargeback":
+        # The provider's chargeback stands unless the ledger's last dispute event was won.
+        expected_status = "succeeded" if outcome == "won" else "charged_back"
+    else:
+        # A refund the provider reported: the recorded amounts decide whether it was whole; a
+        # dispute recorded after it charges the order back, a won one leaves the refund.
+        expected_status = {
+            "won": "refunded",
+            "lost": "charged_back",
+            "partial": "succeeded",
+            "full": "refunded",
+        }[outcome]
+    assert found.status == expected_status, (reversal, outcome, later)
 
 
 async def test_recovery_that_gave_up_keeps_the_order_paid_on_review(shop):

@@ -224,13 +224,20 @@ def order_won_in(session: Session, order_id: str, ref: str, base: PaymentStatus,
         )
 
 
-def order_status_in(session: Session, order: Order, base: PaymentStatus) -> PaymentStatus:
+def order_status_in(
+    session: Session, order: Order, base: PaymentStatus, *, by_provider: bool = False
+) -> PaymentStatus:
     """The status of a paid order after its refund and dispute events (spec 4.5).
 
     The events are replayed in order with `money.balance.refund_status`; a won dispute brings
     charged_back back to succeeded. An order that did not succeed keeps `base`.
+
+    `by_provider`: `base` (refunded or charged_back) comes only from the provider's checkout
+    statuses, which carry no amounts (review of 892eb86). Then the ledger decides: a chargeback
+    whose last dispute event was won is the replayed status, a lost or unrecorded one stays
+    charged_back; refunds that do not cover the order keep it paid.
     """
-    if base not in ("succeeded", "refunded"):
+    if base not in ("succeeded", "refunded", "charged_back"):
         return base
     rows = session.scalars(
         select(PaymentRefundEvent)
@@ -242,6 +249,7 @@ def order_status_in(session: Session, order: Order, base: PaymentStatus) -> Paym
     amount = kop_exact(order.amount)
     status: PaymentStatus = "succeeded"
     seen: list[RefundEvent] = []
+    last_dispute = None
     for row in rows:
         event = RefundEvent(
             row.payment_id,
@@ -252,11 +260,20 @@ def order_status_in(session: Session, order: Order, base: PaymentStatus) -> Paym
             row.shortfall_kop,
         )
         seen.append(event)
+        if event.kind in ("dispute", "dispute_won"):
+            last_dispute = event.kind
         if event.kind == "dispute_won":
             status = "succeeded"
             continue
         refunded = refund_totals(seen, order.id).refunded
         status = refund_status(status, event.kind, refunded=refunded, payment_amount=amount)
+    if base == "charged_back":
+        return status if last_dispute == "dispute_won" else "charged_back"
+    if base == "refunded" and by_provider:
+        # The provider said refund; the recorded amounts say whether all of it came back.
+        if any(event.kind == "refund" for event in seen):
+            return status
+        return "refunded" if status == "succeeded" else status
     return "refunded" if base == "refunded" and status == "succeeded" else status
 
 

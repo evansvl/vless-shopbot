@@ -1221,22 +1221,33 @@ class StandalonePayments:
         )
 
     @staticmethod
-    def _base_status_in(session, order: Order, checkout) -> PaymentStatus:
-        """The status of an order by its checkout and `v5_payments` rows only."""
+    def _main_record_in(session, order: Order, checkout) -> PaymentRecord | None:
         records = list(
             session.scalars(select(PaymentRecord).where(PaymentRecord.order_id == order.id))
         )
-        main = next(
+        return next(
             (r for r in records if checkout and r.provider_id == checkout.external_id),
             records[0] if records else None,
         )
+
+    @classmethod
+    def _base_status_in(cls, session, order: Order, checkout) -> PaymentStatus:
+        """The status of an order by its checkout and `v5_payments` rows only."""
+        main = cls._main_record_in(session, order, checkout)
         return _status(order, checkout, main, _events_in(session, checkout))
 
     def _status_in(self, session, order: Order, checkout) -> PaymentStatus:
         """With its provider refund and dispute events replayed (row 2.6)."""
         from .referrals import order_status_in
 
-        return order_status_in(session, order, self._base_status_in(session, order, checkout))
+        main = self._main_record_in(session, order, checkout)
+        base = _status(order, checkout, main, _events_in(session, checkout))
+        # A refund the engine recorded is the whole payment; one the provider's checkout
+        # reported has no amount, so the ledger decides (review of 892eb86).
+        by_provider = base in ("refunded", "charged_back") and not (
+            main is not None and main.status == "refunded"
+        )
+        return order_status_in(session, order, base, by_provider=by_provider)
 
     def _order_event(self, payment_id: str, kind: str, ref: str, amount_kop: int):
         from .referrals import PAID_STATUSES, order_event_in, order_won_in
