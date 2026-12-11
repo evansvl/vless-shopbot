@@ -1,4 +1,3 @@
-from shop_bot.core.exceptions import ServiceError
 from shop_bot.db.session import connect
 from shop_bot.port.context import current
 
@@ -61,25 +60,3 @@ def request_disabled_for_user(telegram_id):
             "UPDATE subscriptions SET desired_status='DISABLED',access_revision=access_revision+1 WHERE local_user_id=(SELECT id FROM users WHERE telegram_id=?) AND remnawave_user_id IS NOT NULL",
             (telegram_id,),
         )
-
-
-def relink(key_id, remote):
-    with connect(immediate=True) as conn:
-        if conn.execute(
-            "SELECT 1 FROM subscriptions WHERE remnawave_user_id=?", (remote.id,)
-        ).fetchone():
-            raise ServiceError("Этот пользователь Remnawave уже связан с другой подпиской.")
-        changed = conn.execute(
-            "UPDATE subscriptions SET remnawave_user_id=?,remote_username=?,subscription_url=?,expiry_date=?,status=?,short_uuid=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND remnawave_user_id IS NULL",
-            (
-                remote.id,
-                remote.username,
-                str(remote.subscription_url),
-                remote.expire_at.isoformat(),
-                remote.status,
-                remote.short_uuid,
-                key_id,
-            ),
-        ).rowcount
-        if changed != 1:
-            raise ServiceError("Подписка уже привязана или не найдена.")

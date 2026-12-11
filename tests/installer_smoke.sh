@@ -42,7 +42,7 @@ if [[ "$*" == *"compose run "* ]]; then
 import os, pathlib, subprocess, sys
 from dotenv import dotenv_values
 root=pathlib.Path(os.environ['PROJECT_DIR'])
-for location,target in [('/app/data',root/'data'),('/legacy',root),('/backup',root/'backups')]:
+for location,target in [('/app/data',root/'data'),('/backup',root/'backups')]:
     path=pathlib.Path(location)
     if path.is_symlink(): path.unlink()
     elif path.is_dir(): path.rmdir()
@@ -50,11 +50,6 @@ for location,target in [('/app/data',root/'data'),('/legacy',root),('/backup',ro
 args=sys.argv[1:]
 command=args[args.index('bot')+1:]
 env=os.environ | {k:v for k,v in dotenv_values(root/'.env').items() if v is not None}
-if os.environ.get('INSTALL_FAIL_COPY') and '/legacy/users.db' in command:
-    from shop_bot.db import backup
-    def fail(*args): raise OSError('simulated interrupted import')
-    backup.os.replace=fail
-    backup.atomic_backup('/legacy/users.db','/app/data/users.db')
 sys.exit(subprocess.run(command, env=env).returncode)
 PYRUN
 fi

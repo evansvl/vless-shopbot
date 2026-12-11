@@ -2439,3 +2439,29 @@ note = "private message/callback of the customer lifts the block (new generation
 ["tests/test_shipap_telegram_delivery_bot.py::test_only_fresh_private_owner_activity_resumes_telegram_delivery[message]"]
 replaced_by = ["tests/standalone/test_customers_r38.py::test_only_fresh_private_activity_lifts_the_telegram_block[message]"]
 note = "private message/callback of the customer lifts the block (new generation); group or foreign chat do not"
+
+# --- Row 3.9: the 2.x upgrade leftovers (plan 10.16 item 3, inventory-2x-migration.md, section 1)
+
+["tests/test_migrations.py::test_legacy_migration_preserves_data_and_never_invents_external_ids"]
+reason = "the first SQLite start no longer archives and copies a 2.x database (users, plans, vpn_keys, xui_hosts) and no longer backs it up as users.db.pre-remnawave.bak: v3.0.0 imports nothing from 2.x and the installer refuses a 2.x folder"
+cite = "план 10.16 п. 3, B1, B2"
+
+["tests/test_migrations.py::test_ambiguous_legacy_dates_roll_back_without_losing_source[2025-03-09 02:30:00]"]
+reason = "2.x dates are no longer converted by LEGACY_TIMEZONE: the 2.x copy is gone with its setting"
+cite = "план 10.16 п. 3, B2, B3"
+
+["tests/test_migrations.py::test_ambiguous_legacy_dates_roll_back_without_losing_source[2025-11-02 01:30:00]"]
+reason = "2.x dates are no longer converted by LEGACY_TIMEZONE: the 2.x copy is gone with its setting"
+cite = "план 10.16 п. 3, B2, B3"
+
+["tests/test_migrations.py::test_missing_legacy_expiry_uses_an_aware_expired_placeholder"]
+reason = "a 2.x key without an expiry is no longer copied: the 2.x copy is gone with LEGACY_TIMEZONE"
+cite = "план 10.16 п. 3, B2, B3"
+
+["tests/test_services_recovery.py::test_concurrent_relink_has_one_winner_and_valid_owner"]
+reason = "«Перенос подписки» (relink of a 2.x key marked needs_relink to a Remnawave user) is removed from the web settings and services; the needs_relink status stays in the SQLite schema"
+cite = "план 10.16 п. 3, B8"
+
+["tests/test_services_recovery.py::test_relink_repository_cannot_report_success_for_missing_key"]
+reason = "the relink repository function is removed with «Перенос подписки»"
+cite = "план 10.16 п. 3, B8"

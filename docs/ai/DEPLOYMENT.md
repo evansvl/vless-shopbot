@@ -9,7 +9,7 @@
 
 ## Cutover and current data
 
-The customer runtime is healthy and uses Telegram webhooks. Shop is registered at `https://test.evansvl.ru/telegram-webhook?bot=shop`; the last check showed zero pending updates and no recent Telegram delivery error. Support has no token configured. The reviewed legacy database contained one account and no tariffs, subscriptions, payments, transactions or notification history. Only the account and applicable settings were imported into PostgreSQL. No products or customer access were invented. The original SQLite database and deployment files were preserved in the rollback snapshot.
+The customer runtime is healthy and uses Telegram webhooks. Shop is registered at `https://test.evansvl.ru/telegram-webhook?bot=shop`; the last check showed zero pending updates and no recent Telegram delivery error. Support has no token configured. 3.0.0 imports nothing from 2.x (3x-ui); the installer refuses a 2.x folder (plan 10.15). The original SQLite database and deployment files were preserved in the rollback snapshot.
 
 The administration website has a dashboard layout with a desktop sidebar, runtime controls at the top of the work area, responsive mobile navigation, compact cards, and contained horizontal table scrolling. Existing Start/Stop actions and CSRF forms remain in place. Its new **Юридические документы** section at `/legal-documents` edits the offer and privacy policy with formatted paste, headings, emphasis, lists, quotes and HTTPS links; the public documents are served at `/legal/offer` and `/legal/privacy`. The database was empty for legal content, so clearly marked test placeholders were seeded. Replace them with approved text and bump each version before public launch.
 

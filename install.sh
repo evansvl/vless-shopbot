@@ -242,13 +242,6 @@ if [[ -n "$(docker compose ps --status running -q postgres)" ]]; then
     mv -- "$pg_backup" "backups/postgres-$(date -u +%Y%m%dT%H%M%S%NZ)-$(openssl rand -hex 4).dump"
 fi
 docker compose stop
-# Preserve the old root-level database using SQLite backup, never a live-file cp.
-# Dead since plan 10.15 (no import from 2.x): a folder with a root users.db and no
-# .stores-initialized is refused at the start, and with the marker this copy is skipped.
-# Kept until the owner decides to remove it.
-if [[ -f users.db && ! -f data/users.db && ! -e .stores-initialized ]]; then
-    docker compose run --rm --no-deps --user 0 -v "$PROJECT_DIR:/legacy:ro" bot python -m shop_bot.db.backup /legacy/users.db /app/data/users.db
-fi
 chown -R 10001:10001 data
 if [[ -f data/users.db ]]; then
     backup_file="backups/users-$(date -u +%Y%m%dT%H%M%S%NZ)-$(openssl rand -hex 4).db"

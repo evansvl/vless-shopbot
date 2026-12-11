@@ -9,7 +9,7 @@ from shop_bot.db.settings import get_setting
 from shop_bot.services import tariffs
 from shop_bot.services.payments import payment_diagnostics
 from shop_bot.services.settings import public_settings, save_settings
-from shop_bot.services.subscriptions import relink_subscription, revoke_user
+from shop_bot.services.subscriptions import revoke_user
 from shop_bot.web.security import login_required
 from vless_shopbot_core.errors import DomainError
 
@@ -134,12 +134,3 @@ def register(app, controller):
         asyncio.run(revoke_user(user_id))
         flash("Отключение доступа пользователя запрошено.", "success")
         return redirect(url_for("users_page"))
-
-    @app.route("/relink-subscription", methods=["POST"])
-    @login_required
-    def relink_route():
-        asyncio.run(
-            relink_subscription(int(request.form["key_id"]), int(request.form["remote_id"]))
-        )
-        flash("Подписка связана с Remnawave.", "success")
-        return redirect(url_for("settings_page"))

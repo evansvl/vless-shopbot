@@ -1,6 +1,5 @@
 """Production readiness regressions: services."""
 
-import asyncio
 import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -317,34 +316,3 @@ async def test_multi_subscription_revoke_records_all_intents_before_remote_call(
     for key in get_user_keys(customer):
         await subscriptions.subscription_details(key)
     assert all(k["status"] == "DISABLED" for k in get_user_keys(customer))
-
-
-async def test_concurrent_relink_has_one_winner_and_valid_owner(customer, remote):
-    from conftest import user_response
-
-    from shop_bot.db.repositories import get_user
-
-    remote.users[1] = user_response(id=1, username="one", telegramId=customer)
-    remote.users[2] = user_response(id=2, username="two", telegramId=customer)
-    with connect() as conn:
-        conn.execute(
-            "INSERT INTO subscriptions(id,local_user_id,expiry_date) VALUES (1,?,?)",
-            (get_user(customer)["id"], utcnow().isoformat()),
-        )
-    results = await asyncio.gather(
-        subscriptions.relink_subscription(1, 1),
-        subscriptions.relink_subscription(1, 2),
-        return_exceptions=True,
-    )
-    assert len([r for r in results if isinstance(r, ServiceError)]) == 1
-    assert get_user_keys(customer)[0]["remnawave_user_id"] in (1, 2)
-
-
-def test_relink_repository_cannot_report_success_for_missing_key():
-    from conftest import user_response
-
-    from shop_bot.db.subscriptions import relink
-    from shop_bot.integrations.remnawave.models import RemoteUser
-
-    with pytest.raises(ServiceError):
-        relink(999, RemoteUser.model_validate(user_response()))

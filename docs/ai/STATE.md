@@ -8,6 +8,6 @@ The current source is deployed on production port `3002` as image `vless-shopbot
 
 The deployed database is migrated through `shop_0023`. New payments are Platega, CryptoBot and Telegram Stars; the Stars rate is configurable in the admin settings. Pre-update source, environment, Nginx and PostgreSQL backups were created under the server's root-only `/opt/vless-shopbot/backups` directory on 2026-11-01. The deployed source changes remain uncommitted and unpushed.
 
-Production is a single application instance on PostgreSQL/Redis. The original SQLite database is preserved as rollback/source data. The first-cutover importer intentionally refuses legacy databases with populated commerce; do not reset stores or use Compose volume deletion during upgrades.
+Production is a single application instance on PostgreSQL/Redis. The original SQLite database is preserved as rollback/source data. 3.0.0 imports nothing from 2.x (3x-ui) and the installer refuses a 2.x folder (plan 10.15); do not reset stores or use Compose volume deletion during upgrades.
 
 Known live-verification limits: the existing Telegram user-session file was unavailable in this Windows environment, so production menus were verified through offline dispatcher tests rather than a live chat. No provider invoice, Remnawave entitlement write, HWID reset, or customer notification was triggered. Provider credentials and Remnawave writes still require isolated staging verification. Single-instance and ambiguous external-operation limitations are documented in PRODUCTION_REVIEW.md.

@@ -25,7 +25,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_path: Path = Path("data/users.db")
-    legacy_timezone: str = "UTC"
     session_secret: SecretStr = SecretStr("")
     panel_login: str = "admin"
     panel_password: SecretStr = SecretStr("")

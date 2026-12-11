@@ -1,15 +1,9 @@
-"""Versioned SQLite migrations. Archives are data only, never runtime backends."""
+"""Versioned SQLite migrations of the runtime database (support, login, bot settings, lock)."""
 
 import logging
-import sqlite3
-from contextlib import closing
-from datetime import datetime
-from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from shop_bot.core.config import get_settings
 from shop_bot.db.admin_migration import upgrade as admin_upgrade
-from shop_bot.db.backup import atomic_backup
 from shop_bot.db.device_event_migration import upgrade as device_event_upgrade
 from shop_bot.db.payment_cleanup_migration import upgrade as cleanup_payments
 from shop_bot.db.payment_lifecycle_migration import upgrade as payment_lifecycle
@@ -79,15 +73,6 @@ SCHEMA = [
 def initialize_db():
     path = get_settings().database_path
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Back up once before touching any existing unversioned database, using SQLite's online API.
-    if path.exists() and path.stat().st_size:
-        with closing(sqlite3.connect(path)) as source:
-            versioned = source.execute(
-                "SELECT 1 FROM sqlite_master WHERE name='schema_migrations'"
-            ).fetchone()
-            backup = Path(str(path) + ".pre-remnawave.bak")
-            if not versioned and not backup.exists():
-                atomic_backup(path, backup)
     with connect() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
     with connect(immediate=True) as conn:
@@ -102,62 +87,8 @@ def initialize_db():
             admin_upgrade(conn)
             device_event_upgrade(conn)
             return
-        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        for name in ("users", "plans", "vpn_keys", "xui_hosts"):
-            if name in tables:
-                conn.execute(f"ALTER TABLE {name} RENAME TO archive_{name}")
-        if "plans" in tables:
-            # The historical FK targets a non-unique column and is invalid SQLite schema.
-            # Copy every archived row verbatim before replacing only its broken schema.
-            conn.execute("CREATE TABLE archive_plan_rows AS SELECT * FROM archive_plans")
-            conn.execute("DROP TABLE archive_plans")
-            conn.execute("ALTER TABLE archive_plan_rows RENAME TO archive_plans")
-        if "transactions" in tables:
-            cols = {r[1] for r in conn.execute("PRAGMA table_info(transactions)")}
-            if not {"payment_id", "status", "username"} <= cols:
-                conn.execute("ALTER TABLE transactions RENAME TO archive_transactions")
         for statement in SCHEMA:
             conn.execute(statement)
-        if "users" in tables:
-            old = {r[1] for r in conn.execute("PRAGMA table_info(archive_users)")}
-            new = {r[1] for r in conn.execute("PRAGMA table_info(users)")} - {"id"}
-            columns = ",".join(sorted(old & new))
-            conn.execute(f"INSERT INTO users ({columns}) SELECT {columns} FROM archive_users")
-        if "plans" in tables:
-            conn.execute("""INSERT INTO plans(plan_id,plan_name,months,price,service_name)
-                SELECT plan_id,plan_name,months,price,host_name FROM archive_plans
-                WHERE months>0 AND price>0""")
-        if "vpn_keys" in tables:
-            conn.execute("""INSERT INTO subscriptions(id,local_user_id,service_name,expiry_date,created_date)
-                SELECT k.key_id,u.id,k.host_name,COALESCE(k.expiry_date,strftime('%Y-%m-%dT%H:%M:%f+00:00','now')),k.created_date
-                FROM archive_vpn_keys k JOIN users u ON u.telegram_id=k.user_id""")
-            zone = ZoneInfo(get_settings().legacy_timezone)
-            for row in conn.execute(
-                "SELECT id,expiry_date,created_date FROM subscriptions"
-            ).fetchall():
-                dates = []
-                for value in (row["expiry_date"], row["created_date"]):
-                    parsed = datetime.fromisoformat(value)
-                    if parsed.tzinfo is None:
-                        alternatives = {
-                            parsed.replace(tzinfo=zone, fold=fold).astimezone(ZoneInfo("UTC"))
-                            for fold in (0, 1)
-                            if parsed.replace(tzinfo=zone, fold=fold)
-                            .astimezone(ZoneInfo("UTC"))
-                            .astimezone(zone)
-                            .replace(tzinfo=None)
-                            == parsed
-                        }
-                        if len(alternatives) != 1:
-                            raise ValueError(
-                                "Ambiguous/nonexistent legacy timestamp; correct archived source dates or LEGACY_TIMEZONE before retrying"
-                            )
-                        parsed = parsed.replace(tzinfo=zone)
-                    dates.append(parsed.astimezone(ZoneInfo("UTC")).isoformat())
-                conn.execute(
-                    "UPDATE subscriptions SET expiry_date=?,created_date=? WHERE id=?",
-                    (*dates, row["id"]),
-                )
         defaults = {
             "panel_login": "admin",
             "trial_enabled": "true",

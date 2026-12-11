@@ -1,4 +1,4 @@
-"""Read, synchronize, revoke and relink existing subscriptions."""
+"""Read, synchronize and revoke existing subscriptions."""
 
 from shop_bot.core.asyncio import run_sync
 from shop_bot.core.exceptions import ServiceError
@@ -50,23 +50,3 @@ async def revoke_user(telegram_id):
                     continue
                 await client.set_enabled(key["remnawave_user_id"], False)
                 await run_sync(subscription_repo.set_disabled, key["key_id"])
-
-
-async def relink_subscription(key_id: int, remote_id: int):
-    from shop_bot.port.context import current
-
-    if current():
-        raise ServiceError(
-            "Для подписки используйте синхронизацию в меню администратора. Импорт внешних подписок требует проверки владельца."
-        )
-    async with runtime.operation_lock():
-        key = get_key_by_id(key_id)
-        if not key or key["remnawave_user_id"]:
-            raise ServiceError("Выберите существующий ключ, требующий переноса.")
-        async with runtime.remote_client() as client:
-            remote = await client.get_user(remote_id)
-            if remote.telegram_id is not None and remote.telegram_id != key["user_id"]:
-                raise ServiceError(
-                    "Telegram ID пользователя Remnawave не совпадает с владельцем ключа."
-                )
-        await run_sync(subscription_repo.relink, key_id, remote)
