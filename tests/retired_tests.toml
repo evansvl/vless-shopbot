@@ -287,8 +287,8 @@ replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_a_c
 note = "photo caption «😀 🎁 Привет» with custom_emoji at UTF-16 offset 3 saved as the emoji node"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-cancelled]"]
-gap = "6"
-note = "owner: a cancel during an in-flight «Тест себе» cannot stop it: cancel is another update, the handler holds its own copy. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; entry cancel tested by test_test_self_after_start_cleared_the_draft_sends_nothing, capability re-checked at each step. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-capability_revoked]"]
 replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_once_the_server_refuses_broadcasts_write[actual_send]"]
@@ -303,12 +303,12 @@ replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_tes
 note = "another file in the sendPhoto: guard refuses, nothing sent"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-replaced]"]
-gap = "6"
-note = "owner: an older review's «Тест себе»/«Сохранить» still works after a newer draft is reviewed (no 'current draft'). Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; only the owner's own media to the owner's chat, local_test only. Alternative build: keep a draft id in the conversation and refuse older review buttons in broadcasts.py, ~1 commit. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[actual_send-revision]"]
-gap = "6"
-note = "owner: no draft revision exists: the reviewed draft cannot be edited, a change is a new review with new buttons. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-cancelled]"]
 replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_after_start_cleared_the_draft_sends_nothing"]
@@ -327,16 +327,16 @@ replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_tes
 note = "stored file changed after review: no send (store, guard resolve and send sha checks)"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-replaced]"]
-gap = "6"
-note = "owner: an older review's «Тест себе»/«Сохранить» still works after a newer draft is reviewed (no 'current draft'). Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; only the owner's own media to the owner's chat, local_test only. Alternative build: keep a draft id in the conversation and refuse older review buttons in broadcasts.py, ~1 commit. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[authorized-revision]"]
-gap = "6"
-note = "owner: no draft revision exists: the reviewed draft cannot be edited, a change is a new review with new buttons. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-cancelled]"]
-gap = "6"
-note = "owner: a cancel during an in-flight «Тест себе» cannot stop it: cancel is another update, the handler holds its own copy. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; entry cancel tested by test_test_self_after_start_cleared_the_draft_sends_nothing, capability re-checked at each step. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-capability_revoked]"]
 replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_test_self_sends_nothing_once_the_server_refuses_broadcasts_write[resolve_media]"]
@@ -351,21 +351,21 @@ replaced_by = ["tests/standalone/telegram_admin/test_broadcasts_r38.py::test_tes
 note = "server resolves another asset_id: guard refuses, nothing sent"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-replaced]"]
-gap = "6"
-note = "owner: an older review's «Тест себе»/«Сохранить» still works after a newer draft is reviewed (no 'current draft'). Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler; only the owner's own media to the owner's chat, local_test only. Alternative build: keep a draft id in the conversation and refuse older review buttons in broadcasts.py, ~1 commit. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 ["tests/port_reference/test_admin_media_flow.py::test_preview_stale_authorization_never_sends_media[resolve_media-revision]"]
-gap = "6"
-note = "owner: no draft revision exists: the reviewed draft cannot be edited, a change is a new review with new buttons. Proposal: retire: drafts are immutable data of each review's buttons in the user's own conversation (15-min tokens, /start clears); no shared mutable draft exists that another update could change mid-handler. Cite: src/shop_bot/standalone/telegram_admin/promos.py:7-10 and broadcasts.py:14-16 (draft model); conflicts with /home/evansvl/vpn.supply/docs/reviews/design-3.7-admin.md §4 item 5 (old revision/expiry guard)"
+reason = "a reviewed broadcast or promo draft is immutable: a change is a new review with new buttons, an in-flight «Тест себе» is not cancelled by another update"
+cite = "не переносится, 10.16, В4"
 
 # --- tests/port_reference/test_automatic_order_updates.py
 ["tests/port_reference/test_automatic_order_updates.py::test_order_screen_has_payment_history_button[False]"]
 reason = "behaviour intentionally removed: customer «История платежей» (К32) is absent in the old bot (strict xfail) and in the core bot"
-cite = "shipap-borrow К32, design-3.8 Q5"
+cite = "shipap-borrow К32, design-3.8 Q5; план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_order_screen_has_payment_history_button[True]"]
 reason = "behaviour intentionally removed: customer «История платежей» (К32) is absent in the old bot (strict xfail) and in the core bot"
-cite = "shipap-borrow К32, design-3.8 Q5"
+cite = "shipap-borrow К32, design-3.8 Q5; план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_automatic_order_updates.py::test_order_uses_automatic_updates_and_keeps_history_without_refresh[False]"]
 replaced_by = ["tests/core/test_render.py::test_a_link_still_being_prepared_says_it_comes_later"]
@@ -450,12 +450,12 @@ replaced_by = ["tests/test_telegram_content.py::test_legacy_emoji_attribute_and_
 note = "moved unchanged out of port_reference (row 3.8): engine content, no old bot"
 
 ["tests/port_reference/test_catalog_description_content.py::test_main_catalog_never_combines_lot_descriptions_and_selected_lot_keeps_premium[False]"]
-gap = "6"
-note = "owner Q4: authored HTML/custom emoji in catalog intro and tariff text (core escapes); lot-only text: snapshot"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_catalog_description_content.py::test_main_catalog_never_combines_lot_descriptions_and_selected_lot_keeps_premium[True]"]
-gap = "6"
-note = "owner Q4: authored HTML/custom emoji in catalog intro and tariff text (core escapes); lot-only text: snapshot"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_catalog_description_content.py::test_malformed_or_active_markup_never_reaches_telegram[<a href=\"javascript:bad()\">\\u041d\\u0435 \\u0441\\u0441\\u044b\\u043b\\u043a\\u0430</a>]"]
 replaced_by = ["tests/test_telegram_content.py::test_malformed_or_active_markup_never_reaches_telegram"]
@@ -494,12 +494,12 @@ replaced_by = ["tests/core/screens/test_screens.py::test_screens_match_snapshot_
 note = "period buttons: months, days, «скидка N%», price; callback data is not compared, Draft holds the option id"
 
 ["tests/port_reference/test_catalog_description_content.py::test_promo_and_faq_use_configured_premium_icons_and_same_actions[False]"]
-gap = "6"
-note = "owner Q4: configured custom emoji on «Промокод»/«FAQ» menu buttons"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_catalog_description_content.py::test_promo_and_faq_use_configured_premium_icons_and_same_actions[True]"]
-gap = "6"
-note = "owner Q4: configured custom emoji on «Промокод»/«FAQ» menu buttons"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_catalog_description_content.py::test_stray_list_text_is_preserved_as_safe_plain_fallback[ol]"]
 replaced_by = ["tests/test_telegram_content.py::test_stray_list_text_is_preserved_as_safe_plain_fallback"]
@@ -528,28 +528,28 @@ note = "bonus step skipped without bonuses is asked once they appear; «Наза
 
 # --- tests/port_reference/test_connection_guide.py
 ["tests/port_reference/test_connection_guide.py::test_connection_guide_callbacks_are_opaque_owner_bound_and_recheck_subscription"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_connection_guide.py::test_connection_guide_keeps_distinct_configured_premium_icons_for_choices_and_downloads"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_connection_guide.py::test_connection_guide_local_mode_never_requests_external_instructions"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_connection_guide.py::test_connection_guide_paginates_every_long_step_without_dropping_text_or_splitting_navigation"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_connection_guide.py::test_connection_guide_selects_platform_app_and_keeps_subscription_copy_open_without_share_notice"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_connection_guide.py::test_connection_guide_shared_fallback_keeps_existing_help_and_does_not_show_platforms"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 # --- tests/port_reference/test_current_capacity_display.py
 ["tests/port_reference/test_current_capacity_display.py::test_current_capacity_copy_preserves_unknown_finite_and_explicit_zero[0-\\u0411\\u0435\\u0437 \\u043e\\u0433\\u0440\\u0430\\u043d\\u0438\\u0447\\u0435\\u043d\\u0438\\u044f]"]
@@ -561,24 +561,24 @@ replaced_by = ["tests/core/test_texts.py::test_subscriptions_snapshot", "tests/c
 note = "a finite device limit is shown as its number on the card and devices screen"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_capacity_copy_preserves_unknown_finite_and_explicit_zero[None-\\u041b\\u0438\\u043c\\u0438\\u0442 \\u043d\\u0435 \\u0437\\u0430\\u0434\\u0430\\u043d \\u0432 \\u043f\\u0430\\u043d\\u0435\\u043b\\u0438]"]
-gap = "6"
-note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
+reason = "an empty device limit is «Без ограничения», not «Лимит не задан в панели»: by the spec empty and 0 mean no limit"
+cite = "не переносится, 10.16, В1"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[0-devices]"]
-gap = "6"
-note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
+reason = "an empty device limit is «Без ограничения», not «Лимит не задан в панели»: by the spec empty and 0 mean no limit"
+cite = "не переносится, 10.16, В1"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[0-subscription]"]
-gap = "6"
-note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
+reason = "an empty device limit is «Без ограничения», not «Лимит не задан в панели»: by the spec empty and 0 mean no limit"
+cite = "не переносится, 10.16, В1"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[None-devices]"]
-gap = "6"
-note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
+reason = "an empty device limit is «Без ограничения», not «Лимит не задан в панели»: by the spec empty and 0 mean no limit"
+cite = "не переносится, 10.16, В1"
 
 ["tests/port_reference/test_current_capacity_display.py::test_current_subscription_screens_do_not_turn_unknown_capacity_into_unlimited[None-subscription]"]
-gap = "6"
-note = "owner: unknown device limit (NULL) shows «Лимит не задан в панели»; the core reads NULL and 0 as «Без ограничения». Proposal: retire: by the spec a device limit of 0 or empty means no limit (hwidDeviceLimit 0 skips the check), so there is no separate unknown state to show. Cite: vpn.supply docs/spec.md:1391 (device_limit 0: без лимита), spec.md:3435 (hwidDeviceLimit: пусто или 0: без лимита)"
+reason = "an empty device limit is «Без ограничения», not «Лимит не задан в панели»: by the spec empty and 0 mean no limit"
+cite = "не переносится, 10.16, В1"
 
 # --- tests/port_reference/test_dispatcher.py
 ["tests/port_reference/test_dispatcher.py::test_cash_source_passes_server_available_decimal_to_shared_quote"]
@@ -594,8 +594,8 @@ replaced_by = ["tests/core/test_app.py::test_conversation_state_round_trip", "te
 note = "foreign callback reaches no handler; outside the test allowlist the session sends nothing (a production bot serves everyone)"
 
 ["tests/port_reference/test_dispatcher.py::test_link_proof_requires_explicit_merge_confirmation_and_exact_canonical_owner"]
-gap = "6"
-note = "owner Q6: /link and «Объединить аккаунты» bot screens; engine Accounts.confirm_telegram_link stays"
+reason = "the /link and «Объединить аккаунты» bot screens are removed (10.14 item 8 reversed); the engine's Accounts.confirm_telegram_link stays with its tests (tests/standalone/test_account_link_r38.py)"
+cite = "план 10.16, Q6"
 
 ["tests/port_reference/test_dispatcher.py::test_off_hides_enrollment_but_keeps_existing_cancellation"]
 reason = "behaviour intentionally removed: autorenewal enroll/cancel screens; the core bot has no autorenewal"
@@ -623,20 +623,20 @@ replaced_by = ["tests/standalone/test_held_r38.py::test_the_held_card_on_standal
 note = "an archived subscription's card says «VPN-подписка удалена из панели» with «Архив» and offers no link, renewal, devices or tariff change; the «Удалена: дата» line is owner question 2, autopay comes later (spec 1.4)"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_first_connection_and_finite_traffic_use_server_projection_and_clear_unknown_warning"]
-gap = "6"
-note = "owner: card has traffic and limit but no first-connection date, traffic % or near-limit warning. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M. Cite: shipap-borrow.md:1305-1309 (К17 template)"
+reason = "the card has no first connection date, traffic percent, near-limit warning or «первого подключения пока нет» hint"
+cite = "после v3.0.0, 10.16, Б7"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_help_warning_uses_server_indicator_only[False]"]
-gap = "6"
-note = "owner: card has no «первого подключения пока нет» hint driven by the engine's connection_help_due. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M (same commit as first connection). Cite: shipap-borrow.md:820, 1305"
+reason = "the card has no first connection date, traffic percent, near-limit warning or «первого подключения пока нет» hint"
+cite = "после v3.0.0, 10.16, Б7"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_help_warning_uses_server_indicator_only[None]"]
-gap = "6"
-note = "owner: card has no «первого подключения пока нет» hint driven by the engine's connection_help_due. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M (same commit as first connection). Cite: shipap-borrow.md:820, 1305"
+reason = "the card has no first connection date, traffic percent, near-limit warning or «первого подключения пока нет» hint"
+cite = "после v3.0.0, 10.16, Б7"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_help_warning_uses_server_indicator_only[True]"]
-gap = "6"
-note = "owner: card has no «первого подключения пока нет» hint driven by the engine's connection_help_due. Proposal: build: SubscriptionExtras (models.py) gets first_connected_at, traffic_progress_percent, traffic_warning, connection_help_due from engine SubscriptionEngagement.projection_in in store/card.py; texts (K17, CONNECTION_HELP) and card lines in bot/subscriptions.py; S-M (same commit as first connection). Cite: shipap-borrow.md:820, 1305"
+reason = "the card has no first connection date, traffic percent, near-limit warning or «первого подключения пока нет» hint"
+cite = "после v3.0.0, 10.16, Б7"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_notification_renewal_action_uses_authoritative_offer_and_normal_order_confirmation"]
 replaced_by = ["tests/core/screens/test_purchase.py::test_a_reminder_renews_from_the_subscription_card_back", "tests/core/screens/test_purchase_r38.py::test_the_second_discount_is_named_by_its_source"]
@@ -671,28 +671,28 @@ replaced_by = ["tests/core/screens/test_panel_reads_r38.py::test_connect_and_qr_
 note = "«Подключить» and QR make no PanelBackend call and queue no message"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_other_customer_actions_read_local_projection_without_panel_refresh[connection_platform]"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21)"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_other_customer_actions_read_local_projection_without_panel_refresh[history]"]
-gap = "6"
-note = "owner Q5: «История платежей» (К32), strict xfail"
+reason = "«История платежей» (К32) and its order support are not in 3.0.0"
+cite = "план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_profile_entry_requests_authoritative_panel_refresh"]
-gap = "6"
-note = "owner: core list, card and profile read the store (card: the panel's last report with its time, store/card.py: no panel call); no panel refresh on entry. Proposal: retire: by design the screens show the stored projection with «Данные панели: <время>»; facts a price depends on are re-read at the quote (test_quote_refresh_r38). Alternative build: PanelBackend.request_sync on card/list entry in bot/subscriptions.py, S. Cite: src/shop_bot/standalone/store/card.py:1-5 (row 3.3 design)"
+reason = "screens show the stored panel data with its time instead of asking the panel on every open; prices re-read their facts at the quote"
+cite = "не переносится, 10.16, В5"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_selected_subscription_entry_refreshes_only_that_target"]
-gap = "6"
-note = "owner: core list, card and profile read the store (card: the panel's last report with its time, store/card.py: no panel call); no panel refresh on entry. Proposal: retire: by design the screens show the stored projection with «Данные панели: <время>»; facts a price depends on are re-read at the quote (test_quote_refresh_r38). Alternative build: PanelBackend.request_sync on card/list entry in bot/subscriptions.py, S. Cite: src/shop_bot/standalone/store/card.py:1-5 (row 3.3 design)"
+reason = "screens show the stored panel data with its time instead of asking the panel on every open; prices re-read their facts at the quote"
+cite = "не переносится, 10.16, В5"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_start_reads_no_dashboard_or_push"]
 replaced_by = ["tests/core/screens/test_panel_reads_r38.py::test_start_makes_no_panel_call_and_no_push"]
 note = "/start makes no PanelBackend call (sync, devices, removal) and queues no outbox message"
 
 ["tests/port_reference/test_entry_refresh_help.py::test_subscriptions_entry_refreshes_once_and_reuses_single_target"]
-gap = "6"
-note = "owner: core list, card and profile read the store (card: the panel's last report with its time, store/card.py: no panel call); no panel refresh on entry. Proposal: retire: by design the screens show the stored projection with «Данные панели: <время>»; facts a price depends on are re-read at the quote (test_quote_refresh_r38). Alternative build: PanelBackend.request_sync on card/list entry in bot/subscriptions.py, S. Cite: src/shop_bot/standalone/store/card.py:1-5 (row 3.3 design)"
+reason = "screens show the stored panel data with its time instead of asking the panel on every open; prices re-read their facts at the quote"
+cite = "не переносится, 10.16, В5"
 
 # --- tests/port_reference/test_instance_brand.py
 ["tests/port_reference/test_instance_brand.py::test_admin_console_uses_same_configured_brand"]
@@ -720,8 +720,8 @@ reason = "behaviour intentionally removed: separate InstanceConfig injection; th
 cite = "plan 5.2 (one settings schema); spec 8.4"
 
 ["tests/port_reference/test_instance_brand.py::test_format_failure_preserves_configured_brand_and_working_buttons"]
-gap = "6"
-note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
+reason = "no plain-text retry after Telegram's parse error: texts are checked as Telegram HTML on save and on render, a parse error is a bug shown as the error screen with an owner alert"
+cite = "не переносится, 10.16, В2"
 
 ["tests/port_reference/test_instance_brand.py::test_neutral_default_without_assets_has_clean_text_and_unicode_menu"]
 replaced_by = ["tests/core/test_app_r38.py::test_without_a_brand_the_menu_works_and_nothing_is_sold"]
@@ -732,20 +732,20 @@ reason = "behaviour intentionally removed: logo and hero media of the menu; the 
 cite = "plan 5.2 (new settings schema has no logo or hero assets)"
 
 ["tests/port_reference/test_instance_brand.py::test_owner_menu_content_keeps_configured_header_and_original_ast"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; menu header; owner bot_menu nodes are now the welcome override"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_instance_brand.py::test_private_registry_icon_requires_explicit_instance_alias[None-None]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; private emoji registry alias for the menu header"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_instance_brand.py::test_private_registry_icon_requires_explicit_instance_alias[missing-None]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; private emoji registry alias for the menu header"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_instance_brand.py::test_private_registry_icon_requires_explicit_instance_alias[sunrise-9007199254740993]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; private emoji registry alias for the menu header"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_instance_brand.py::test_runtime_composition_uses_shared_instance_without_external_calls"]
 reason = "behaviour intentionally removed: upstream entry point sunrise_bot/runtime.py (RuntimeConfig, compose)"
@@ -757,16 +757,16 @@ note = "two bots of one ShopApp, concurrent: each consent/menu shows its own bra
 
 # --- tests/port_reference/test_instance_terminology.py
 ["tests/port_reference/test_instance_terminology.py::test_configured_connection_screen_preserves_action_and_semantic_header_on_format_fallback[False]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; connect header; terminology became text overrides (spec 8.4)"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_instance_terminology.py::test_configured_connection_screen_preserves_action_and_semantic_header_on_format_fallback[True]"]
-gap = "6"
-note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
+reason = "no plain-text retry after Telegram's parse error: texts are checked as Telegram HTML on save and on render, a parse error is a bug shown as the error screen with an owner alert"
+cite = "не переносится, 10.16, В2"
 
 ["tests/port_reference/test_instance_terminology.py::test_configured_structured_guide_uses_private_phrases_and_preserves_real_application_name"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_instance_terminology.py::test_empty_configured_welcome_keeps_menu_and_actions_without_subtitle"]
 reason = "behaviour intentionally changed: an empty text override is refused, the default welcome stays"
@@ -1046,20 +1046,20 @@ note = "TimeoutError or aiogram timeout on send: job review, not resent (new cod
 
 # --- tests/port_reference/test_owner_catalog_rendering.py
 ["tests/port_reference/test_owner_catalog_rendering.py::test_lot_button_uses_first_authored_premium_emoji_unless_explicit_icon[False-False]"]
-gap = "6"
-note = "owner Q4: tariff button icon from authored custom emoji or explicit icon, tags stripped"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_lot_button_uses_first_authored_premium_emoji_unless_explicit_icon[False-True]"]
-gap = "6"
-note = "owner Q4: tariff button icon from authored custom emoji or explicit icon, tags stripped"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_lot_button_uses_first_authored_premium_emoji_unless_explicit_icon[True-False]"]
-gap = "6"
-note = "owner Q4: tariff button icon from authored custom emoji or explicit icon, tags stripped"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_lot_button_uses_first_authored_premium_emoji_unless_explicit_icon[True-True]"]
-gap = "6"
-note = "owner Q4: tariff button icon from authored custom emoji or explicit icon, tags stripped"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_owner_catalog_introduction_has_no_generated_product_text"]
 replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_owner_catalog_heading_replaces_the_title_and_adds_no_tariff_text"]
@@ -1074,12 +1074,12 @@ replaced_by = ["tests/core/test_render.py::test_a_link_order_shows_the_link_its_
 note = "green url «Оплатить», «Оплатить до» in МСК, «Мы сообщим»; its custom emoji icon waits owner Q4"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_periods_keep_two_columns_and_same_configured_icon"]
-gap = "6"
-note = "owner Q4: configured custom emoji on period buttons; two per row is checked by snapshot catalog"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_product_name_and_description_keep_authored_repeated_custom_emoji"]
-gap = "6"
-note = "owner Q4: authored custom emoji in tariff name (button icon) and description"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_owner_catalog_rendering.py::test_quote_itemizes_actual_promo_other_and_payment_discounts"]
 replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_quote_names_promo_period_other_and_method_discounts"]
@@ -1095,24 +1095,24 @@ note = "re-entry shows the same order, no new one; paid shows «Оплата п�
 
 # --- tests/port_reference/test_owner_flow_regressions.py
 ["tests/port_reference/test_owner_flow_regressions.py::test_bonus_menu_keeps_reserved_wallet_and_coupon_discount_separate"]
-gap = "6"
-note = "owner: Бонусы has no «Зарезервировано в заказах» line; BalanceAccount has no reserved amount (spec 4.5 reserves by lowering bonus_balance_kop). Proposal: build: BalanceAccount.bonus_reserved_kop in models/ports + both stores, text bonuses_reserved in texts.py, one line in info.bonuses_screen; ~1 commit. Or retire: balance already excludes the reserve. Cite: vpn.supply docs/spec.md:2434-2438; tests/core/screens/test_info_promo.py::test_bonuses_show_the_waiting_code (wallet and coupon separate)"
+reason = "«Бонусы» has no «Зарезервировано в заказах» line and does not say why a waiting code is held"
+cite = "после v3.0.0, 10.16, Б8"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_bonus_menu_percent_coupon_is_concise_and_not_added_as_money"]
 replaced_by = ["tests/core/screens/test_info_promo.py::test_bonuses_show_the_waiting_code", "tests/core/screens/test_info_promo.py::test_promo_rewards"]
 note = "percent code shown as «Промокод X: Скидка N%», no money total"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_bonus_menu_separates_fixed_coupon_from_wallet_and_reservation[False]"]
-gap = "6"
-note = "owner/lead: should «Бонусы» say why a waiting code cannot be used (reserved by a pending order)?"
+reason = "«Бонусы» has no «Зарезервировано в заказах» line and does not say why a waiting code is held"
+cite = "после v3.0.0, 10.16, Б8"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_bonus_menu_separates_fixed_coupon_from_wallet_and_reservation[True]"]
 replaced_by = ["tests/core/screens/test_info_promo.py::test_bonuses_show_the_waiting_code", "tests/core/screens/test_info_promo.py::test_promo_rewards", "tests/core/screens/test_referrals.py::test_section_like_the_old_bot"]
 note = "Бонусы: balance and waiting code apart, fixed code as «Скидка N ₽»; referral total in its section"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_connection_action_and_authoritative_guide_use_subscription_title"]
-gap = "6"
-note = "owner Q3: connection guide by platform/app (К19–К21); core connect has link, QR, «Открыть подписку»"
+reason = "behaviour intentionally removed: the step-by-step connection guide by platform and app (К19–К21); the core's «Подключить» gives the link, the QR code and «Открыть подписку», which opens the Remnawave subscription page with the same steps"
+cite = "план 10.16, Q3"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_navigation_color_cannot_be_overridden_by_custom_icon_or_semantic[main-checkout]"]
 replaced_by = ["tests/core/test_start.py::test_documents_open_terms_policy_and_refund", "tests/core/screens/test_screens.py::test_screens_match_snapshot_on_memory[profile]"]
@@ -1143,8 +1143,8 @@ replaced_by = ["tests/core/screens/test_purchase_r38.py::test_bonuses_and_a_name
 note = "«Промокод COUPON» and «Бонусы со счёта» are separate lines with the port's amounts; zero bonus line omitted by design"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_quote_labels_wallet_spend_separately_from_named_coupon[percent-5- (\\u22125%)]"]
-gap = "6"
-note = "owner: a percent promo line has no «(−5%)» suffix: QuoteLine carries kind, amount and code only; the separate-lines rule is tested by the fixed_rub test. Proposal: retire: the core quote shows the code and the amount the port gives, not its percent (spec 8.5: the port prices, lines by kind); or build: percent in QuoteLine.detail and quote_line_promo text, models.py + texts.py + both ports. Cite: spec.md 8.5 l.3950; models.py QuoteLine"
+reason = "the promo line shows the port's amount without «(−5%)»; no «код сейчас нельзя применить» state, free days apply at once"
+cite = "не переносится, 10.16, В7"
 
 ["tests/port_reference/test_owner_flow_regressions.py::test_referral_copy_uses_native_copy_text_without_callback"]
 replaced_by = ["tests/core/screens/test_referrals.py::test_section_like_the_old_bot"]
@@ -1188,8 +1188,8 @@ replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_one_subscripti
 note = "one subscription: card, «Назад» opens the list, «Назад» again the main menu (not the card)"
 
 ["tests/port_reference/test_owner_payment_ui.py::test_subscription_picker_and_detail_use_database_product_name_and_premium_emoji"]
-gap = "6"
-note = "owner Q4: custom emoji of the tariff name on the subscription button and card"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 # --- tests/port_reference/test_owner_ui_round4.py
 ["tests/port_reference/test_owner_ui_round4.py::test_connection_qr_precedes_neutral_open_and_omits_share_notice"]
@@ -1205,8 +1205,8 @@ reason = "behaviour intentionally removed: server news screen; the core profile 
 cite = "shipap-borrow 2.4 (migration shop_0022), spec 8.3 «профиль»"
 
 ["tests/port_reference/test_owner_ui_round4.py::test_notification_and_qr_use_configured_premium_icons"]
-gap = "6"
-note = "owner Q4 (custom emoji on core buttons); notification icons gone with shipap-borrow 2.4"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_owner_ui_round4.py::test_regular_callback_does_not_require_notice_signing_settings"]
 replaced_by = ["tests/standalone/test_conversations_r38.py::test_a_regular_button_works_with_the_admin_router_without_a_secret"]
@@ -1267,33 +1267,33 @@ replaced_by = ["tests/core/test_texts.py::test_subscriptions_snapshot"]
 note = "a finite panel limit is shown as «Устройств: N»"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts2-\\u041b\\u0438\\u043c\\u0438\\u0442 \\u043f\\u0430\\u043d\\u0435\\u043b\\u0438 \\u043d\\u0435 \\u043e\\u043f\\u0440\\u0435\\u0434\\u0435\\u043b\\u0451\\u043d]"]
-gap = "6"
-note = "owner: card has no panel-facts line: unknown panel device limit «Лимит панели не определён». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
+reason = "the card has no panel-facts line («Показаны сохранённые данные», «Лимит панели не определён», «Тариф панели требует проверки», «Изменения подключения выполняются»)"
+cite = "после v3.0.0, 10.16, Б6"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts3-\\u041f\\u043e\\u043a\\u0430\\u0437\\u0430\\u043d\\u044b \\u0441\\u043e\\u0445\\u0440\\u0430\\u043d\\u0451\\u043d\\u043d\\u044b\\u0435 \\u0434\\u0430\\u043d\\u043d\\u044b\\u0435]"]
-gap = "6"
-note = "owner: card has no panel-facts line: stale sync «Показаны сохранённые данные». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
+reason = "the card has no panel-facts line («Показаны сохранённые данные», «Лимит панели не определён», «Тариф панели требует проверки», «Изменения подключения выполняются»)"
+cite = "после v3.0.0, 10.16, Б6"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts4-\\u041f\\u043e\\u043a\\u0430\\u0437\\u0430\\u043d\\u044b \\u0441\\u043e\\u0445\\u0440\\u0430\\u043d\\u0451\\u043d\\u043d\\u044b\\u0435 \\u0434\\u0430\\u043d\\u043d\\u044b\\u0435]"]
-gap = "6"
-note = "owner: card has no panel-facts line: denied sync «Показаны сохранённые данные». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
+reason = "the card has no panel-facts line («Показаны сохранённые данные», «Лимит панели не определён», «Тариф панели требует проверки», «Изменения подключения выполняются»)"
+cite = "после v3.0.0, 10.16, Б6"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts5-\\u0418\\u0437\\u043c\\u0435\\u043d\\u0435\\u043d\\u0438\\u044f \\u043f\\u043e\\u0434\\u043a\\u043b\\u044e\\u0447\\u0435\\u043d\\u0438\\u044f \\u0432\\u044b\\u043f\\u043e\\u043b\\u043d\\u044f\\u044e\\u0442\\u0441\\u044f]"]
-gap = "6"
-note = "owner: card has no panel-facts line: pending sync «Изменения подключения выполняются». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
+reason = "the card has no panel-facts line («Показаны сохранённые данные», «Лимит панели не определён», «Тариф панели требует проверки», «Изменения подключения выполняются»)"
+cite = "после v3.0.0, 10.16, Б6"
 
 ["tests/port_reference/test_panel_freshness_display.py::test_subscription_screen_explains_panel_facts[facts6-\\u0422\\u0430\\u0440\\u0438\\u0444 \\u043f\\u0430\\u043d\\u0435\\u043b\\u0438 \\u0442\\u0440\\u0435\\u0431\\u0443\\u0435\\u0442 \\u043f\\u0440\\u043e\\u0432\\u0435\\u0440\\u043a\\u0438]"]
-gap = "6"
-note = "owner: card has no panel-facts line: ambiguous panel tariff «Тариф панели требует проверки». Proposal: build: panel facts on the card: SubscriptionExtras (models.py) gets panel_sync_state, panel device-limit known flag, panel_product_state from engine panel_entitlements.facts in store/card.py; 4 texts in texts.py (K17 lines) and card lines in bot/subscriptions.py; S-M, one commit. Cite: shipap-borrow.md:1313-1318 (К17 template)"
+reason = "the card has no panel-facts line («Показаны сохранённые данные», «Лимит панели не определён», «Тариф панели требует проверки», «Изменения подключения выполняются»)"
+cite = "после v3.0.0, 10.16, Б6"
 
 # --- tests/port_reference/test_payment_fee_currency_display.py
 ["tests/port_reference/test_payment_fee_currency_display.py::test_payment_history_never_infers_fee_currency_from_customer_payment[None-\\u0412\\u0430\\u043b\\u044e\\u0442\\u0430 \\u043a\\u043e\\u043c\\u0438\\u0441\\u0441\\u0438\\u0438 \\u043d\\u0435\\u0438\\u0437\\u0432\\u0435\\u0441\\u0442\\u043d\\u0430]"]
 reason = "behaviour intentionally removed: the fee line (and its currency) of «История платежей»"
-cite = "shipap-borrow.md, К32 row of the comparison table: «Взять его без строки «Комиссия»»"
+cite = "shipap-borrow.md, К32 row of the comparison table: «Взять его без строки «Комиссия»»; план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_payment_fee_currency_display.py::test_payment_history_never_infers_fee_currency_from_customer_payment[USDT-0,48 USDT]"]
 reason = "behaviour intentionally removed: the fee line (and its currency) of «История платежей»"
-cite = "shipap-borrow.md, К32 row of the comparison table: «Взять его без строки «Комиссия»»"
+cite = "shipap-borrow.md, К32 row of the comparison table: «Взять его без строки «Комиссия»»; план 10.16, Q5: после v3.0.0"
 
 # --- tests/port_reference/test_payment_method_choice.py
 ["tests/port_reference/test_payment_method_choice.py::test_bot_method_change_requotes_same_product_period_and_bonus_source"]
@@ -1309,12 +1309,12 @@ replaced_by = ["tests/core/screens/test_purchase_r38.py::test_without_methods_no
 note = "FIXED purchase._quote_step: a dropped method's button asks no quote, shows methods again; no method → «временно недоступны»"
 
 ["tests/port_reference/test_payment_method_choice.py::test_old_callback_queued_during_failed_requote_rechecks_generation_inside_lock"]
-gap = "6"
-note = "owner: the core has no checkout generation or per-user lock: an old «Создать заказ» opens the order of its own quote, whatever a later re-quote did. Proposal: retire: «Создать заказ» carries its own quote id; the order is the quote the customer saw, the port checks owner, expiry and versions (Stale), and a repeat gives the same payment. Cite: vless-shopbot src/vless_shopbot_core/bot/purchase.py docstring l.23-27, bot/payments.py docstring l.3-6; spec.md 4.5 l.2380 (repeat invoice by the same quote inputs)"
+reason = "«Создать заказ» carries its own quote: an older button opens the order of the quote it showed, no checkout generation"
+cite = "не переносится, 10.16, В6"
 
 ["tests/port_reference/test_payment_method_choice.py::test_old_confirm_cannot_create_order_after_failed_method_change_but_fresh_confirm_can"]
-gap = "6"
-note = "owner: after a failed method change the old «Создать заказ» still opens its own (still valid) quote; the fresh-confirm and repeat-tap parts are in test_payments.py::test_link_order. Proposal: retire: «Создать заказ» carries its own quote id; the order is the quote the customer saw, the port checks owner, expiry and versions (Stale), and a repeat gives the same payment. Cite: vless-shopbot src/vless_shopbot_core/bot/purchase.py docstring l.23-27, bot/payments.py docstring l.3-6; spec.md 4.5 l.2380 (repeat invoice by the same quote inputs)"
+reason = "«Создать заказ» carries its own quote: an older button opens the order of the quote it showed, no checkout generation"
+cite = "не переносится, 10.16, В6"
 
 # --- tests/port_reference/test_period_upfront_price.py
 ["tests/port_reference/test_period_upfront_price.py::test_buttons_show_exact_server_period_price_currency_and_unchanged_callbacks[EUR]"]
@@ -1387,8 +1387,8 @@ replaced_by = ["tests/core/test_screens_r38.py::test_the_main_menu_ends_the_awai
 note = "«Главное меню» and /start end the awaited code: the code sent next is not activated"
 
 ["tests/port_reference/test_polished_flow.py::test_screen_uses_semantic_heading_back_main_and_preserves_configured_ids"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; heading, Back and Main icons"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_polished_flow.py::test_stale_admin_save_cannot_save_a_different_current_draft"]
 replaced_by = ["tests/standalone/telegram_admin/test_promos_r38.py::test_an_older_save_creates_only_the_draft_it_showed"]
@@ -1415,78 +1415,78 @@ replaced_by = ["tests/standalone/telegram_admin/test_identity.py::test_a_removed
 note = "an admin removed from the list is refused on an old admin button"
 
 ["tests/port_reference/test_polished_flow.py::test_unavailable_promo_preserves_code_and_allows_normal_catalog"]
-gap = "6"
-note = "owner: no «code cannot be used now» state on «Промокод»: Promos.active returns only a usable code, an expired one is dropped. Proposal: retire: spec 4.5 step 3 applies free_days at once (never pending), step 4 re-checks percent/fixed at the invoice; «Промокод» then shows the guide and the catalog is normal. Cite: vpn.supply docs/spec.md:2463-2479; src/shop_bot/standalone/store/promos.py:43-58"
+reason = "the promo line shows the port's amount without «(−5%)»; no «код сейчас нельзя применить» state, free days apply at once"
+cite = "не переносится, 10.16, В7"
 
 # --- tests/port_reference/test_premium_presentation.py
 ["tests/port_reference/test_premium_presentation.py::test_back_navigation_uses_configured_icon_without_changing_action[False]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; Back icon"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_back_navigation_uses_configured_icon_without_changing_action[True]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; Back icon"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_link_confirmation_loads_current_theme_and_keeps_explicit_owner_proof[False-False]"]
-gap = "6"
-note = "owner Q6: /link confirmation screen (emoji part Q4); engine confirm_telegram_link stays"
+reason = "the /link and «Объединить аккаунты» bot screens are removed (10.14 item 8 reversed); the engine's Accounts.confirm_telegram_link stays with its tests (tests/standalone/test_account_link_r38.py)"
+cite = "план 10.16, Q6"
 
 ["tests/port_reference/test_premium_presentation.py::test_link_confirmation_loads_current_theme_and_keeps_explicit_owner_proof[False-True]"]
-gap = "6"
-note = "owner Q6: /link confirmation screen (emoji part Q4); engine confirm_telegram_link stays"
+reason = "the /link and «Объединить аккаунты» bot screens are removed (10.14 item 8 reversed); the engine's Accounts.confirm_telegram_link stays with its tests (tests/standalone/test_account_link_r38.py)"
+cite = "план 10.16, Q6"
 
 ["tests/port_reference/test_premium_presentation.py::test_link_confirmation_loads_current_theme_and_keeps_explicit_owner_proof[True-False]"]
-gap = "6"
-note = "owner Q6: /link confirmation screen (emoji part Q4); engine confirm_telegram_link stays"
+reason = "the /link and «Объединить аккаунты» bot screens are removed (10.14 item 8 reversed); the engine's Accounts.confirm_telegram_link stays with its tests (tests/standalone/test_account_link_r38.py)"
+cite = "план 10.16, Q6"
 
 ["tests/port_reference/test_premium_presentation.py::test_link_confirmation_loads_current_theme_and_keeps_explicit_owner_proof[True-True]"]
-gap = "6"
-note = "owner Q6: /link confirmation screen (emoji part Q4); engine confirm_telegram_link stays"
+reason = "the /link and «Объединить аккаунты» bot screens are removed (10.14 item 8 reversed); the engine's Accounts.confirm_telegram_link stays with its tests (tests/standalone/test_account_link_r38.py)"
+cite = "план 10.16, Q6"
 
 ["tests/port_reference/test_premium_presentation.py::test_shared_registry_header_overrides_theme_without_rewriting_owner_content"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; registry header"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_static_cards_use_configured_premium_header[checkout]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; card headers"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_static_cards_use_configured_premium_header[connect]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; card headers"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_static_cards_use_configured_premium_header[legal]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; card headers"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_static_cards_use_configured_premium_header[order]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; card headers"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_static_cards_use_configured_premium_header[products]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; card headers"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_static_cards_use_configured_premium_header[quote]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; card headers"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_premium_presentation.py::test_verified_emoji_status_does_not_claim_it_is_unconfirmed"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; Presenter capability status"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 # --- tests/port_reference/test_presentation.py
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[42-False]"]
-gap = "6"
-note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
+reason = "no plain-text retry after Telegram's parse error: texts are checked as Telegram HTML on save and on render, a parse error is a bug shown as the error screen with an owner alert"
+cite = "не переносится, 10.16, В2"
 
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[42-True]"]
 reason = "behaviour intentionally removed: native rich messages (render_rich, SendRichMessage); prod never enabled them"
 cite = "design-3.8 section 1 (content.py, presentation.py deleted); port/runtime.py:275 passed only custom_emoji"
 
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[None-False]"]
-gap = "6"
-note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
+reason = "no plain-text retry after Telegram's parse error: texts are checked as Telegram HTML on save and on render, a parse error is a bug shown as the error screen with an owner alert"
+cite = "не переносится, 10.16, В2"
 
 ["tests/port_reference/test_presentation.py::test_format_fallback_disables_link_previews_for_plain_delivery[None-True]"]
 reason = "behaviour intentionally removed: native rich messages (render_rich, SendRichMessage); prod never enabled them"
@@ -1525,8 +1525,8 @@ replaced_by = ["tests/test_telegram_content.py::test_owner_quote_renders_support
 note = "moved out of port_reference (row 3.8) on sunrise_core.telegram_content; the render_rich line dropped: rich messages went with the old presenter"
 
 ["tests/port_reference/test_presentation.py::test_parse_error_retries_only_delivery_in_plaintext"]
-gap = "6"
-note = "owner: plaintext retry of a message after Telegram's 'can't parse entities' (and its preview-off plain delivery); core treats it as a permanent error. Proposal: retire: owner texts are checked as Telegram HTML on save and again on render (a bad one falls back to the default), values are escaped, so a parse error is a code bug: generic error screen + owner alert. Cite: src/vless_shopbot_core/texts.py:1995-2016 (render, validate_override); middleware.py module docstring; tests/core/test_app.py::test_permanent_errors_end_the_update_with_an_alert[error1]"
+reason = "no plain-text retry after Telegram's parse error: texts are checked as Telegram HTML on save and on render, a parse error is a bug shown as the error screen with an owner alert"
+cite = "не переносится, 10.16, В2"
 
 ["tests/port_reference/test_presentation.py::test_presenter_disables_link_previews_on_supported_send_and_edit_methods[False-42]"]
 replaced_by = ["tests/core/test_app_r38.py::test_screens_send_and_edit_without_link_previews"]
@@ -1558,12 +1558,12 @@ note = "moved with the session guard to shop_bot.standalone"
 
 # --- tests/port_reference/test_production_emoji_runtime.py
 ["tests/port_reference/test_production_emoji_runtime.py::test_production_runtime_passes_verified_flag_to_real_menu_rendering[False]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; flag to menu rendering; its RuntimeConfig part goes with plan 4"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_production_runtime_passes_verified_flag_to_real_menu_rendering[True]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; flag to menu rendering; its RuntimeConfig part goes with plan 4"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_production_emoji_runtime.py::test_typed_emoji_flag_rejects_malformed_values[]"]
 replaced_by = ["tests/test_telegram_content.py::test_typed_emoji_flag_rejects_malformed_values"]
@@ -1668,8 +1668,8 @@ replaced_by = ["tests/core/screens/test_held_r38.py::test_held_devices_never_ask
 note = "an old «Устройства» of a held subscription lists nothing and never asks the panel; old unlink and reset buttons are refused before the port; standalone panel lists nothing and refuses the unlink and a new link of a held subscription"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[enroll_confirm]"]
-gap = "6"
-note = "owner: no autopay in the core. Proposal: retire: autopay comes later with recurring payments. Cite: spec.md:1414"
+reason = "no autopay in the core: it comes with recurring payments"
+cite = "не переносится, 10.16, В8"
 
 ["tests/port_reference/test_retention_display.py::test_old_target_action_cannot_expose_link_or_mutation_controls[products]"]
 replaced_by = ["tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_is_not_sold[renew]", "tests/standalone/test_retention_hold_r38.py::test_a_held_subscription_is_not_sold[upgrade]"]
@@ -1684,28 +1684,28 @@ replaced_by = ["tests/core/screens/test_purchase_r38.py::test_the_second_discoun
 note = "plan 10.16, Б4: the line is «Скидка на продление» / «Кампания продления» by QuoteLine.detail, only the chosen source; the core shows the port's amount instead of the old «: 10%»"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[1-1 \\u0434\\u0435\\u043d\\u044c]"]
-gap = "6"
-note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[14-14 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "6"
-note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[21-21 \\u0434\\u0435\\u043d\\u044c]"]
-gap = "6"
-note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[3-3 \\u0434\\u043d\\u044f]"]
-gap = "6"
-note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[7-7 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "6"
-note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/port_reference/test_retention_display.py::test_server_cleanup_date_and_eligible_discount_are_displayed_without_clock_arithmetic[None-7 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "6"
-note = "owner: card shows no planned panel deletion date/days and no manual renewal discount. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M. Cite: shipap-borrow.md:834-860, 1310; vless-shopbot-plan.md 10.4 п.2 (days configurable)"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 # --- tests/port_reference/test_runtime.py
 ["tests/port_reference/test_runtime.py::test_premium_capability_is_off_until_explicitly_verified"]
@@ -1815,8 +1815,8 @@ replaced_by = ["tests/core/screens/test_screens.py::test_screens_match_snapshot_
 note = "«Подключить подписку» shows the panel link; the test-panel environment is gone in core"
 
 ["tests/port_reference/test_shared_backend.py::test_format_degradation_is_reported_to_shared_admin_status"]
-gap = "6"
-note = "owner Q4: custom emoji/HTML failure falls back and is reported to the admin status"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_shared_backend.py::test_owner_edited_main_menu_content_is_visible_without_restart"]
 replaced_by = ["tests/core/test_app_r38.py::test_owner_edited_menu_text_shows_on_the_next_start_without_restart"]
@@ -1851,8 +1851,8 @@ replaced_by = ["tests/standalone/screens/test_info_promo_standalone.py::test_bad
 note = "code entered in the bot is stored as active; the next quote carries its promo line"
 
 ["tests/port_reference/test_shared_backend.py::test_static_menu_reads_edited_shared_emoji_without_restart"]
-gap = "6"
-note = "owner Q4: edited emoji registry in the menu without restart"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_shared_backend.py::test_v6_real_first_use_records_versions_source_and_requires_url_reacceptance"]
 replaced_by = ["tests/standalone/test_customers_r38.py::test_consent_is_recorded_from_telegram_and_new_documents_keep_the_subscription"]
@@ -1884,45 +1884,45 @@ replaced_by = ["tests/core/test_look.py::test_days_left_words"]
 note = "the same hours and words on the core look.days_left"
 
 ["tests/port_reference/test_subscription_remaining.py::test_unknown_remaining_is_not_guessed"]
-gap = "6"
-note = "owner: without expires_at the store substitutes first segment start or now: list «Стандартный (истекла)», card «Срок: <сейчас>», «Состояние: Срок истёк» (probed). Proposal: retire: in 3.0.0 every engine path sets expires_at (commerce.py:2410 orders, admin_operations.py grant, promos.py:846 gifts); only legacy import (legacy.py:175, legacy_review) leaves it empty and import from 2.x is cancelled. Else build: Subscription.expires_at optional (models.py) + «срок уточняется» text, S. Cite: vless-shopbot-plan.md 10.15 п.1, п.5"
+reason = "every 3.0.0 subscription has an end date; no screen for a subscription without one"
+cite = "не переносится, 10.16, В9"
 
 # --- tests/port_reference/test_support_faq.py
 ["tests/port_reference/test_support_faq.py::test_bot_displays_database_faq_with_structured_answer_and_action"]
-gap = "6"
-note = "owner: core FAQ shows fixed topics and «О проекте»/support texts only; owner FAQ entries (question, structured answer, action button) are absent. Proposal: build: a settings list of owner FAQ entries (question, Telegram-HTML answer, optional action) rendered as topics in bot/info.py, form field + texts; ~1-2 commits. Or retire if fixed topics suffice. Cite: vpn.supply docs/shipap-borrow.md:416-430 (К47 п.5, К48)"
+reason = "the owner's own FAQ entries (question, answer, action button) are not in the core FAQ"
+cite = "после v3.0.0, 10.16, Б9"
 
 ["tests/port_reference/test_support_faq.py::test_custom_owner_faq_keeps_generic_theme_and_back_main_navigation"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; owner FAQ topic icon and heading"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_support_faq.py::test_practical_faq_premium_buttons_and_answer_headings_follow_distinct_configured_semantics[False]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; practical FAQ topic icons"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_support_faq.py::test_practical_faq_premium_buttons_and_answer_headings_follow_distinct_configured_semantics[True]"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; practical FAQ topic icons"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_support_faq.py::test_practical_faq_without_premium_capability_uses_semantic_unicode_fallback"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; unicode fallback icons of practical FAQ topics"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_support_faq.py::test_saved_order_support_draft_uses_only_id_and_known_status"]
 reason = "behaviour intentionally removed: prefilled support-chat link with id and status; support is an in-bot ticket"
 cite = "spec 8.7, plan 10.8 (support through the bot); subscriptions.py card «Support goes through tickets»"
 
 ["tests/port_reference/test_support_faq.py::test_saved_payment_history_support_uses_selected_order_only_or_plain_safe_fallback[9007199254740993123]"]
-gap = "6"
-note = "owner Q5: «История платежей» (К32) and its «Поддержка по заказу»; strict xfail today"
+reason = "«История платежей» (К32) and its order support are not in 3.0.0"
+cite = "план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_support_faq.py::test_saved_payment_history_support_uses_selected_order_only_or_plain_safe_fallback[None]"]
-gap = "6"
-note = "owner Q5: «История платежей» (К32) and its «Поддержка по заказу»; strict xfail today"
+reason = "«История платежей» (К32) and its order support are not in 3.0.0"
+cite = "план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_support_faq.py::test_saved_payment_history_support_uses_selected_order_only_or_plain_safe_fallback[vpn://secret]"]
-gap = "6"
-note = "owner Q5: «История платежей» (К32) and its «Поддержка по заказу»; strict xfail today"
+reason = "«История платежей» (К32) and its order support are not in 3.0.0"
+cite = "план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_support_faq.py::test_subscription_support_button_opens_readonly_draft_without_connection_credentials"]
 reason = "behaviour intentionally removed: prefilled support-chat link with id and status; support is an in-bot ticket"
@@ -1983,12 +1983,12 @@ reason = "behaviour intentionally removed: owner style overrides of the Telegram
 cite = "design-3.8 section 3 (telegram_theme editing dropped; web never edited it)"
 
 ["tests/port_reference/test_theme_admin.py::test_navigation_is_red_despite_theme_and_explicit_semantic_preserving_premium_icon"]
-gap = "6"
-note = "owner Q4: custom emoji on nav buttons; their danger style is in the screen snapshots"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_theme_admin.py::test_payment_methods_keep_distinct_fallbacks_when_premium_is_unavailable"]
-gap = "6"
-note = "owner Q4: custom emoji and fallbacks on payment method buttons"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 # --- tests/port_reference/test_v11_bot_features.py
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_admin_menu_exposes_only_actual_current_capabilities"]
@@ -2032,8 +2032,8 @@ replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_unknown_traffi
 note = "traffic None/negative «недоступен», 0 «0 Б», 1 GiB «1,0 ГиБ» on card and devices; store keeps observed 0 as 0"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_unlink_requires_explicit_actual_sender_confirmation_and_never_recreates_account"]
-gap = "6"
-note = "owner Q6"
+reason = "the /link and «Объединить аккаунты» bot screens are removed (10.14 item 8 reversed); the engine's Accounts.confirm_telegram_link stays with its tests (tests/standalone/test_account_link_r38.py)"
+cite = "план 10.16, Q6"
 
 # --- tests/port_reference/test_v6.py
 ["tests/port_reference/test_v6.py::test_admin_catalog_order_visibility_highlight_and_price_without_local_math"]
@@ -2045,8 +2045,8 @@ replaced_by = ["tests/standalone/telegram_admin/test_identity.py::test_a_custome
 note = "admin entry only for listed Telegram ids; an old admin button is rechecked; no email allowlist"
 
 ["tests/port_reference/test_v6.py::test_compact_menu_and_live_semantic_theme_with_string_icon"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; theme icon and style on menu buttons; rows: test_start main menu"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 ["tests/port_reference/test_v6.py::test_first_use_exact_controls_and_stale_acceptance"]
 replaced_by = ["tests/core/test_start.py::test_start_without_consent_shows_documents_and_accepting_opens_the_menu", "tests/core/test_start.py::test_documents_changed_after_the_screen_show_the_new_ones", "tests/core/test_start.py::test_main_menu_rows_follow_the_current_bot"]
@@ -2057,8 +2057,8 @@ replaced_by = ["tests/core/screens/test_purchase_r38.py::test_new_documents_stop
 note = "after new documents an old «Создать заказ» opens no payment; «Подключить подписку» still shows the link; old cancel has no core analog"
 
 ["tests/port_reference/test_v6.py::test_rejected_custom_emoji_strips_button_icons_without_repeating_business_action"]
-gap = "6"
-note = "owner Q4: custom emoji on core buttons/headers; rejected emoji fallback"
+reason = "custom emoji on the core's buttons and headers (and their fallbacks) are not in the core yet; the old bot's emoji registry, theme icons and premium headers go with it"
+cite = "план 10.16, Q4: вернётся в строке 3.14"
 
 # --- tests/port_reference/test_v7_device_parity.py
 ["tests/port_reference/test_v7_device_parity.py::test_common_service_domain_denial_is_shown_without_retry_or_false_success"]
@@ -2082,16 +2082,16 @@ replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_an_unlink_with
 note = "revoke button without a confirmation key or a valid selection: not found, devices untouched"
 
 ["tests/port_reference/test_v7_device_parity.py::test_generation_change_after_confirmation_requires_new_selection"]
-gap = "6"
-note = "owner: the confirmation does not pin device generations: standalone reads them at the confirm tap right after a panel refresh, so a HWID that re-registered after the confirmation screen is unlinked again. Proposal: retire: spec 5.6 removes devices by userId + hwid directly and a repeat is safe; the HWID is what the customer chose. A change between the read and the engine's lock is still refused (tests/standalone/test_devices_panel_r38.py::test_a_selection_changed_before_the_lock_queues_nothing). Cite: vpn.supply docs/spec.md:3169-3172 (5.6 «Устройства»)"
+reason = "the unlink confirmation is not pinned to device generations: by the spec unlinking goes by userId and HWID"
+cite = "не переносится, 10.16, В10"
 
 ["tests/port_reference/test_v7_device_parity.py::test_generation_race_between_bot_validation_and_locked_queue_never_targets_new_device"]
 replaced_by = ["tests/standalone/test_devices_panel_r38.py::test_a_selection_changed_before_the_lock_queues_nothing", "tests/core/screens/test_card_devices_r38.py::test_a_selection_the_panel_saw_change_is_refused_with_its_reason"]
 note = "generation bumped between store check and engine lock: device_selection_changed, nothing queued, no panel write; screen «изменился»"
 
 ["tests/port_reference/test_v7_device_parity.py::test_history_uses_moscow_snapshot_details_and_paired_navigation_beyond_twenty"]
-gap = "6"
-note = "owner Q5: «История платежей» (К32), strict xfail"
+reason = "«История платежей» (К32) and its order support are not in 3.0.0"
+cite = "план 10.16, Q5: после v3.0.0"
 
 ["tests/port_reference/test_v7_device_parity.py::test_missing_current_rank_never_invents_upgrade_or_downgrade"]
 replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog", "tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change"]
@@ -2248,20 +2248,20 @@ cite = "plan 10.14 item 1 (shop_0028_subscription_seq)"
 
 # --- tests/test_retention_days.py
 ["tests/test_retention_days.py::test_bot_notice_names_the_policy_days[1-1 \\u0434\\u0435\\u043d\\u044c]"]
-gap = "6"
-note = "owner: card has no «Удаление VPN-подписки из панели запланировано через N дней» line. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M (same commit as cleanup date). Cite: shipap-borrow.md:856-860; vless-shopbot-plan.md 10.4 п.2"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/test_retention_days.py::test_bot_notice_names_the_policy_days[3-3 \\u0434\\u043d\\u044f]"]
-gap = "6"
-note = "owner: card has no «Удаление VPN-подписки из панели запланировано через N дней» line. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M (same commit as cleanup date). Cite: shipap-borrow.md:856-860; vless-shopbot-plan.md 10.4 п.2"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/test_retention_days.py::test_bot_notice_names_the_policy_days[30-30 \\u0434\\u043d\\u0435\\u0439]"]
-gap = "6"
-note = "owner: card has no «Удаление VPN-подписки из панели запланировано через N дней» line. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M (same commit as cleanup date). Cite: shipap-borrow.md:856-860; vless-shopbot-plan.md 10.4 п.2"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/test_retention_days.py::test_regression_guard_bot_notice_omits_deletion_when_off"]
-gap = "6"
-note = "owner: the card never has a deletion line, so «off: no line» holds trivially; «planned: line names it» is absent. Proposal: build: deletion notice on the card: SubscriptionExtras (models.py) gets retention_state, cleanup_at, cleanup_days, manual renewal discount % from engine retention.projection_in and _manual_renewal_discount_projection in store/card.py; texts retention_notice with plural days (texts.py); card line in bot/subscriptions.py; M; its test pins both sides (none/off: no line). Cite: shipap-borrow.md:856-860"
+reason = "the card does not show the planned deletion from the panel (date, days) and the manual renewal discount (shipap Ф 1.3, 1.5)"
+cite = "план 10.16, Б2: вернётся в строке 3.13"
 
 ["tests/test_retention_days.py::test_regression_guard_remaining_days_text_is_unchanged"]
 replaced_by = ["tests/core/test_look.py::test_days_left_words", "tests/core/test_look.py::test_days_left_is_the_whole_day_count_with_its_form"]
@@ -2342,64 +2342,64 @@ note = "the same scenario through the core ShopApp against the stage-0 snapshot 
 
 # --- tests/test_shipap_renewal_errors_bot.py
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[access]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[capacity]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[no-code]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[pending]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[product]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_blocked_renewal_names_the_actual_reason[stale]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[devices]"]
-gap = "6"
-note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
+reason = "«Этот тариф больше не продаётся» is not shown: renewal offers the active tariffs and unavailable buttons are hidden"
+cite = "не переносится, 10.16, В3"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[downgrade]"]
-gap = "6"
-note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
+reason = "«Этот тариф больше не продаётся» is not shown: renewal offers the active tariffs and unavailable buttons are hidden"
+cite = "не переносится, 10.16, В3"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[renew]"]
-gap = "6"
-note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
+reason = "«Этот тариф больше не продаётся» is not shown: renewal offers the active tariffs and unavailable buttons are hidden"
+cite = "не переносится, 10.16, В3"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_name_a_retired_tariff[upgrade]"]
-gap = "6"
-note = "owner: a tariff no longer sold is not named («Этот тариф больше не продаётся»): renewal offers the active tariffs, the card hides upgrade/downgrade/extra devices, old stable buttons show «Нет доступных тарифов.». Proposal: retire: the spec has renewal of an archived or disabled tariff offer the active tariffs; the safety part (no change offered without the current tariff) is covered by tests/core/screens/test_card_devices_r38.py::test_no_tariff_change_without_the_current_tariff_in_the_catalog and tests/standalone/test_devices_panel_r38.py::test_card_of_a_retired_tariff_offers_no_tariff_change. Cite: vpn.supply docs/spec.md:1127-1128"
+reason = "«Этот тариф больше не продаётся» is not shown: renewal offers the active tariffs and unavailable buttons are hidden"
+cite = "не переносится, 10.16, В3"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[devices]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[downgrade]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[renew]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_entry_buttons_show_the_reason_on_the_error_screen[upgrade]"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 ["tests/test_shipap_renewal_errors_bot.py::test_pending_sync_without_error_code_still_says_the_change_is_running"]
-gap = "6"
-note = "owner: shipap 1.6 reasons (capacity, panel tariff, access, sync pending vs stale) are not named: standalone shows the engine's long texts (panel_entitlements.require_pricing, _refresh_for_price), only at the quote step, not on the entry button. Proposal: build: map engine codes panel_capacity_unpriced / panel_product_unverified / panel_access_restricted / panel_sync_required (pending vs stale) to the 1.6 texts in standalone store/catalog.py engine_error (texts in texts.py if overridable); S, 1 commit + tests. Cite: vpn.supply docs/shipap-borrow.md:2189 (row 1.6, vless-shopbot, S)"
+reason = "the core does not name why a renewal, a tariff change or extra devices are unavailable (shipap Ф 1.6: capacity, panel tariff, access, sync pending or stale)"
+cite = "план 10.16, Б1: вернётся в строке 3.13"
 
 # --- tests/test_shipap_renewal_reminders.py
 ["tests/test_shipap_renewal_reminders.py::test_formats_match_the_bot"]
