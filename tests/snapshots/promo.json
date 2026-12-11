@@ -1,0 +1,200 @@
+{
+  "scenario": "promo",
+  "steps": [
+    {
+      "step": "send: /start",
+      "calls": [
+        {
+          "method": "send",
+          "parse_mode": "HTML",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1.",
+          "keyboard": [
+            [
+              {
+                "text": "🛍 Каталог",
+                "callback": "catalog <token 1>",
+                "data": {},
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "🗂 Мои подписки (2)",
+                "callback": "subscriptions <token 2>",
+                "data": {}
+              },
+              {
+                "text": "👤 Профиль",
+                "callback": "profile <token 3>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🎁 Бонусы",
+                "callback": "bonuses <token 4>",
+                "data": {}
+              },
+              {
+                "text": "🏷 Промокод",
+                "callback": "promo <token 5>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 FAQ",
+                "callback": "help <token 6>",
+                "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 7>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 8>",
+                "data": {}
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Промокод",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🎟 Промокод</b>\n\nОтправьте промокод одним сообщением. Он сохранится в вашем аккаунте до использования.",
+          "keyboard": [
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "main <token 9>",
+                "data": {},
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 10>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "send: WELCOME10",
+      "calls": [
+        {
+          "method": "send",
+          "parse_mode": "HTML",
+          "text": "<b>🎟 Промокод</b>\n\nПромокод активирован и сохранён. Он будет учтён в подходящем заказе. Новый код заменит текущий.\n\n🔖 <b>Код: </b>WELCOME10\n\n🎁 <b>Награда: </b>Скидка 10%",
+          "keyboard": [
+            [
+              {
+                "text": "▶️ Открыть каталог",
+                "callback": "catalog <token 11>",
+                "data": {
+                  "intent": "purchase"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "main <token 12>",
+                "data": {},
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 13>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Главное меню",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1.",
+          "keyboard": [
+            [
+              {
+                "text": "🛍 Каталог",
+                "callback": "catalog <token 14>",
+                "data": {},
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "🗂 Мои подписки (2)",
+                "callback": "subscriptions <token 15>",
+                "data": {}
+              },
+              {
+                "text": "👤 Профиль",
+                "callback": "profile <token 16>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🎁 Бонусы",
+                "callback": "bonuses <token 17>",
+                "data": {}
+              },
+              {
+                "text": "🏷 Промокод",
+                "callback": "promo <token 18>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 FAQ",
+                "callback": "help <token 19>",
+                "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 20>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 21>",
+                "data": {}
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "support/_styles.html" as sp with context %}
+{% block title %}Обращение #{{ ticket.seq }} · VLESS Shop{% endblock %}
+{% block head_extra %}{{ sp.styles() }}{% endblock %}
+{% block content %}
+<header class="page-heading"><div><span class="eyebrow">ПОДДЕРЖКА</span><h1>Обращение #{{ ticket.seq }}</h1><p>{{ ticket.customer_label }} · {{ sp.badge(ticket.status, ticket.status_label) }} · <a class="sp-link" href="{{ url_for('support_page') }}">← К обращениям</a></p></div></header>
+
+<section class="panel-card settings-section sp-card" aria-labelledby="sp-thread-title">
+	<div class="section-heading"><div><span class="eyebrow">ПЕРЕПИСКА</span><h2 id="sp-thread-title">Сообщения</h2></div><span class="section-note">Открыто {{ sp.moment(ticket.created_at) }}</span></div>
+	<ol class="sp-thread">
+		{% for message in thread %}
+		<li class="sp-message{{ ' sp-team' if message.author == 'team' else '' }}">
+			<div class="sp-head"><span>{{ 'Ответ команды' if message.author == 'team' else 'Пользователь' }}</span><time datetime="{{ message.created_at.isoformat() }}">{{ sp.moment(message.created_at) }}</time></div>
+			{% if message.body %}<p class="sp-body">{{ message.body }}</p>{% endif %}
+			{% if message.has_file %}<p class="sp-body"><a class="sp-link" href="{{ url_for('support_file', ticket_id=ticket.id, message_id=message.id) }}">Скачать вложение</a></p>{% endif %}
+			{% if message.author == 'team' %}
+			{% if message.delivered_at %}<div class="sp-state">Доставлено {{ sp.moment(message.delivered_at) }}</div>
+			{% elif message.delivery_error %}<div class="sp-state sp-error">Не доставлено: {{ 'пользователь заблокировал бота' if message.delivery_error == 'telegram_blocked' else message.delivery_error }}</div>
+			{% else %}<div class="sp-state">Отправляется</div>{% endif %}
+			{% endif %}
+		</li>
+		{% endfor %}
+	</ol>
+</section>
+
+<section class="panel-card settings-section sp-card" aria-labelledby="sp-reply-title">
+	<div class="section-heading"><div><span class="eyebrow">ОТВЕТ</span><h2 id="sp-reply-title">{{ 'Ответить пользователю' if ticket.status != 'closed' else 'Обращение закрыто' }}</h2></div></div>
+	{% if ticket.status != 'closed' %}
+	<div class="sp-actions">
+		<form method="post" action="{{ url_for('support_reply_route', ticket_id=ticket.id) }}">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<div class="form-group"><label for="sp-body">Текст ответа</label><textarea id="sp-body" name="body" rows="5" maxlength="4000" required placeholder="Ответ придёт пользователю в бот"></textarea></div>
+			<button class="button button-primary" type="submit">Отправить ответ</button>
+		</form>
+		<form method="post" action="{{ url_for('support_close_route', ticket_id=ticket.id) }}">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+			<button class="button button-secondary" type="submit">Закрыть обращение</button>
+			<p class="sp-note">Пользователь получит сообщение, что обращение закрыто. Новое сообщение откроет новое обращение.</p>
+		</form>
+	</div>
+	{% else %}
+	<p class="sp-note">Ответить в закрытое обращение нельзя. Если пользователь напишет снова, откроется новое обращение.</p>
+	{% endif %}
+</section>
+{% endblock %}

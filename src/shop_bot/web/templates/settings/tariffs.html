@@ -1,0 +1,21 @@
+{% for plan in plans + [none] %}<div class="host-card"><h4>{{ plan.plan_name if plan else 'Добавить новый тариф' }}</h4>
+{% if plan and not plan.enabled %}<p>Неактивен. Укажите сквады и сохраните для активации.</p>{% endif %}
+<form action="{{ url_for('add_plan_route') }}" method="post" data-confirm="Сохранить изменения тарифа? Существующие подписки сохранятся."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="request_key" value="{{ tariff_request_key() }}"><input type="hidden" name="return_to" value="{{ request.endpoint }}">
+{% if plan %}<input type="hidden" name="plan_id" value="{{ plan.plan_id }}">{% endif %}
+<div class="form-group"><label>Название:</label><input type="text" name="plan_name" value="{{ plan.plan_name if plan else '' }}" required></div>
+{% if customer_runtime %}<input type="hidden" name="months" value="1"><div class="form-group"><label>Базовый срок, дней:</label><input type="number" name="base_period_days" min="1" max="730" value="{{ plan.base_period_days if plan else '30' }}" required></div>{% else %}<div class="form-group"><label>Мес.:</label><input type="number" name="months" value="{{ plan.months if plan else '1' }}" required></div>{% endif %}
+<div class="form-group"><label>Цена, RUB:</label><input type="number" name="price" value="{{ plan.price if plan else '' }}" required step="0.01"></div>
+{% if customer_runtime %}<input type="hidden" name="traffic_limit_bytes" value="0">
+<div class="form-group"><label>Лимит устройств (1–100):</label><input type="number" name="device_limit" min="1" max="100" value="{{ plan.device_limit if plan else '1' }}" required></div>
+<div class="form-group"><label>Описание:</label><textarea name="description">{{ plan.description if plan else '' }}</textarea></div>
+<div class="form-group"><label>Порядок тарифа:</label><input type="number" name="tier_level" min="1" max="1000" value="{{ plan.tier_level if plan else '' }}"></div>
+<div class="form-group"><label>Цена дополнительного устройства, RUB (пусто — не продавать):</label><input type="number" name="extra_device_price" min="0.01" step="0.01" value="{{ plan.extra_device_price if plan and plan.extra_device_price is not none else '' }}"></div>
+<div class="form-group"><label>Сроки оплаты — дни:множитель базовой цены:скидка, по одному в строке:</label><textarea name="periods_text" placeholder="30:1:0&#10;90:3:10">{{ plan.periods_text if plan else '' }}</textarea></div>
+{% else %}<div class="form-group"><label>Лимит трафика, байт (0 — без лимита):</label><input type="number" name="traffic_limit_bytes" value="{{ plan.traffic_limit_bytes if plan else '0' }}" required></div>
+<div class="form-group"><label>Лимит устройств (0 — без лимита):</label><input type="number" name="device_limit" value="{{ plan.device_limit if plan else '0' }}" required></div>{% endif %}
+<div class="form-group"><label>{% if customer_runtime %}UUID внутреннего сквада Remnawave:{% else %}UUID внутренних сквадов через запятую:{% endif %}</label><input type="text" name="internal_squads" value="{{ plan.squads if plan else '' }}"></div>
+{% if available_squads %}<div class="form-group"><label>{% if customer_runtime %}Или выберите один сквад:{% else %}Или выберите сквады (если поле UUID пустое):{% endif %}</label>
+<select name="squad_ids" {% if not customer_runtime %}multiple{% endif %} size="5">{% for squad in available_squads %}<option value="{{ squad.uuid }}">{{ squad.name }}</option>{% endfor %}</select></div>{% endif %}
+<button class="button button-primary button-small">{{ 'Сохранить' if plan else 'Добавить' }}</button></form>
+{% if plan %}<form action="{{ url_for('delete_plan_route', plan_id=plan.plan_id) }}" method="post" data-confirm="Отключить тариф для новых покупок? Существующие подписки сохранятся."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="request_key" value="{{ tariff_request_key() }}"><input type="hidden" name="return_to" value="{{ request.endpoint }}"><button class="button button-danger button-small">Отключить</button></form>{% endif %}
+</div>{% endfor %}

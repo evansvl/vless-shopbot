@@ -1,0 +1,78 @@
+{% extends "base.html" %} {% block title %}Управление Пользователями{% endblock
+%} {% block content %}
+
+<header class="page-heading">
+	<div><span class="eyebrow">АККАУНТЫ</span><h1>Пользователи</h1><p>Поиск по внутреннему ID, Telegram ID или имени пользователя. Управление блокировкой и ключами доступа.</p></div>
+</header>
+
+<section class="settings-section">
+	<div class="section-heading"><div><span class="eyebrow">БАЗА МАГАЗИНА</span><h2>Список пользователей</h2></div></div>
+    <form class="user-search-form" method="get" action="{{ url_for('users_page') }}"><div class="form-group"><label>Внутренний ID, Telegram ID или @username:</label><input name="q" value="{{ query or '' }}" maxlength="100"></div><div class="user-search-actions"><button class="button button-primary">Найти</button><a class="button button-secondary" href="{{ url_for('users_page') }}">Все пользователи</a></div></form>
+	<div class="table-scroll">
+		<table class="users-table">
+			<thead>
+				<tr>
+					<th>Telegram ID</th>
+					<th>Username</th>
+					<th>Статус</th>
+					<th>Активные ключи</th>
+					<th class="actions-cell">Действия</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for user in users %}
+				<tr>
+					<td>{{ user.telegram_id }}</td>
+					<td>@{{ user.username or 'N/A' }}</td>
+					<td>
+						{% if user.is_banned %}
+						<span class="status-badge status-banned">Забанен</span>
+						{% else %}
+						<span class="status-badge status-active">Активен</span>
+						{% endif %}
+					</td>
+					<td>
+						{% if user.user_keys %} {{ user.user_keys | length }} шт. {% else %}
+						0 {% endif %}
+                        {% for key in user.user_keys %}<br><small>#{{ key.key_id }}: {{ key.status }}{% if key.remnawave_user_id %} (Remnawave {{ key.remnawave_user_id }}){% endif %}</small>{% endfor %}
+                    </td>
+					<td class="actions-cell">
+						{% if user.is_banned %}
+						<form
+							action="{{ url_for('unban_user_route', user_id=user.telegram_id) }}"
+							method="post"
+						><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit" class="button button-start button-small">
+								Разбанить
+							</button>
+						</form>
+						{% else %}
+						<form
+							action="{{ url_for('ban_user_route', user_id=user.telegram_id) }}"
+							method="post"
+							data-confirm="Вы уверены, что хотите забанить этого пользователя? Он не сможет пользоваться ботом."
+						><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit" class="button button-warning button-small">
+								Бан
+							</button>
+						</form>
+						{% endif %} {% if user.user_keys %}
+						<form
+							action="{{ url_for('revoke_keys_route', user_id=user.telegram_id) }}"
+							method="post"
+							data-confirm="ВНИМАНИЕ! Это действие удалит ВСЕ ключи пользователя с серверов. Вы уверены?"
+						><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit" class="button button-danger button-small">
+								Отозвать
+							</button>
+						</form>
+						{% endif %}
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+{% endblock %}

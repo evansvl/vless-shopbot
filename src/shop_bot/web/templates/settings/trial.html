@@ -1,0 +1,21 @@
+			<section class="settings-section">
+				<h2>Настройки Пробного периода</h2>
+				<div class="form-group form-group-checkbox">
+					<input type="hidden" name="trial_enabled" value="false" />
+					<input type="checkbox" id="trial_enabled" name="trial_enabled"
+					value="true" {% if settings.trial_enabled == 'true' %}checked{% endif
+					%}>
+					<label for="trial_enabled">Включить пробный период</label>
+				</div>
+				<div class="form-group">
+					<label for="trial_duration_days"
+						>Длительность пробного периода (в днях):</label
+					>
+					<input
+						type="number"
+						id="trial_duration_days"
+						name="trial_duration_days"
+						value="{{ settings.trial_duration_days or '3' }}"
+					/>
+				</div>
+			</section>

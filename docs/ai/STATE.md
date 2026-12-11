@@ -1,0 +1,13 @@
+# Current state
+
+The complete Telegram customer/admin runtime is active with the Flask administration website and its Start/Stop controls. Both surfaces share PostgreSQL commerce/configuration; Redis persists Telegram conversations. The administration panel now uses a dashboard layout with a desktop sidebar and a responsive mobile menu. Telegram uses native customer/admin menus and tariff workflows with the current emoji/button styling.
+
+There is one existing account and no configured tariffs, subscriptions, payments, transactions, or outgoing notification records. No tariff or customer access was created during cutover. The site can be used to configure the shop before sales begin. The last deployed snapshot offered Platega, CryptoBot and Heleket. The current source offers Platega, CryptoBot and Telegram Stars for new orders; Heleket remains only for outstanding legacy invoices.
+
+The current source is deployed on production port `3002` as image `vless-shopbot-bot:release-20261101T081100Z`. The panel's Shop and Support controls appear above the section header. The panel, health route and Telegram webhook share the same app; Shop and Support register the shared `/telegram-webhook?bot=shop|support` endpoint. The Shop webhook is active and verified through Telegram; Support is not configured. Nginx has been switched to port `3002`, and public `/healthz` and `/login` were verified after deployment. A phone or browser was not connected for visual device emulation.
+
+The deployed database is migrated through `shop_0023`. New payments are Platega, CryptoBot and Telegram Stars; the Stars rate is configurable in the admin settings. Pre-update source, environment, Nginx and PostgreSQL backups were created under the server's root-only `/opt/vless-shopbot/backups` directory on 2026-11-01. The deployed source changes remain uncommitted and unpushed.
+
+Production is a single application instance on PostgreSQL/Redis. The original SQLite database is preserved as rollback/source data. 3.0.0 imports nothing from 2.x (3x-ui) and the installer refuses a 2.x folder (plan 10.15); do not reset stores or use Compose volume deletion during upgrades.
+
+Known live-verification limits: the existing Telegram user-session file was unavailable in this Windows environment, so production menus were verified through offline dispatcher tests rather than a live chat. No provider invoice, Remnawave entitlement write, HWID reset, or customer notification was triggered. Provider credentials and Remnawave writes still require isolated staging verification. Single-instance and ambiguous external-operation limitations are documented in PRODUCTION_REVIEW.md.

@@ -1,0 +1,165 @@
+# Intentional differences of the core screens from the reference (plan 10.14).
+#
+# Since row 3.8 the reference is the core's own screens on memory (update_reference.py), so only
+# differences of another backend stay here; the stage 0 deviations were pruned with the update.
+#
+# One array of tables per scenario. Each entry is reviewed with the screen row that adds it,
+# and every test run lists the applied entries in the pytest terminal summary.
+#
+#   [[main_menu]]
+#   path = "steps[0].calls[0].text"   # where it differs: steps[i].calls[j].<field>, keyboard[r][c]
+#   row = "3.12"                      # the plan row that changes the screen
+#   reason = "«Документы» and «Поддержка» are always in the menu (spec 8.3)"
+#   now = "<b>🌐 Меню Example VPN</b>\n\n…"   # optional: the accepted new value, pinned
+#   backend = "standalone"            # optional: only on this backend
+#
+# A path covers everything below it (`steps[0].calls` covers the whole step). An entry that
+# matches no difference fails the test: delete it when the screen returns to the reference.
+
+# Row 3.11: referrals
+
+[[bonuses_referral]]
+path = "steps[2].calls[1].text"
+row = "3.11"
+reason = "standalone differs from memory: the link carries the engine's referral code"
+now = "<b>🤲 Реферальная система</b>\n\nПриглашайте друзей по личной ссылке. Вознаграждение начисляется после подтверждённой оплаты согласно условиям программы.\n\n🏆 <b>Вознаграждение: </b>10%\n\n👫 <b>Приглашено: </b>0\n\n💎 <b>Начислено: </b>0,00 ₽\n\nДруг получит скидку 5% на первую оплату.\n\n📨 Личная ссылка приглашения\n<a href=\"https://t.me/example_vpn_bot?start=ref_1000000000\">https://t.me/example_vpn_bot?start=ref_1000000000</a>"
+backend = "standalone"
+
+[[bonuses_referral]]
+path = "steps[2].calls[1].keyboard[0][0].copy_text"
+row = "3.11"
+reason = "standalone differs from memory: the link to copy carries the engine's referral code"
+now = "https://t.me/example_vpn_bot?start=ref_1000000000"
+backend = "standalone"
+
+# Rows 3.4 and 3.5: methods, quote and order
+
+[[checkout]]
+path = "steps[4].calls[1].keyboard"
+row = "3.5"
+reason = "standalone differs from memory: the methods are the standalone providers by name (Platega, CryptoBot and the rest the fixture enables), memory has one «Банковская карта»"
+now = [[{text = "Platega", callback = "<callback>"}], [{text = "CryptoBot", callback = "<callback>"}], [{text = "⭐ Звёзды Telegram", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
+backend = "standalone"
+
+[[checkout]]
+path = "steps[5].step"
+row = "3.5"
+reason = "standalone differs from memory: the step presses the first link method, named by its provider (scenarios.STAND_INS)"
+now = "press: Platega"
+backend = "standalone"
+
+[[checkout]]
+path = "steps[5].calls[1].text"
+row = "3.4"
+reason = "standalone differs from memory: the quote names the method by its provider"
+now = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Platega\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение."
+backend = "standalone"
+
+[[checkout]]
+path = "steps[6].calls[1].text"
+row = "3.5"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 99,00 ₽\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nПосле оплаты статус обновится автоматически. Мы сообщим, когда доступ будет готов."
+backend = "standalone"
+
+[[checkout]]
+path = "steps[6].calls[1].keyboard[0][0].url"
+row = "3.5"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "https://pay.example/invoice/1"
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[4].calls[1].keyboard"
+row = "3.5"
+reason = "standalone differs from memory: the methods are the standalone providers by name (Platega, CryptoBot and the rest the fixture enables), memory has one «Банковская карта»"
+now = [[{text = "Platega", callback = "<callback>"}], [{text = "CryptoBot", callback = "<callback>"}], [{text = "⭐ Звёзды Telegram", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[5].step"
+row = "3.5"
+reason = "standalone differs from memory: the step presses the first link method, named by its provider (scenarios.STAND_INS)"
+now = "press: Platega"
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[5].calls[1].text"
+row = "3.4"
+reason = "standalone differs from memory: the quote names the method by its provider"
+now = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>99,00 ₽\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Platega\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение."
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[6].calls[1].text"
+row = "3.5"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 99,00 ₽\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nПосле оплаты статус обновится автоматически. Мы сообщим, когда доступ будет готов."
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[6].calls[1].keyboard[0][0].url"
+row = "3.5"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "https://pay.example/invoice/1"
+backend = "standalone"
+
+[[checkout_paid]]
+path = "steps[8].calls[1].text"
+row = "3.5"
+reason = "standalone differs from memory: the standalone stand has no panel sync, so the new subscription still waits for its link and the order says «Оплата получена, подключаем VPN» (spec 8.5)"
+now = "<b>📑 Ваш заказ</b>\n\nОплата получена, подключаем VPN. Повторно оплачивать не нужно. Мы сообщим, когда доступ будет готов.\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>"
+backend = "standalone"
+
+[[checkout_stars]]
+path = "steps[4].calls[1].keyboard"
+row = "3.5"
+reason = "standalone differs from memory: the methods are the standalone providers by name (Platega, CryptoBot and the rest the fixture enables), memory has one «Банковская карта»"
+now = [[{text = "Platega", callback = "<callback>"}], [{text = "CryptoBot", callback = "<callback>"}], [{text = "⭐ Звёзды Telegram", callback = "<callback>"}], [{text = "⬅️ Назад", callback = "<callback>", style = "danger"}, {text = "🏠 Главное меню", callback = "<callback>", style = "danger"}]]
+backend = "standalone"
+
+[[checkout_stars]]
+path = "steps[5].calls[1].text"
+row = "3.4"
+reason = "standalone differs from memory: the quote's method line follows the standalone methods"
+now = "<b>🧾 Проверьте заказ</b>\n\n🎯 <b>Подписка: </b>Новая отдельная подписка\n⌛️ <b>Период: </b>30 дней\n💷 <b>Стоимость: </b>99,00 ₽\n💳 <b>Итого: </b>66 ⭐\n📲 <b>Устройств: </b>4\n🕒 <b>Срок после операции: </b>31.12.2026 12:00 МСК\n⏱ <b>Расчёт действует до: </b>01.12.2026 12:10 МСК\n\nСпособ оплаты: Звёзды Telegram\nСкидка за способ оплаты: 0,00 ₽\n\nОплачивая, вы принимаете пользовательское соглашение."
+backend = "standalone"
+
+[[checkout_stars]]
+path = "steps[6].calls[1].text"
+row = "3.5"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "<b>📑 Ваш заказ</b>\n\nЗаказ: <payment>\nСостояние: Ожидает оплаты\nИтого: 66 ⭐\n\n<a href=\"https://example.test/offer\">Пользовательское соглашение</a>\n\n<a href=\"https://example.test/privacy\">Политика конфиденциальности</a>\n\nК оплате: 66 ⭐. Счёт Telegram Stars отправлен отдельным сообщением от бота. Оплатите его, чтобы заказ выполнился автоматически."
+backend = "standalone"
+
+[[checkout_stars]]
+path = "steps[6].calls[2].description"
+row = "3.5"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "Оплата заказа <payment>"
+backend = "standalone"
+
+[[checkout_stars]]
+path = "steps[6].calls[2].payload"
+row = "3.5"
+reason = "standalone differs from memory: the order id is the engine's uuid and the fake provider's invoice is numbered by the provider"
+now = "<payment>"
+backend = "standalone"
+
+# Row 3.3: devices
+
+[[devices]]
+path = "steps[4].calls[1].text"
+row = "3.3"
+reason = "standalone differs from memory: standalone queues the engine's moderated revoke and says «Запрос сохранён…»; memory, like hosted, removes the device by a direct panel call (spec 4.4 «устройства», 5.6)"
+now = "<b>💻 Устройства</b>\n\nЗапрос сохранён. Ожидается подтверждение панели; действие ещё не завершено."
+backend = "standalone"
+
+# Row 3.6: profile
+
+[[profile]]
+path = "steps[1].calls[1].text"
+row = "3.6"
+reason = "standalone differs from memory: the account line is the engine account id"
+now = "<b>🪪 Профиль</b>\n\n🆔 <b>Аккаунт: </b>1000000000\n✉️ <b>Email: </b>Не привязан\n💎 <b>Бонусный баланс: </b>0,00 ₽\n💳 <b>Потрачено: </b>0,00 ₽"
+backend = "standalone"

@@ -1,0 +1,81 @@
+			<section class="settings-section">
+				<h2>Настройки Контента</h2>
+				{% if customer_runtime %}
+				<div class="notice-card"><strong>Публичные документы кабинета</strong><p>Пользовательское соглашение и политика конфиденциальности редактируются как форматированные документы.</p><a class="button button-secondary" href="{{ url_for('legal_documents_page') }}">Открыть редактор документов</a></div>
+				{% else %}
+				<div class="form-group">
+					<label for="terms_url">URL "Условия использования":</label>
+					<input
+						type="url"
+						id="terms_url"
+						name="terms_url"
+						value="{{ settings.terms_url or '' }}"
+					/>
+				</div>
+				<div class="form-group">
+					<label for="privacy_url">URL "Политика конфиденциальности":</label>
+					<input
+						type="url"
+						id="privacy_url"
+						name="privacy_url"
+						value="{{ settings.privacy_url or '' }}"
+					/>
+				</div>
+				{% endif %}
+				<div class="form-group">
+					<label for="channel_url"
+						>URL Telegram-канала (напр. https://t.me/nnstorenews):</label
+					>
+					<input
+						type="url"
+						id="channel_url"
+						name="channel_url"
+						value="{{ settings.channel_url or '' }}"
+					/>
+				</div>
+				<div class="form-group form-group-checkbox">
+					<input type="hidden" name="force_subscription" value="false" />
+					<input type="checkbox" id="force_subscription"
+					name="force_subscription" value="true" {% if
+					settings.force_subscription == 'true' %}checked{% endif %}>
+					<label for="force_subscription"
+						>Требовать обязательную подписку на канал</label
+					>
+				</div>
+			    <div class="form-group">
+					<label for="android_url">URL "Инструкция Андроид":</label>
+					<input
+						type="url"
+						id="android_url"
+						name="android_url"
+						value="{{ settings.android_url or '' }}"
+					/>
+				</div>
+				<div class="form-group">
+					<label for="ios_url">URL "Инструкция ios":</label>
+					<input
+						type="url"
+						id="ios_url"
+						name="ios_url"
+						value="{{ settings.ios_url or '' }}"
+					/>
+				</div>
+				<div class="form-group">
+					<label for="windows_url">URL "Инструкция Windows":</label>
+					<input
+						type="url"
+						id="windows_url"
+						name="windows_url"
+						value="{{ settings.windows_url or '' }}"
+					/>
+				</div>
+				<div class="form-group">
+					<label for="linux_url">URL "Инструкция Linux":</label>
+					<input
+						type="url"
+						id="linux_url"
+						name="linux_url"
+						value="{{ settings.linux_url or '' }}"
+					/>
+				</div>
+            </section>

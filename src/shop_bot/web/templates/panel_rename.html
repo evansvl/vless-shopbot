@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Имена в панели · VLESS Shop{% endblock %}
+{% block content %}
+<header class="page-heading">
+	<div><span class="eyebrow">REMNAWAVE</span><h1>Переименовать пользователей панели</h1>
+	<p>ID бота: <strong class="table-id">{{ preview.bot_code }}</strong>. Новые пользователи уже получают имя вида {{ preview.bot_code }}_tg_123456789, тег {{ preview.bot_code|upper }} и описание с ботом. Старые имена не меняются, пока вы не запустите перенос.</p></div>
+</header>
+
+<section class="panel-card settings-section" aria-labelledby="rename-plan-title">
+	<h2 id="rename-plan-title">Что изменится: {{ preview.total }}</h2>
+	<p>Панель не умеет менять имя. Каждый пользователь переносится на нового с прежними ссылкой, ключами и устройствами, старый удаляется. На несколько секунд подписка пользователя не работает. Перенос идёт в фоне и продолжается после перезапуска.</p>
+	{% if preview.jobs %}<p>Прошлые запуски: {% for state, count in preview.jobs.items() %}{{ {'scheduled':'в очереди','running':'идёт','done':'готово','failed':'с ошибкой'}.get(state, state) }} {{ count }}{% if not loop.last %}, {% endif %}{% endfor %}. Ошибки смотрите в <a href="{{ url_for('operations_page') }}">очереди операций</a>.</p>{% endif %}
+	{% if preview.items %}
+	<div class="table-scroll"><table class="users-table">
+		<thead><tr><th>Подписка</th><th>Сейчас</th><th>Станет</th><th>Состояние</th></tr></thead>
+		<tbody>{% for item in preview.items %}
+		<tr><td><span class="table-id">{{ item.subscription_id[:8] }}</span></td><td>{{ item.old_name }}</td><td>{{ item.new_name or 'нет Telegram и почты, не перенесётся' }}</td><td>{{ steps.get(item.step, item.step) }}</td></tr>
+		{% endfor %}</tbody>
+	</table></div>
+	{% if preview.total > preview.items|length %}<p>Показаны первые {{ preview.items|length }} из {{ preview.total }}.</p>{% endif %}
+	{% else %}
+	<p>Пользователей со старыми именами нет.</p>
+	{% endif %}
+</section>
+
+{% if preview.total %}
+<section class="panel-card settings-section" aria-labelledby="rename-start-title">
+	<h2 id="rename-start-title">Запуск</h2>
+	{% if not preview.enabled %}
+	<p>{{ live_check }}</p>
+	{% else %}
+	<form action="{{ url_for('panel_rename_start') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="plan" value="{{ preview.plan }}">
+		<div class="form-group form-group-checkbox"><input type="checkbox" id="rename_confirm" name="confirm" value="yes" required><label for="rename_confirm">Я проверил список и предупредил пользователей о коротком перерыве</label></div>
+		<button class="button button-primary">Переименовать: {{ preview.total }}</button>
+	</form>
+	{% endif %}
+</section>
+{% endif %}
+{% endblock %}

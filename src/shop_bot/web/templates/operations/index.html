@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "operations/_record.html" as ops with context %}
+{% block title %}Операции · VLESS Shop{% endblock %}
+{% block head_extra %}{{ ops.styles() }}{% endblock %}
+{% block content %}
+<header class="page-heading"><div><span class="eyebrow">РАБОЧИЙ СТОЛ</span><h1>Очередь операций</h1><p>Записи, которые требуют внимания. «Решено» не меняет деньги и доступ: запись уходит из очереди и вернётся, если её состояние изменится.</p></div></header>
+
+<section class="panel-card settings-section op-card" aria-labelledby="op-list-title">
+	<div class="section-heading"><div><span class="eyebrow">ТРЕБУЮТ ВНИМАНИЯ</span><h2 id="op-list-title">Записи</h2></div><span class="section-note">Всего {{ page.total }}</span></div>
+	<form class="op-filter" method="get" action="{{ url_for('operations_page') }}">
+		<div class="form-group"><label for="op-kind">Вид</label><select id="op-kind" name="kind"><option value="">Все виды</option>{% for kind, label in kinds.items() %}<option value="{{ kind }}"{% if filters.get('kind') == kind %} selected{% endif %}>{{ label }} ({{ page.counts[kind] }})</option>{% endfor %}</select></div>
+		<div class="form-group"><label for="op-state">Состояние</label><select id="op-state" name="state"><option value="">Все состояния</option>{% for label, value in state_groups %}<option value="{{ value }}"{% if filters.get('state') == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+		{% if filters.get('since') %}<input type="hidden" name="since" value="{{ filters.since }}">{% endif %}
+		<div class="op-filter-actions"><button class="button button-primary" type="submit">Показать</button>{% if filters %}<a class="button button-secondary" href="{{ url_for('operations_page') }}">Сбросить</a>{% endif %}</div>
+	</form>
+	{% if filters.get('since') %}<p class="op-since">Только записи, которые появились с {{ filters.since }}. <a href="{{ url_for('operations_page', kind=filters.get('kind'), state=filters.get('state')) }}">Показать все</a></p>{% endif %}
+
+	{% for record in page.records %}
+	<details class="op-item">
+		<summary><span class="op-main"><span class="op-kind">{{ record.kind_label }}</span><span class="table-id" title="{{ record.id }}">{{ record.short_id }}</span></span><span class="status-badge status-warning">{{ record.state_label }}</span><span class="op-age">{{ record.age_label }}</span><span class="op-toggle"><span class="op-more">Подробнее</span><span class="op-less">Свернуть</span></span></summary>
+		{{ ops.record_body(record, filters) }}
+	</details>
+	{% else %}
+	<div class="empty-state"><span class="empty-icon">✓</span><strong>Очередь пуста</strong><small>{{ 'По этому фильтру записей нет.' if filters else 'Записей, требующих внимания, нет.' }}</small></div>
+	{% endfor %}
+
+	{% if page.truncated %}<p class="op-truncated">В очереди больше записей, чем помещается в список. Сузьте фильтр по виду или состоянию.</p>{% endif %}
+	{% if page.next_cursor or not first_page %}<nav class="op-pages" aria-label="Страницы очереди">{% if not first_page %}<a class="button button-secondary button-small" href="{{ url_for('operations_page', **filters) }}">К началу списка</a>{% endif %}{% if page.next_cursor %}<a class="button button-secondary button-small" href="{{ url_for('operations_page', cursor=page.next_cursor, **filters) }}">Следующие записи</a>{% endif %}</nav>{% endif %}
+</section>
+
+<section class="panel-card settings-section op-card" aria-labelledby="op-journal-title">
+	<div class="section-heading"><div><span class="eyebrow">ЖУРНАЛ</span><h2 id="op-journal-title">Последние решения</h2></div></div>
+	{{ ops.journal(page.recent, kinds, 'Здесь появится, кто и когда закрыл запись.') }}
+</section>
+{% endblock %}

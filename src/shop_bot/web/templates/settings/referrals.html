@@ -1,0 +1,41 @@
+			<section class="settings-section">
+				<h2>Настройки Реферальной программы</h2>
+				<div class="form-group form-group-checkbox">
+					<input type="hidden" name="enable_referrals" value="false" />
+					<input type="checkbox" id="enable_referrals" name="enable_referrals"
+					value="true" {% if settings.enable_referrals == 'true' %}checked{%
+					endif %}>
+					<label for="enable_referrals">Включить реферальную систему</label>
+				</div>
+				{% if not customer_runtime %}<div class="form-group">
+					<label for="minimum_withdrawal">Минимальная сумма для вывода:</label>
+					<input
+						type="number"
+						id="minimum_withdrawal"
+						name="minimum_withdrawal"
+						value="{{ settings.minimum_withdrawal or '10' }}"
+					/>
+				</div>
+				{% endif %}<div class="form-group">
+					<label for="referral_percentage"
+						>Процент вознаграждения пригласившему (%):</label
+					>
+					<input
+						type="number"
+						id="referral_percentage"
+						name="referral_percentage"
+						value="{{ settings.referral_percentage or '10' }}"
+					/>
+				</div>
+				<div class="form-group">
+					<label for="referral_discount"
+						>Скидка для нового пользователя на первую покупку (%):</label
+					>
+					<input
+						type="number"
+						id="referral_discount"
+						name="referral_discount"
+						value="{{ settings.referral_discount or '5' }}"
+					/>
+				</div>
+			</section>{% if customer_runtime %}<div class="form-group"><label>Максимальная скидка (%):</label><input type="number" name="discount_cap" min="0" max="100" value="{{ settings.discount_cap or '100' }}"></div><div class="form-group"><label>Оплата бонусами до (%):</label><input type="number" name="bonus_cap" min="0" max="100" value="{{ settings.bonus_cap or '100' }}"></div>{% endif %}

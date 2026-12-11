@@ -1,27 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "vles-shopbot"
-version = "2.1.0"
-description = "Бот для автоматической продажи VLESS VPN"
+name = "vless-shopbot"
+version = "3.0.0"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "NOTICE", "vendor/shipap/LICENSE", "vendor/shipap/NOTICE", "vendor/shopbot/LICENSE.GPL-3.0"]
+description = "Telegram VPN commerce bot for Remnawave"
+requires-python = ">=3.12"
 dependencies = [
-    "aiogram==3.21.0",
-    "flask==3.1.1",
-    "py3xui==0.4.0",
-    "pyotp==2.9.0",
-    "python-dotenv==1.1.1",
-    "qrcode[pil]==8.2",
-    "yookassa==3.5.0",
-    "aiosend==2.1.2",
-    "aiohttp==3.9.5",
-    "aiohttp-sse-client==0.2.1",
-    "pytonconnect==0.3.2"
+    "aiogram>=3.31,<4", "flask>=3.1,<4", "flask-wtf>=1.2,<2",
+    "httpx>=0.28,<1", "pydantic-settings>=2.9,<3", "qrcode[pil]>=8.2,<9",
+    "tzdata>=2025.2", "waitress>=3,<4",
+    "SQLAlchemy>=2.0,<3", "psycopg[binary]>=3.2,<4", "alembic>=1.14,<2",
+    "redis>=5,<7", "email-validator>=2.2,<3", "pyotp>=2.9,<3", "PyJWT>=2.10,<3",
+    "argon2-cffi>=23,<26", "cryptography>=44", "jinja2>=3.1,<4",
 ]
 
 [project.optional-dependencies]
-dev = [
-    "pip-tools",
-    "pylint",
-    "black"
-]
+dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "pytest-xdist>=3.6,<4", "ruff>=0.12,<1", "build>=1,<2", "fakeredis[lua]>=2.28,<3", "hypothesis>=6,<7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+shop_bot = ["web/templates/*.html", "web/templates/settings/*.html", "web/templates/operations/*.html", "web/static/css/*.css", "web/static/js/*.js", "web/static/img/*.png"]
+vless_shopbot_core = ["legal/templates/*.html", "legal/templates/*/*.md.j2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+# Levels and how markers are set: tests/levels.py; commands: Makefile.
+markers = [
+    "postgres: needs a real PostgreSQL server (SHOPBOT_TEST_PG_BASE_URL / SHOPBOT_TEST_POSTGRES_URL)",
+    "slow: starts real Python processes (process death, import checks)",
+    "snapshot: screen snapshots and their harness",
+    "money: money rules with many generated examples (make test-money)",
+    "mutation: deliberately broken fakes that a contract must catch",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP"]

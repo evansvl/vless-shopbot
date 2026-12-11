@@ -1,0 +1,271 @@
+{
+  "scenario": "subscriptions",
+  "steps": [
+    {
+      "step": "send: /start",
+      "calls": [
+        {
+          "method": "send",
+          "parse_mode": "HTML",
+          "text": "<b>🌐 Меню Example VPN</b>\n\nВаш VPN, подписки и платежи — в одном месте.\n\nБлижайшая подписка действует до 04.12.2026 15:00 МСК. Ещё подписок: 1.",
+          "keyboard": [
+            [
+              {
+                "text": "🛍 Каталог",
+                "callback": "catalog <token 1>",
+                "data": {},
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "🗂 Мои подписки (2)",
+                "callback": "subscriptions <token 2>",
+                "data": {}
+              },
+              {
+                "text": "👤 Профиль",
+                "callback": "profile <token 3>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🎁 Бонусы",
+                "callback": "bonuses <token 4>",
+                "data": {}
+              },
+              {
+                "text": "🏷 Промокод",
+                "callback": "promo <token 5>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 FAQ",
+                "callback": "help <token 6>",
+                "data": {}
+              },
+              {
+                "text": "📄 Документы",
+                "callback": "documents <token 7>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "💬 Поддержка",
+                "callback": "support <token 8>",
+                "data": {}
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Мои подписки",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🗃 Ваши подписки</b>\n\nВыберите подписку.",
+          "keyboard": [
+            [
+              {
+                "text": "🎫 Стандартный (осталось 45 дней)",
+                "callback": "subscription <token 9>",
+                "data": {
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🎫 Для семьи (осталось 3 дня)",
+                "callback": "subscription <token 10>",
+                "data": {
+                  "sid": "9007199254740998"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "main <token 11>",
+                "data": {},
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 12>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Стандартный",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>Стандартный</b>\n\nТариф: Стандартный\nСрок: 15.01.2027 15:00 МСК\nУстройств: 3\nСостояние: Действует\nТрафик: 5,0 ГиБ\nЛимит трафика: 100,0 ГиБ\nДанные панели: 01.12.2026 11:30 МСК",
+          "keyboard": [
+            [
+              {
+                "text": "✍️ Написать в поддержку",
+                "callback": "support <token 13>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🔗 Другой способ связи",
+                "url": "https://support.example.test/"
+              }
+            ],
+            [
+              {
+                "text": "🔌 Подключить подписку",
+                "callback": "connect <token 14>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "📦 Продлить",
+                "callback": "a:renew:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "📱 Устройства",
+                "callback": "devices <token 15>",
+                "data": {
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🖥 Докупить устройство",
+                "callback": "a:extra_devices:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "⬆️ Повысить тариф",
+                "callback": "a:upgrade:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 16>",
+                "data": {
+                  "back": "subscription",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscriptions <token 17>",
+                "data": {
+                  "show_list": true
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 18>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Подключить подписку",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🌐 Подключить подписку</b>\n\n1. Установите совместимый VPN-клиент, например Incy или Happ.\n2. Откройте или скопируйте личную ссылку подписки и импортируйте её в клиент.\n3. Выберите локацию и подключитесь.\n\nНажмите на ссылку в блоке ниже, чтобы скопировать её. Добавьте её в VPN-приложение как подписку.\n\n<code>https://vpn.example.test/sub/synthetic-limited</code>",
+          "keyboard": [
+            [
+              {
+                "text": "🔗 QR-код подключения",
+                "callback": "connection_qr <token 19>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "🔌 Открыть подписку",
+                "url": "https://vpn.example.test/sub/synthetic-limited"
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscription <token 20>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 21>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: QR-код подключения",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "photo",
+          "filename": "vpn-qr.png",
+          "caption": "QR-код подключения.",
+          "keyboard": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Рассылки{% endblock %}
+{% block content %}
+<header class="page-heading">
+	<div><span class="eyebrow">КОММУНИКАЦИИ</span><h1>Рассылки</h1><p>Подготовьте сообщение, проверьте предпросмотр и отправьте его пользователям магазина.</p></div>
+</header>
+<section class="settings-section"><h2>{{ 'Проверьте сообщение' if preview else 'Создать рассылку' }}</h2>
+<p>Получатели — пользователи бота, кроме заблокированных. Отправка через очередь при работающем Shop-боте. Неопределённые отправки автоматически не повторяются.</p>
+{% if preview %}
+<pre style="white-space: pre-wrap">{{ preview }}</pre>
+<form action="{{ url_for('send_broadcast') }}" method="post" data-confirm="Отправить рассылку всем незаблокированным пользователям?">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="campaign_id" value="{{ campaign_id }}">
+<input type="hidden" name="text" value="{{ preview }}"><button class="button button-primary">Подтвердить отправку</button>
+<a class="button" href="{{ url_for('broadcasts_page') }}">Отмена</a></form>
+{% else %}
+<form action="{{ url_for('preview_broadcast') }}" method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="campaign_id" value="{{ campaign_id }}">
+<div class="form-group"><label>Текст (без HTML, до 4000 символов):</label><textarea name="text" maxlength="4000" rows="6" required></textarea></div>
+<button class="button button-primary">Предпросмотр</button></form>
+{% endif %}</section>
+<section class="settings-section"><h2>Последние рассылки</h2>
+<p><a href="{{ url_for('broadcasts_page') }}">Обновить результаты</a></p>
+{% for campaign in campaigns %}<div class="host-card"><h4>{{ campaign.created_at }} · {{ campaign.id[:8] }}</h4>
+<p>{{ 'В очереди' if campaign.pending else 'Обработка завершена' }} · Получателей: {{ campaign.recipients }} · Доставлено: {{ campaign.sent }} · Ошибок: {{ campaign.failed }} · Неопределённых: {{ campaign.uncertain }} · Ожидает: {{ campaign.pending }}</p></div>
+{% else %}<p>Рассылок пока нет.</p>{% endfor %}
+</section>
+{% endblock %}

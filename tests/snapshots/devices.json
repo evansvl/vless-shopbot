@@ -1,0 +1,582 @@
+{
+  "scenario": "devices",
+  "steps": [
+    {
+      "step": "send: /subscriptions",
+      "calls": [
+        {
+          "method": "send",
+          "parse_mode": "HTML",
+          "text": "<b>🗃 Ваши подписки</b>\n\nВыберите подписку.",
+          "keyboard": [
+            [
+              {
+                "text": "🎫 Стандартный (осталось 45 дней)",
+                "callback": "subscription <token 1>",
+                "data": {
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🎫 Для семьи (осталось 3 дня)",
+                "callback": "subscription <token 2>",
+                "data": {
+                  "sid": "9007199254740998"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "main <token 3>",
+                "data": {},
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 4>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Стандартный",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>Стандартный</b>\n\nТариф: Стандартный\nСрок: 15.01.2027 15:00 МСК\nУстройств: 3\nСостояние: Действует\nТрафик: 5,0 ГиБ\nЛимит трафика: 100,0 ГиБ\nДанные панели: 01.12.2026 11:30 МСК",
+          "keyboard": [
+            [
+              {
+                "text": "✍️ Написать в поддержку",
+                "callback": "support <token 5>",
+                "data": {}
+              }
+            ],
+            [
+              {
+                "text": "🔗 Другой способ связи",
+                "url": "https://support.example.test/"
+              }
+            ],
+            [
+              {
+                "text": "🔌 Подключить подписку",
+                "callback": "connect <token 6>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "primary"
+              }
+            ],
+            [
+              {
+                "text": "📦 Продлить",
+                "callback": "a:renew:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "📱 Устройства",
+                "callback": "devices <token 7>",
+                "data": {
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🖥 Докупить устройство",
+                "callback": "a:extra_devices:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "⬆️ Повысить тариф",
+                "callback": "a:upgrade:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 8>",
+                "data": {
+                  "back": "subscription",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscriptions <token 9>",
+                "data": {
+                  "show_list": true
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 10>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Устройства",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>💻 Устройства</b>\n\nЛимит: 3\nТелефон\nНоутбук\n\nТрафик: 5,0 ГиБ\nДанные панели: 01.12.2026 11:30 МСК",
+          "keyboard": [
+            [
+              {
+                "text": "🔓 Отключить: Телефон",
+                "callback": "revoke_confirm <token 11>",
+                "data": {
+                  "hwids": [
+                    "d1-phone"
+                  ],
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "🔓 Отключить: Ноутбук",
+                "callback": "revoke_confirm <token 12>",
+                "data": {
+                  "hwids": [
+                    "d2-laptop"
+                  ],
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "🚫 Отключить все",
+                "callback": "revoke_confirm <token 13>",
+                "data": {
+                  "bulk": true,
+                  "hwids": [
+                    "d1-phone",
+                    "d2-laptop"
+                  ],
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 14>",
+                "data": {
+                  "back": "devices",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🔎 Обновить список",
+                "callback": "devices <token 15>",
+                "data": {
+                  "page": 0,
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🖥 Докупить устройство",
+                "callback": "a:extra_devices:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscription <token 16>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 17>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Отключить: Телефон",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🗃 Отключить устройства?</b>\n\nВыбрано устройств: 1. После вашего подтверждения отвязка выполняется автоматически; одобрение владельца не требуется. Каждая отвязка учитывается отдельно. Оплаченный срок сохраняется.",
+          "keyboard": [
+            [
+              {
+                "text": "🚫 Подтвердить отключение",
+                "callback": "revoke <token 18>",
+                "data": {
+                  "bulk": false,
+                  "hwids": [
+                    "d1-phone"
+                  ],
+                  "key": "<random>",
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "devices <token 19>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 20>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Подтвердить отключение",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>💻 Устройства</b>\n\nОтключение подтверждено панелью.",
+          "keyboard": [
+            [
+              {
+                "text": "🔎 Обновить статус",
+                "callback": "devices <token 21>",
+                "data": {
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscription <token 22>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 23>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Обновить статус",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>💻 Устройства</b>\n\nЛимит: 3\nНоутбук\n\nТрафик: 5,0 ГиБ\nДанные панели: 01.12.2026 11:30 МСК",
+          "keyboard": [
+            [
+              {
+                "text": "🔓 Отключить: Ноутбук",
+                "callback": "revoke_confirm <token 24>",
+                "data": {
+                  "hwids": [
+                    "d2-laptop"
+                  ],
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "🚫 Отключить все",
+                "callback": "revoke_confirm <token 25>",
+                "data": {
+                  "bulk": true,
+                  "hwids": [
+                    "d2-laptop"
+                  ],
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 26>",
+                "data": {
+                  "back": "devices",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🔎 Обновить список",
+                "callback": "devices <token 27>",
+                "data": {
+                  "page": 0,
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🖥 Докупить устройство",
+                "callback": "a:extra_devices:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscription <token 28>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 29>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Сбросить ссылку",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🗃 Сбросить ссылку?</b>\n\nПосле подтверждённого перевыпуска старая ссылка перестанет работать. Потребуется заново импортировать новую ссылку во все приложения. Оплаченный срок, тариф и лимит устройств сохраняются.",
+          "keyboard": [
+            [
+              {
+                "text": "🤝 Подтвердить сброс",
+                "callback": "rotate <token 30>",
+                "data": {
+                  "back": "devices",
+                  "key": "<random>",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "devices <token 31>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 32>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Подтвердить сброс",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>🗃 Обновление ссылки</b>\n\nЗапрос сохранён. Ожидается подтверждение панели; действие ещё не завершено.",
+          "keyboard": [
+            [
+              {
+                "text": "🔎 Обновить статус",
+                "callback": "devices <token 33>",
+                "data": {
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscription <token 34>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 35>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "press: Обновить статус",
+      "calls": [
+        {
+          "method": "answer_callback",
+          "text": null
+        },
+        {
+          "method": "edit",
+          "parse_mode": "HTML",
+          "text": "<b>💻 Устройства</b>\n\nЛимит: 3\nНоутбук\n\nТрафик: 5,0 ГиБ\nДанные панели: 01.12.2026 11:30 МСК",
+          "keyboard": [
+            [
+              {
+                "text": "🔓 Отключить: Ноутбук",
+                "callback": "revoke_confirm <token 36>",
+                "data": {
+                  "hwids": [
+                    "d2-laptop"
+                  ],
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "🚫 Отключить все",
+                "callback": "revoke_confirm <token 37>",
+                "data": {
+                  "bulk": true,
+                  "hwids": [
+                    "d2-laptop"
+                  ],
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              }
+            ],
+            [
+              {
+                "text": "🔗 Сбросить ссылку",
+                "callback": "rotate_confirm <token 38>",
+                "data": {
+                  "back": "devices",
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🔎 Обновить список",
+                "callback": "devices <token 39>",
+                "data": {
+                  "page": 0,
+                  "sid": "9007199254740997"
+                }
+              }
+            ],
+            [
+              {
+                "text": "🖥 Докупить устройство",
+                "callback": "a:extra_devices:9007199254740997"
+              }
+            ],
+            [
+              {
+                "text": "⬅️ Назад",
+                "callback": "subscription <token 40>",
+                "data": {
+                  "sid": "9007199254740997"
+                },
+                "style": "danger"
+              },
+              {
+                "text": "🏠 Главное меню",
+                "callback": "main <token 41>",
+                "data": {},
+                "style": "danger"
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

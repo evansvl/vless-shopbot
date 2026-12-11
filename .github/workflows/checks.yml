@@ -1,0 +1,35 @@
+name: Checks
+on: [push, pull_request]
+jobs:
+  python:
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e '.[dev]'
+      - run: ruff check src tests
+      - run: ruff format --check src tests
+      - run: pytest --level=full -n auto
+      - run: bash -n install.sh
+      - run: bash -n deployment/postgres-init.sh
+      - run: pip check
+      - run: python -m build
+  deployment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/deployment_smoke.py
+      - run: python tests/port_stores_smoke.py
+      - run: docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:stable install.sh deployment/postgres-init.sh tests/installer_smoke.sh

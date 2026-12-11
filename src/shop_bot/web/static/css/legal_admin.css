@@ -1,0 +1,36 @@
+.legal-admin-heading { align-items: center; }
+.legal-admin-state { flex: 0 0 auto; padding: 7px 10px; border: 1px solid #d9e5da; border-radius: 999px; background: #eef8f0; color: #397047; font-size: 10px; font-weight: 700; }
+.legal-admin-state.state-draft { border-color: #f0d692; background: #fff8e6; color: #805911; }
+.legal-admin-state.state-empty { border-color: #e5e9ef; background: #f5f7fa; color: #718096; }
+.legal-admin-warning { margin: 0 0 15px; padding: 14px 16px; border: 1px solid #f0d692; border-radius: 11px; background: #fff8e6; color: #745016; font-size: 12px; line-height: 1.6; }
+.legal-admin-warning strong { display: block; margin-bottom: 3px; }
+.legal-admin-warning p { margin: 0; }
+.legal-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.legal-editor-card { padding: 17px; }
+.legal-editor-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.legal-editor-card-head h2 { margin: 4px 0 0; color: #26364b; font-size: 14px; }
+.legal-preview-link { color: #4c72b4; font-size: 10px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.legal-version-field { display: grid; gap: 6px; margin: 0 0 12px; color: #596980; font-size: 10px; font-weight: 650; }
+.legal-version-field input, .legal-save-card textarea { width: 100%; min-height: 38px; padding: 9px 11px; border: 1px solid #dfe5ed; border-radius: 8px; background: #fff; color: #26364b; font: inherit; font-size: 12px; }
+.legal-version-field input:focus, .legal-save-card textarea:focus, .legal-rich-editor:focus { outline: 2px solid rgba(77, 127, 224, .24); border-color: #8ca9dd; }
+.legal-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 38px; padding: 5px; border: 1px solid #e4e9f0; border-bottom: 0; border-radius: 9px 9px 0 0; background: #f8fafd; }
+.legal-toolbar button { min-width: 27px; min-height: 26px; padding: 3px 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #40526a; font: inherit; font-size: 10px; cursor: pointer; }
+.legal-toolbar button:hover, .legal-toolbar button:focus-visible { border-color: #dce4ef; background: #fff; }
+.toolbar-divider { width: 1px; height: 19px; margin: 0 3px; background: #dfe5ed; }
+.legal-rich-editor { min-height: 310px; max-height: 700px; overflow: auto; padding: 13px 14px; border: 1px solid #e4e9f0; border-radius: 0 0 9px 9px; background: #fff; color: #36475f; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.legal-rich-editor:empty::before { content: attr(data-placeholder); color: #9aa5b4; pointer-events: none; }
+.legal-rich-editor h2, .legal-rich-editor h3 { color: #26364b; line-height: 1.35; }
+.legal-rich-editor h2 { font-size: 18px; }
+.legal-rich-editor h3 { font-size: 15px; }
+.legal-rich-editor blockquote { margin: 10px 0; padding: 6px 11px; border-left: 3px solid #8ca9dd; background: #f7f9fc; color: #64748a; }
+.legal-rich-editor a { color: #3568b5; }
+.legal-editor-hint { display: block; margin-top: 7px; color: #8a96a6; font-size: 9px; }
+.legal-save-card { margin-top: 14px; padding: 17px; }
+.legal-save-card > label:first-child { display: block; margin-bottom: 6px; color: #596980; font-size: 10px; font-weight: 650; }
+.legal-save-card textarea { display: block; min-height: 64px; resize: vertical; }
+.legal-confirm { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; color: #53637a; font-size: 10px; line-height: 1.5; }
+.legal-confirm input { flex: 0 0 auto; margin: 1px 0 0; accent-color: #4778d1; }
+.legal-save-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #edf0f5; }
+.legal-save-actions > span { color: #8490a0; font-size: 9px; line-height: 1.5; }
+@media (max-width: 900px) { .legal-editor-grid { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .legal-admin-heading { align-items: flex-start; flex-direction: column; } .legal-admin-state { align-self: flex-start; } .legal-editor-card, .legal-save-card { padding: 13px; } .legal-rich-editor { min-height: 250px; } .legal-save-actions { align-items: stretch; flex-direction: column; } .legal-save-actions .button { width: 100%; } }

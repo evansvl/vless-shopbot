@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Юридические документы · Панель управления{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/legal_admin.css') }}" />
+<script defer src="{{ url_for('static', filename='js/legal_admin.js') }}"></script>
+{% endblock %}
+{% block content %}
+<header class="page-heading legal-admin-heading">
+	<div><span class="eyebrow">ПУБЛИЧНЫЕ ДОКУМЕНТЫ</span><h1>Соглашение и конфиденциальность</h1><p>Создавайте документы с форматированием. Их ссылки используются в кабинете, Mini App и при согласии в боте.</p></div>
+	{% if configured %}<span class="legal-admin-state {{ 'state-draft' if draft else 'state-live' }}">{{ 'Заглушки опубликованы' if draft else 'Документы настроены' }}</span>{% else %}<span class="legal-admin-state state-empty">Не настроены</span>{% endif %}
+</header>
+
+<div class="legal-admin-warning" role="note">
+	{% if draft or not configured %}<strong>Сейчас установлены демонстрационные заглушки.</strong><p>Замените их утверждённым текстом до публичного запуска. Для сохранения форматирования используйте панель инструментов; при изменении документа укажите новую версию.</p>{% else %}<strong>Документы опубликованы.</strong><p>Изменение текста должно сопровождаться новой версией, чтобы пользователи подтвердили актуальные условия.</p>{% endif %}
+</div>
+
+<form class="legal-admin-form" method="post" action="{{ url_for('legal_documents_page') }}" id="legalDocumentsForm">
+	<input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+	<input type="hidden" name="revision" value="{{ revision }}" />
+	<div class="legal-editor-grid">
+		{% for kind, title in [('offer', 'Пользовательское соглашение'), ('privacy', 'Политика конфиденциальности')] %}
+		<section class="panel-card legal-editor-card">
+			<div class="legal-editor-card-head"><div><span class="eyebrow">{{ 'ДОКУМЕНТ 1 ИЗ 2' if kind == 'offer' else 'ДОКУМЕНТ 2 ИЗ 2' }}</span><h2>{{ title }}</h2></div><a class="legal-preview-link" href="/legal/{{ kind }}" target="_blank" rel="noopener noreferrer">Предпросмотр ↗</a></div>
+			<label class="legal-version-field" for="{{ kind }}Version">Версия документа<input id="{{ kind }}Version" name="{{ kind }}_version" maxlength="100" required value="{{ request.form.get(kind + '_version', documents[kind].version) }}" placeholder="Например, 2026-11-01"></label>
+			<div class="legal-toolbar" role="toolbar" aria-label="Форматирование {{ title }}">
+				<button type="button" data-command="bold" title="Жирный"><strong>B</strong></button>
+				<button type="button" data-command="italic" title="Курсив"><em>I</em></button>
+				<button type="button" data-command="underline" title="Подчёркнутый"><u>U</u></button>
+				<span class="toolbar-divider"></span>
+				<button type="button" data-command="formatBlock" data-value="<h2>" title="Заголовок">H2</button>
+				<button type="button" data-command="formatBlock" data-value="<h3>" title="Подзаголовок">H3</button>
+				<button type="button" data-command="formatBlock" data-value="<p>" title="Обычный текст">¶</button>
+				<span class="toolbar-divider"></span>
+				<button type="button" data-command="insertUnorderedList" title="Маркированный список">• список</button>
+				<button type="button" data-command="insertOrderedList" title="Нумерованный список">1. список</button>
+				<button type="button" data-command="formatBlock" data-value="<blockquote>" title="Цитата">❝</button>
+				<button type="button" data-action="link" title="Вставить ссылку">↗</button>
+			</div>
+			<div class="legal-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Текст: {{ title }}" data-legal-editor="{{ kind }}" data-placeholder="Введите текст документа…"></div>
+			<input type="hidden" name="{{ kind }}_content" data-legal-payload="{{ kind }}" />
+			<small class="legal-editor-hint">Форматирование и HTTPS-ссылки будут сохранены в документе на сайте.</small>
+		</section>
+		{% endfor %}
+	</div>
+
+	<div class="panel-card legal-save-card">
+		<label for="legalReason">Причина изменения</label>
+		<textarea id="legalReason" name="reason" rows="2" minlength="5" maxlength="500" required placeholder="Например: замена тестовых заглушек утверждёнными документами">{{ reason }}</textarea>
+		<label class="legal-confirm"><input type="checkbox" name="confirm_documents" required /> <span>Я проверил(а) обе версии документов и понимаю, что они сразу станут видны пользователям.</span></label>
+		<div class="legal-save-actions"><span>После обновления пользователям потребуется повторно принять актуальные версии.</span><button class="button button-primary" type="submit">Сохранить оба документа</button></div>
+	</div>
+</form>
+<script id="legalEditorInitial" type="application/json">{{ contents|tojson }}</script>
+{% endblock %}

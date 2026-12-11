@@ -1,0 +1,104 @@
+VLESS Shop Bot by evansvl
+
+This combined distribution incorporates Python bot and shared service code from
+https://github.com/shipap/vless-vpn-shop-telegram-bot
+at commit cbcea3b332348bae58ddaa500da307f67e03b6d7, copyright 2026 shipap,
+under AGPL-3.0-only. The upstream website is not included.
+
+The combined work is distributed under AGPL-3.0-only. Original VLESS Shop Bot
+components retain their GPL-3.0 terms; see vendor/shopbot/LICENSE.GPL-3.0.
+Upstream notices are preserved in vendor/shipap/NOTICE and vendor/shipap/LICENSE.
+Third-party dependencies retain their own licenses.
+
+When deploying a modified version for network users, provide the corresponding
+source as required by AGPL section 13, including local modifications and build
+and installation instructions. The source must match the deployed version.
+
+Later upstream changes ported into this distribution:
+- 4085a2b (delivery part): Telegram delivery recovery. A notification is blocked
+  only for a blocked or deactivated user, a new message or button press lifts the
+  block, markup errors retry once as plain text.
+- 00705c1 (reminder part): renewal reminders reach inactive users. Per-subscription
+  panel refresh, reminder without a price, stage dedupe, renewal button in the bot.
+  Our schedule is a setting (72 and 24 hours by default) instead of discount tiers.
+- f5d6a2a: background jobs no longer stall. The generic job loop leaves contact
+  sync and connection help to their own handlers, a missing panel user goes to
+  review, archiving closes contact sync, an early renewal extends the panel term
+  at once. Our additions: the handlers run from Runtime.work, stale backlog
+  completes without messages, failed jobs back off.
+- 4085a2b (renewal errors part): a clear reason why renewal, tariff change or an
+  extra device is unavailable. Our addition: a retired tariff has its own reason.
+- 6ab4572, 00705c1, f5d6a2a (operational monitor parts): one owner alert per set of
+  problem records, no hourly repeats, stale delivery checks close themselves. Our
+  additions: runs from Runtime.work, counts bot checkouts, first run sends at most
+  one alert, the alert lists records instead of linking to a queue page.
+- cbcea3b tests (bot and contract parts): bot scenarios through the real aiogram
+  Dispatcher (tests/bot) and Remnawave adapter contracts (tests/contract, panel
+  parts), ported to tests/port_reference and tests/port_contract and adapted to
+  this build. Tests of features this build does not have were dropped. Row 3.8
+  removed tests/port_reference with the bundled bot; its engine-only tests moved
+  to tests/test_panel28_workflow.py, tests/test_telegram_content.py and
+  tests/test_bot_admin_engine.py, with their database helpers in
+  tests/engine_fixtures.py.
+
+Code of the bundled shipap bot (upstream src/sunrise_bot at cbcea3b) moved into the
+standalone Telegram admin of the core bot (src/shop_bot/standalone/telegram_admin,
+row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
+- render.py: money() from admin_flow.py and the card layout of AdminFlow.show.
+- texts.py: admin words from admin_flow.py and copy.py (admin_brand, the audit
+  reason), emoji from theme.py (ICONS, ADMIN_ICON_ALIASES).
+- host.py: AdminFlow.call and AdminFlow.show over the core's UpdateContext.
+- calendar.py: admin_calendar.py (CalendarState, transition, render_calendar),
+  with the state carried in menu button data instead of a process-memory draft.
+- flow.py: the admin menu, statistics, the period calendar, top referrers and
+  the products list from AdminFlow.execute, statistics and action_capability.
+- content.py: telegram_content() from admin_flow.py (message entities to the
+  shared content nodes).
+- users.py: user search, the user card with its sections, invitees and the
+  message to a user from AdminFlow.users, user_detail, execute and save, with
+  drafts kept in the conversation state instead of process memory.
+- gift.py: the gift of a subscription from AdminFlow.execute (admin_user_gift,
+  admin_gift_product), parse_value("days") and save.
+- moderation.py: device moderation from AdminFlow.execute (admin_user_moderate),
+  prompt and save, and the owner's notice buttons (hw1: and the alert buttons)
+  from adapter.py, leading to the same confirmation.
+- alerts.py: the buttons of the owner's device alerts from adapter.py, as
+  stable callbacks.
+- promos.py: promo codes from promo_admin.py (PromoAdminFlow) and
+  promo_reward/percent from adapter.py.
+- broadcasts.py: broadcasts with a photo or video from AdminFlow.execute
+  (admin_broadcast*), broadcast_detail, upload_media, test_media and
+  media_authorizer, using the bot session's media guard (media_guard.py).
+- utm.py: UTM links from AdminFlow.utm and recording /start utm_* from the
+  message handler of adapter.py.
+
+Row 3.8 moved the parts of the bundled shipap bot that standalone keeps out of
+it, then removed the bundled bot (src/sunrise_bot), its channel gate
+(src/shop_bot/port/membership.py) and src/sunrise_core/support_links.py, which
+only that bot used. The moved parts:
+- src/shop_bot/standalone/safety.py: safety.py (BotSafety, ProductionBotSafety,
+  GuardedSession), the bot session guard; only formatting changed.
+- src/shop_bot/standalone/media_guard.py: media_guard.py (BotMediaGuard), the
+  media guard of that session; only formatting changed.
+- tests/standalone/test_media_guard.py and tests/standalone/test_session_guard.py:
+  their tests from shipap tests/bot (test_media_guard.py and the guard cases of
+  the presentation tests), with the standalone broadcast draft in place of
+  AdminDraft and the photo case on GuardedSession instead of BotApplication.
+- src/vless_shopbot_infrastructure/retention_dry_run.py: _moscow() is
+  moscow_datetime() from dates.py, the date format of the retention report.
+- src/shop_bot/standalone/theme_seed.py: the telegram_theme seed of
+  Runtime._initialize_theme with the fallback emoji of theme.py (ICONS).
+- tests/standalone/telegram_admin/shipap_calendar.py: admin_calendar.py (only the
+  header and formatting changed), the oracle of the calendar port; and
+  test_calendar_cases.py: the cases of shipap tests/bot/test_admin_calendar.py
+  run on the port.
+- src/vless_shopbot_core/texts.py: the texts of a subscription held for deletion
+  from the panel (subscription_held_card, subscription_state_archived,
+  subscription_state_review, retention_pending, retention_in_flight,
+  retention_review, retention_archived) are the wording of copy.py
+  (retention_notice) and of the held card in adapter.py.
+
+Row 3.9 moved the shipap engine rules (upstream src/sunrise_core at cbcea3b) into
+src/vless_shopbot_core under the same module names, unchanged: content.py,
+devices.py, notice_callbacks.py, plural.py, pricing.py, refunds.py,
+telegram_content.py, and missing() of errors.py into errors.py.
