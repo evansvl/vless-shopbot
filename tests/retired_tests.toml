@@ -1884,8 +1884,8 @@ replaced_by = ["tests/core/test_look.py::test_days_left_words"]
 note = "the same hours and words on the core look.days_left"
 
 ["tests/port_reference/test_subscription_remaining.py::test_unknown_remaining_is_not_guessed"]
-reason = "every 3.0.0 subscription has an end date; no screen for a subscription without one"
-cite = "не переносится, 10.16, В9"
+reason = "first assert (no end date, «срок уточняется»): every 3.0.0 subscription has an end date, no screen for one without it. Second assert (a naive timestamp): the helper remaining_days lives in sunrise_bot/dates.py, which goes in commit 8; the core never receives a naive or missing expiry: Subscription.expires_at is a required datetime (vless_shopbot_core/models.py, class Subscription), _Model.__post_init__ refuses a datetime without a time zone (models.py:83-84), and the standalone store fills a missing one from the first segment or now (shop_bot/standalone/store/subscriptions.py:349)"
+cite = "не переносится, 10.16, В9; дизайн 3.8, раздел 7, коммит 8"
 
 # --- tests/port_reference/test_support_faq.py
 ["tests/port_reference/test_support_faq.py::test_bot_displays_database_faq_with_structured_answer_and_action"]
@@ -2032,8 +2032,8 @@ replaced_by = ["tests/core/screens/test_card_devices_r38.py::test_unknown_traffi
 note = "traffic None/negative «недоступен», 0 «0 Б», 1 GiB «1,0 ГиБ» on card and devices; store keeps observed 0 as 0"
 
 ["tests/port_reference/test_v11_bot_features.py::test_v11_bot_unlink_requires_explicit_actual_sender_confirmation_and_never_recreates_account"]
-reason = "the /link and «Объединить аккаунты» bot screens are removed (10.14 item 8 reversed); the engine's Accounts.confirm_telegram_link stays with its tests (tests/standalone/test_account_link_r38.py)"
-cite = "план 10.16, Q6"
+replaced_by = ["tests/test_bot_admin_engine.py::test_unlink_needs_the_linked_sender_and_never_recreates_the_account"]
+note = "plan 10.16, Q6: the /unlink bot screen goes, the engine stays with a test: AccountsFeatures.request_unlink and confirm_unlink, only the linked sender confirms, a repeat is a no-op, the account, its session and its subscription stay, no account is created"
 
 # --- tests/port_reference/test_v6.py
 ["tests/port_reference/test_v6.py::test_admin_catalog_order_visibility_highlight_and_price_without_local_math"]

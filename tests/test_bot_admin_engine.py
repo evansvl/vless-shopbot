@@ -1,9 +1,11 @@
-"""The Telegram admin's engine facade `BotAdmin`: staff roles, broadcasts, campaigns, messages
-and owner-only actions (row 3.8).
+"""The engine facades the Telegram admin and the cabinet use: `BotAdmin` (staff roles,
+broadcasts, campaigns, messages, owner-only actions) and the Telegram unlink of `AccountsFeatures`
+(row 3.8).
 
 Moved from tests/port_reference/test_v11_bot_features.py (ported from shipap
 tests/bot/test_v11_bot_features.py at cbcea3b): these five call `BotAdmin`, `Accounts` and
-`Campaigns` directly and need no old bot. `account_features_context` is the private copy of
+`Campaigns` directly and need no old bot. The unlink test is the old bot's /unlink test without
+its adapter: the engine code stays with a test (plan 10.16, Q6). `account_features_context` is the private copy of
 shipap tests/integration/test_v11_account_features.py::account_features_context on top of
 `engine_fixtures.isolated_database`.
 """
@@ -15,6 +17,7 @@ from datetime import timedelta
 import fakeredis
 import pytest
 from engine_fixtures import SYNTHETIC_DATABASE_URL, SyntheticSettings, isolated_database
+from sqlalchemy import select
 
 from sunrise_core.errors import DomainError
 from sunrise_infrastructure.accounts import Accounts
@@ -254,3 +257,27 @@ def test_v11_bot_ordinary_admin_cannot_invoke_owner_mutations_and_owner_needs_no
     facade.bot_product_save(
         102, "standard", {"name": "Bot edit"}, "Bot configuration edit", confirmed=True
     )
+
+
+def test_unlink_needs_the_linked_sender_and_never_recreates_the_account(account_features_context):
+    """From `test_v11_bot_unlink_requires_explicit_actual_sender_confirmation_and_never_recreates_
+    account`: only the Telegram account that is linked confirms; a repeat is a no-op; the account,
+    its web session and its paid subscription stay, no account is created."""
+    db, _, features, _ = account_features_context
+    proof = features.request_unlink(101, CURRENT, "127.0.0.1")["proof"]
+    for sender, bad in ((TG + 1, proof), (TG, "not-a-proof"), (TG, proof + "x")):
+        with pytest.raises(DomainError) as failure:
+            features.confirm_unlink(sender, bad)
+        assert failure.value.code == "identity_proof_invalid"
+    with db.transaction() as tx:
+        assert tx.get(Account, 101).telegram_id == TG
+        assert len(list(tx.scalars(select(Account)))) == 3
+    features.confirm_unlink(TG, proof)
+    assert features.confirm_unlink(TG, proof)["stage"] == "completed"
+    with db.transaction() as tx:
+        assert tx.get(Account, 101).telegram_id is None
+        assert tx.get(Session, CURRENT) is not None
+        assert tx.get(Subscription, "v11-paid-sub").account_id == 101
+        assert len(list(tx.scalars(select(Account)))) == 3
+    with pytest.raises(DomainError):
+        features.request_unlink(101, CURRENT, "127.0.0.1")  # nothing is linked any more
