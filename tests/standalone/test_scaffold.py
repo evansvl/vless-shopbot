@@ -17,10 +17,10 @@ from shop_bot.standalone import (
     build_backends,
     is_stub,
 )
-from sunrise_infrastructure.db import Database, Setting
 from vless_shopbot_core.errors import TemporaryFailure
 from vless_shopbot_core.models import ShopScope, TgUser
 from vless_shopbot_core.testing.fakes import MemoryPlatform
+from vless_shopbot_infrastructure.db import Database, Setting
 
 from .harness import ACCOUNT_ID_RANGE
 from .races import race, race_sync

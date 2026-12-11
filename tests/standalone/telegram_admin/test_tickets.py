@@ -20,9 +20,9 @@ from shop_bot.standalone.support import (
     messages,
     tickets,
 )
-from sunrise_infrastructure.db import Account, Job
 from vless_shopbot_core.errors import DomainError
 from vless_shopbot_core.texts import _html_problem
+from vless_shopbot_infrastructure.db import Account, Job
 
 from ..races import Overlap, race_sync
 from .drafts import stale_for_second_admin

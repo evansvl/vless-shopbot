@@ -8,8 +8,8 @@ from sqlalchemy import select
 
 from shop_bot.port.configuration import Configuration
 from shop_bot.standalone.outbox import ACCEPTED, KIND
-from sunrise_infrastructure.db import Job
 from vless_shopbot_core.testing.contracts import Sent
+from vless_shopbot_infrastructure.db import Job
 
 if TYPE_CHECKING:
     from ..harness import Shop

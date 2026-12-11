@@ -1,5 +1,9 @@
 """The old bot is gone (row 3.8, commit 8): nothing in src imports or names `sunrise_bot`.
 
+Since row 3.9 no `sunrise_` package is left either: the engine is `vless_shopbot_infrastructure`,
+and `sunrise_infrastructure` keeps only the wrapper of the old retention check command. The
+other `sunrise_` names in src are values stored or configured outside the code (`STORED`).
+
 The core app (`vless_shopbot_core`) serves customers in both modes; the shipap bot code that
 standalone kept lives in `shop_bot.standalone` and says where it came from without the old
 package name.
@@ -8,6 +12,7 @@ package name.
 from __future__ import annotations
 
 import importlib.util
+import re
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
@@ -39,3 +44,38 @@ def test_the_old_bot_and_its_channel_gate_are_not_importable():
     assert not (SRC / "sunrise_bot").exists()
     assert importlib.util.find_spec("sunrise_bot") is None
     assert importlib.util.find_spec("shop_bot.port.membership") is None
+
+
+STORED = {
+    # Remnawave usernames of test-mode panel users, stored in the panel and in the bindings.
+    "sunrise_test_": "panel username prefix of test mode",
+    # Local synthetic databases: the isolated runtime accepts only these, production refuses them.
+    "sunrise_test": "synthetic database name",
+    "sunrise_test_backend": "synthetic database name",
+    "sunrise_test_bot": "synthetic database name",
+    "sunrise_legacy": "database name production refuses",
+    # Roles and databases of the local backup check (backup_verification.py).
+    "sunrise_local": "backup check role",
+    "sunrise_app": "backup check role",
+    "sunrise_backup_check_": "backup check database prefix",
+    "sunrise_backup_role_": "backup check role prefix",
+    # The browser cookie of an OIDC login in progress.
+    "sunrise_telegram_flow": "cookie name",
+}
+"""`sunrise_` values that are data, not code names: renaming them would break stored values."""
+WRAPPER = SRC / "sunrise_infrastructure"
+
+
+def test_no_sunrise_package_is_left_but_the_dry_run_wrapper():
+    found = set()
+    for path in _source_files():
+        if path.is_relative_to(WRAPPER):
+            continue
+        for name in re.findall(r"sunrise_[A-Za-z0-9_]*", path.read_text(encoding="utf-8")):
+            if name not in STORED:
+                found.add(f"{path.relative_to(SRC)}: {name}")
+    assert sorted(found) == []
+    wrapper = sorted(p.name for p in WRAPPER.iterdir() if p.suffix == ".py")
+    assert wrapper == ["__init__.py", "retention_dry_run.py"]
+    for name in ("sunrise_core", "sunrise_worker"):
+        assert importlib.util.find_spec(name) is None

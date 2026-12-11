@@ -24,7 +24,7 @@ from shop_bot.port.context import install
 from shop_bot.port.models import Checkout, CheckoutEvent
 from shop_bot.port.runtime import Runtime
 from shop_bot.port.settings import website_settings
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure.db import (
     Account,
     Job,
     Notification,
@@ -412,7 +412,7 @@ def test_order_and_checkout_commit_together_before_transport(customer_runtime, m
     monkeypatch.setattr(runtime.payments, "create", interrupted)
     with pytest.raises(RuntimeError):
         runtime.commerce.create_order(account["id"], quote["id"], str(uuid4()))
-    from sunrise_infrastructure.db import Order
+    from vless_shopbot_infrastructure.db import Order
 
     with runtime.db.transaction() as session:
         order = session.scalar(select(Order))
@@ -434,7 +434,7 @@ def test_lost_panel_response_recovery_does_not_duplicate_access(
     runtime.payments.fulfill(order["id"])
     remote.lose_response = True
     runtime.commerce.run_jobs()
-    from sunrise_infrastructure.db import now
+    from vless_shopbot_infrastructure.db import now
 
     with runtime.db.transaction() as session:
         job = session.scalar(select(Job).where(Job.kind == "provision"))
@@ -499,7 +499,7 @@ def test_existing_web_pages_use_shared_commerce(customer_runtime):
 def test_ambiguous_notification_claim_is_quarantined_after_restart(customer_runtime):
     from datetime import timedelta
 
-    from sunrise_infrastructure.db import NotificationDelivery, now
+    from vless_shopbot_infrastructure.db import NotificationDelivery, now
 
     runtime = customer_runtime
     account = runtime.commerce.resolve_telegram(101)
@@ -524,7 +524,7 @@ def test_ambiguous_notification_claim_is_quarantined_after_restart(customer_runt
 
 
 def test_panel_mapping_keeps_paid_snapshot_after_tariff_edit(customer_runtime, monkeypatch):
-    from sunrise_infrastructure.db import Product
+    from vless_shopbot_infrastructure.db import Product
 
     runtime = customer_runtime
     checkout(runtime, "cryptobot", monkeypatch)
@@ -550,7 +550,7 @@ def test_preflight_refuses_legacy_commerce_without_changing_source(tmp_path):
 
 
 def test_corrupt_site_field_can_be_repaired_without_losing_other_settings(customer_runtime):
-    from sunrise_infrastructure.db import Setting
+    from vless_shopbot_infrastructure.db import Setting
 
     runtime = customer_runtime
     with runtime.db.transaction() as session:
@@ -565,7 +565,7 @@ async def test_support_summary_reads_shared_subscription(customer_runtime):
     from datetime import timedelta
 
     from shop_bot.bot.support_handlers import get_user_summary
-    from sunrise_infrastructure.db import Subscription, now
+    from vless_shopbot_infrastructure.db import Subscription, now
 
     runtime = customer_runtime
     product_id = plan(runtime)

@@ -10,9 +10,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from sunrise_infrastructure.panel import PanelReview
-from sunrise_infrastructure.panel_v3 import RemnawaveProduction
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.panel import PanelReview
+from vless_shopbot_infrastructure.panel_v3 import RemnawaveProduction
 
 
 class Policy:

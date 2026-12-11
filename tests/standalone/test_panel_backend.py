@@ -10,13 +10,13 @@ from sqlalchemy import select
 
 from shop_bot.port.settings import ApplicationPolicy
 from shop_bot.standalone import StandaloneContext, panel
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import Account, Database, Job, Product, Setting, Subscription
 from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
 from vless_shopbot_core.models import ShopScope
 from vless_shopbot_core.models import Subscription as CoreSubscription
 from vless_shopbot_core.settings import InstallSettings
 from vless_shopbot_core.settings.schema import PanelInstall
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import Account, Database, Job, Product, Setting, Subscription
 
 from .harness import ManualClock
 from .hooks.panel import DevicePanel

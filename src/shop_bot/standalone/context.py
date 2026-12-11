@@ -5,7 +5,7 @@ clock, the `ShopScope` of its single shop and the HTTP transports of the panel a
 providers. `shop_bot.standalone.build_backends` passes it to the `make(ctx)` factory of every
 module; the modules keep it and read what they need at call time.
 
-Ports are async, the storage of `sunrise_infrastructure` is synchronous SQLAlchemy. A port runs
+Ports are async, the storage of `vless_shopbot_infrastructure` is synchronous SQLAlchemy. A port runs
 its database work with `await ctx.run(fn, ...)` in a worker thread, inside `ctx.transaction()`
 there, so the event loop never waits on Postgres and two concurrent calls use two connections.
 """
@@ -28,8 +28,8 @@ if TYPE_CHECKING:
     from redis import Redis
     from sqlalchemy.orm import Session
 
-    from sunrise_infrastructure.db import Database
     from vless_shopbot_core.ports import Clock
+    from vless_shopbot_infrastructure.db import Database
 
 __all__ = ["SystemClock", "StandaloneContext"]
 
@@ -54,7 +54,7 @@ class StandaloneContext:
     """
 
     db: Database
-    """`sunrise_infrastructure.db.Database`: `.engine`, `.sessions` and `.transaction()`."""
+    """`vless_shopbot_infrastructure.db.Database`: `.engine`, `.sessions` and `.transaction()`."""
 
     scope: ShopScope
     """The one shop of the installation: `shop_id` is the `application_instance` id,
@@ -117,7 +117,7 @@ class StandaloneContext:
         Joining lets one module call another module's helper inside its own transaction, so a
         port operation that spans modules stays one atomic write.
         """
-        from sunrise_infrastructure.db import active_transaction
+        from vless_shopbot_infrastructure.db import active_transaction
 
         current = active_transaction.get()
         if current is not None and current[0] is self.db:

@@ -14,7 +14,6 @@ from sqlalchemy import func, select
 from shop_bot.port.models import Checkout
 from shop_bot.standalone.payments import StandalonePayments
 from shop_bot.standalone.referrals import StandaloneReferrals
-from sunrise_infrastructure.db import Account, Ledger, PaymentRefundEvent, ReferralLedger
 from vless_shopbot_core.errors import Conflict, Stale
 from vless_shopbot_core.models import MessageRef, PaymentFact, PaymentRequest
 from vless_shopbot_core.testing.contracts._support import (
@@ -24,6 +23,7 @@ from vless_shopbot_core.testing.contracts._support import (
     new_quote,
     withdraw,
 )
+from vless_shopbot_infrastructure.db import Account, Ledger, PaymentRefundEvent, ReferralLedger
 
 from .races import race
 

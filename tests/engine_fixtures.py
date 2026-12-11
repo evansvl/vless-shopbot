@@ -22,9 +22,9 @@ from sqlalchemy import BigInteger, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.compiler import compiles
 
-from sunrise_infrastructure.commerce import bootstrap
-from sunrise_infrastructure.db import Base, Database
-from sunrise_infrastructure.settings import Settings
+from vless_shopbot_infrastructure.commerce import bootstrap
+from vless_shopbot_infrastructure.db import Base, Database
+from vless_shopbot_infrastructure.settings import Settings
 
 # shipap config/bootstrap.example.json, inlined: our load_bootstrap_seed() default path does not
 # resolve inside this repository and tests must not read files outside tmp_path.

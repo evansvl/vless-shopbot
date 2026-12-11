@@ -11,10 +11,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import PanelObservation
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from vless_shopbot_core.errors import NotFound
 from vless_shopbot_core.models import ShopScope, SubscriptionExtras
+from vless_shopbot_infrastructure.db import PanelObservation
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 from .common import Store
 

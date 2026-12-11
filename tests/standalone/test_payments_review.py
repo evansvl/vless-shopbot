@@ -14,8 +14,6 @@ from shop_bot.port.models import Checkout
 from shop_bot.port.payments import Payments as Transport
 from shop_bot.standalone.jobs import open_records_in
 from shop_bot.standalone.payments import _event
-from sunrise_infrastructure.db import Account, Audit, Order, PromoUse, Segment, Setting
-from sunrise_infrastructure.db import Payment as PaymentRecord
 from vless_shopbot_core.errors import Conflict
 from vless_shopbot_core.models import MessageRef, PaymentFact, PaymentRequest, Promo
 from vless_shopbot_core.testing.contracts._support import (
@@ -25,6 +23,8 @@ from vless_shopbot_core.testing.contracts._support import (
     new_quote,
     open_payment,
 )
+from vless_shopbot_infrastructure.db import Account, Audit, Order, PromoUse, Segment, Setting
+from vless_shopbot_infrastructure.db import Payment as PaymentRecord
 
 from .hooks import payments as hooks
 from .races import race

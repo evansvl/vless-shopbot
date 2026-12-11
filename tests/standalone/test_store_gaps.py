@@ -15,12 +15,12 @@ import pytest
 from sqlalchemy import select
 
 from shop_bot.services import payments as payment_services
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import Account, Product, Segment, Setting
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from vless_shopbot_core.errors import Conflict, DomainError, InvalidInput
 from vless_shopbot_core.models import QuoteRequest, TopupRequest
 from vless_shopbot_core.testing.contracts._support import customer, fact, key, open_payment
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import Account, Product, Segment, Setting
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 from .races import race
 from .test_payments_methods import engine_methods

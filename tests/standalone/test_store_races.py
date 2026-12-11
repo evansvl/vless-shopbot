@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from sqlalchemy import func, select
 
-from sunrise_infrastructure.db import Account, Segment, Setting
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from vless_shopbot_core.errors import Conflict
 from vless_shopbot_core.models import Subscription, TgUser
 from vless_shopbot_core.testing.contracts._support import customer, key, new_tg_id
+from vless_shopbot_infrastructure.db import Account, Segment, Setting
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 from .races import race
 

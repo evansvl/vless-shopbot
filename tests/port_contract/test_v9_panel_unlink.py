@@ -10,7 +10,7 @@ import json
 import httpx
 import pytest
 
-from sunrise_infrastructure.panel import PanelUnavailable, RemnawaveTest
+from vless_shopbot_infrastructure.panel import PanelUnavailable, RemnawaveTest
 
 UUID = "10000000-0000-4000-8000-000000000001"
 SYNTHETIC = "synthetic-credential-placeholder"

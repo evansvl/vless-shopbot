@@ -7,8 +7,8 @@ httpx.MockTransport. Adapted: only the docstring.
 import httpx
 import pytest
 
-from sunrise_infrastructure.panel import PanelReview, PanelUnavailable, RemnawaveTest
-from sunrise_infrastructure.panel_v3 import RemnawaveV3
+from vless_shopbot_infrastructure.panel import PanelReview, PanelUnavailable, RemnawaveTest
+from vless_shopbot_infrastructure.panel_v3 import RemnawaveV3
 
 TG = "70000000000000001"
 UUID = "30000000-0000-4000-8000-000000000001"

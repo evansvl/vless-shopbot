@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from shop_bot.core.config import get_settings
-from sunrise_infrastructure.broadcast_media_registry import configured_media_store
+from vless_shopbot_infrastructure.broadcast_media_registry import configured_media_store
 
 
 def test_the_media_root_is_inside_the_configured_data_directory(running_installation):

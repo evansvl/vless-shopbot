@@ -25,8 +25,8 @@ from shop_bot.standalone.telegram_admin.promos import (
     rub,
 )
 from shop_bot.standalone.telegram_admin.render import money
-from sunrise_infrastructure.db import Account, Product
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.db import Account, Product
 
 from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, SECOND, Admin, message, press
@@ -77,7 +77,7 @@ def promos(admin):
 def owner_account(admin):
     from sqlalchemy import select
 
-    from sunrise_infrastructure.db import Account
+    from vless_shopbot_infrastructure.db import Account
 
     with admin.runtime.db.transaction() as session:
         return session.scalar(select(Account.id).where(Account.telegram_id == OWNER))
@@ -326,7 +326,7 @@ async def test_two_creates_of_one_code_overlapping_in_postgres_make_one_promo(ad
 
     «a» holds inside its transaction after writing (at the audit), «b» waits on the promo
     write lock in Postgres (`Overlap`)."""
-    from sunrise_infrastructure.admin import Admin as Backend
+    from vless_shopbot_infrastructure.admin import Admin as Backend
 
     from ..races import Overlap, race_sync
 

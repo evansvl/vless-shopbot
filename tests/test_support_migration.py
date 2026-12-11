@@ -13,12 +13,12 @@ from sqlalchemy import inspect, text
 from standalone.harness import ManualClock
 from test_upgrade_v300 import assert_preserved, restored, state  # noqa: F401
 
-import sunrise_infrastructure.migrations as migrations
+import vless_shopbot_infrastructure.migrations as migrations
 from shop_bot.standalone import StandaloneContext
 from shop_bot.standalone.support import StandaloneSupportDesk, SupportInbox
-from sunrise_infrastructure.db import Database
-from sunrise_infrastructure.migrations import upgrade
 from vless_shopbot_core.models import ShopScope
+from vless_shopbot_infrastructure.db import Database
+from vless_shopbot_infrastructure.migrations import upgrade
 
 TABLES = {"v5_support_counters", "v5_support_tickets", "v5_support_messages"}
 

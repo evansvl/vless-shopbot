@@ -22,16 +22,16 @@ from sqlalchemy.exc import OperationalError
 
 from shop_bot.standalone.compose import compose
 from shop_bot.standalone.store.customers import StandaloneCustomers
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.bot import default_screens, start
+from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_infrastructure.db import (
     Account,
     LegalConsent,
     Product,
     Setting,
     take_subscription_seq,
 )
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from vless_shopbot_core.bot import default_screens, start
-from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 DATE = 1791384304
 _ids = count(10_000)

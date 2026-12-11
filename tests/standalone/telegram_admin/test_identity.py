@@ -20,7 +20,7 @@ from hypothesis import strategies as st
 from sqlalchemy import func, select
 
 from shop_bot.standalone.compose import FLAG_ENV, application_for
-from sunrise_infrastructure.db import Audit, Job
+from vless_shopbot_infrastructure.db import Audit, Job
 
 from ..installation import CONTROLLER_TOKEN
 

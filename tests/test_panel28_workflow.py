@@ -27,14 +27,22 @@ import pytest
 from engine_fixtures import SYNTHETIC_DATABASE_URL, SyntheticSettings, isolated_database
 from sqlalchemy import select
 
-from sunrise_infrastructure.accounts import Accounts
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.customer_operations import CustomerOperations
-from sunrise_infrastructure.db import Account, Device, DeviceUnlink, Job, Setting, Subscription, now
-from sunrise_infrastructure.panel import RemnawaveTest
-from sunrise_infrastructure.panel_events import PanelEvents
-from sunrise_infrastructure.provisioning import Provisioning
-from sunrise_infrastructure.security import RateGuard
+from vless_shopbot_infrastructure.accounts import Accounts
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.customer_operations import CustomerOperations
+from vless_shopbot_infrastructure.db import (
+    Account,
+    Device,
+    DeviceUnlink,
+    Job,
+    Setting,
+    Subscription,
+    now,
+)
+from vless_shopbot_infrastructure.panel import RemnawaveTest
+from vless_shopbot_infrastructure.panel_events import PanelEvents
+from vless_shopbot_infrastructure.provisioning import Provisioning
+from vless_shopbot_infrastructure.security import RateGuard
 
 TG = "70000000000000001"
 NODE = "20000000-0000-4000-8000-000000000003"

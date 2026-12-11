@@ -19,13 +19,13 @@ import pytest
 from engine_fixtures import SYNTHETIC_DATABASE_URL, SyntheticSettings, isolated_database
 from sqlalchemy import select
 
-from sunrise_infrastructure.accounts import Accounts
-from sunrise_infrastructure.admin import Admin
-from sunrise_infrastructure.bot_admin import BotAdmin
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import Account, Session, Subscription, now
-from sunrise_infrastructure.security import RateGuard, digest
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.accounts import Accounts
+from vless_shopbot_infrastructure.admin import Admin
+from vless_shopbot_infrastructure.bot_admin import BotAdmin
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import Account, Session, Subscription, now
+from vless_shopbot_infrastructure.security import RateGuard, digest
 
 CURRENT, OTHER, FOREIGN = (digest(value) for value in ("current-v11", "other-v11", "foreign-v11"))
 TG, OWNER_TG = 70000000000000002, 70000000000000003
@@ -34,7 +34,7 @@ TG, OWNER_TG = 70000000000000002, 70000000000000003
 @pytest.fixture
 def account_features_context(tmp_path):
     """Private copy of shipap tests/integration/test_v11_account_features.py::account_features_context."""
-    from sunrise_infrastructure.account_features import AccountsFeatures
+    from vless_shopbot_infrastructure.account_features import AccountsFeatures
 
     with isolated_database(tmp_path) as db:
         config = SyntheticSettings(
@@ -111,7 +111,7 @@ def account_features_context(tmp_path):
 def test_v11_bot_broadcast_delegates_to_common_consent_and_durable_delivery(
     account_features_context,
 ):
-    from sunrise_infrastructure.db import Job
+    from vless_shopbot_infrastructure.db import Job
 
     db, accounts, _, _ = account_features_context
     accounts.settings.admin_email_allowlist.append("old@account.test")
@@ -140,11 +140,11 @@ def test_v11_bot_dangerous_change_does_not_depend_on_web_totp_freshness(
 ):
     import pyotp
 
-    from sunrise_infrastructure.db import AdminAuthenticator, Product
+    from vless_shopbot_infrastructure.db import AdminAuthenticator, Product
 
     db, accounts, _, _ = account_features_context
     moment = now()
-    monkeypatch.setattr("sunrise_infrastructure.admin_mfa.now", lambda: moment)
+    monkeypatch.setattr("vless_shopbot_infrastructure.admin_mfa.now", lambda: moment)
     seed = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
     accounts.settings.admin_totp_secrets = {"owner@account.test": seed}
     accounts.admin_mfa.verify(102, FOREIGN, pyotp.TOTP(seed).at(moment), "127.0.0.1")
@@ -175,7 +175,7 @@ def test_v11_bot_dangerous_change_does_not_depend_on_web_totp_freshness(
 def test_v11_bot_campaign_uses_real_web_visits_without_changing_telegram_first_touch(
     account_features_context,
 ):
-    from sunrise_infrastructure.campaigns import Campaigns
+    from vless_shopbot_infrastructure.campaigns import Campaigns
 
     db, accounts, _, _ = account_features_context
     accounts.settings.admin_email_allowlist.append("old@account.test")
@@ -207,7 +207,7 @@ def test_v11_bot_campaign_uses_real_web_visits_without_changing_telegram_first_t
 def test_v11_bot_message_allows_admin_but_gift_and_backups_remain_owner_only(
     account_features_context,
 ):
-    from sunrise_infrastructure.db import Notification
+    from vless_shopbot_infrastructure.db import Notification
 
     db, accounts, _, _ = account_features_context
     accounts.settings.admin_email_allowlist.append("old@account.test")

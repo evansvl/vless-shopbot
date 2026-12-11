@@ -10,9 +10,9 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import event
 
-from sunrise_infrastructure import panel_entitlements
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure import panel_entitlements
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import (
     Account,
     Base,
     Database,

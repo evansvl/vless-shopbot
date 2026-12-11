@@ -220,7 +220,7 @@ async def test_controller_uses_the_core_app_with_the_flag(running_installation, 
     from aiogram.client.session.aiohttp import AiohttpSession
     from sqlalchemy import select
 
-    from sunrise_infrastructure.db import Account
+    from vless_shopbot_infrastructure.db import Account
 
     monkeypatch.setenv(FLAG_ENV, "1")
     sent = []
@@ -499,8 +499,8 @@ async def test_the_guard_checks_the_channel_the_settings_name_now(standalone_har
 def test_the_admin_list_is_read_live_with_its_env_override(running_installation, monkeypatch):
     """`IsAdmin`-style reads and `authorize_admin` see an env override and a removal at once."""
     from shop_bot.db.settings import update_setting
-    from sunrise_infrastructure.db import Account
-    from sunrise_infrastructure.staff_permissions import telegram_admin_ids
+    from vless_shopbot_infrastructure.db import Account
+    from vless_shopbot_infrastructure.staff_permissions import telegram_admin_ids
 
     runtime = running_installation
     with runtime.db.transaction() as session:
@@ -547,7 +547,7 @@ def _device_alert(runtime, owner_tg=101, username="<b>x</b> & <a>", event=None):
     """An `owner_device_unlink` job as `DeviceModeration` queues it, for the owner `owner_tg`."""
     from uuid import uuid4
 
-    from sunrise_infrastructure.db import Account, Job, now
+    from vless_shopbot_infrastructure.db import Account, Job, now
 
     with runtime.db.transaction() as session:
         if session.query(Account).filter_by(telegram_id=owner_tg).one_or_none() is None:
@@ -584,7 +584,7 @@ def _device_alert(runtime, owner_tg=101, username="<b>x</b> & <a>", event=None):
 
 
 def _job_state(runtime, job_id):
-    from sunrise_infrastructure.db import Job
+    from vless_shopbot_infrastructure.db import Job
 
     with runtime.db.transaction() as session:
         return session.get(Job, job_id).state
@@ -820,7 +820,7 @@ def test_the_admin_list_reads_the_env_file_like_the_owner(
     running_installation, monkeypatch, tmp_path
 ):
     """Review of 9223f0c: one env source, `.env` included, as `get_setting` reads it."""
-    from sunrise_infrastructure.staff_permissions import telegram_admin_ids
+    from vless_shopbot_infrastructure.staff_permissions import telegram_admin_ids
 
     monkeypatch.delenv("ADMIN_TELEGRAM_ID", raising=False)
     monkeypatch.chdir(tmp_path)
@@ -908,7 +908,7 @@ async def test_a_slow_telegram_round_leaves_nothing_sending_and_alerts_still_go(
     from shop_bot.standalone.settings import make as settings_make
     from shop_bot.standalone.telegram_admin import alerts as alerts_module
     from shop_bot.standalone.telegram_admin.alerts import DeviceAlerts
-    from sunrise_infrastructure.db import Job
+    from vless_shopbot_infrastructure.db import Job
 
     from .installation import SendClock
 

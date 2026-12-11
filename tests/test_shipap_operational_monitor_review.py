@@ -12,9 +12,9 @@ from test_shipap_background_jobs import ACCOUNT
 from test_shipap_operational_monitor import add_delivery, alerts, at, checkout, review_job
 
 from shop_bot.port.models import Checkout, CheckoutEvent
-from sunrise_infrastructure.admin import Admin
-from sunrise_infrastructure.db import Audit, Setting, now
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.admin import Admin
+from vless_shopbot_infrastructure.db import Audit, Setting, now
 
 jobs, monitor = base.jobs, base.monitor  # the shared SQLite fixtures
 
@@ -92,7 +92,7 @@ def test_checkout_acknowledgement_rejects_a_stale_token_and_a_stuck_payment(moni
     stuck = checkout_row(monitor, "stuck")
     assert stuck["can_acknowledge"] is False and stuck["ack_token"] is None
     with monitor.db.transaction() as session:
-        from sunrise_infrastructure.operational_monitor import checkout_review_token
+        from vless_shopbot_infrastructure.operational_monitor import checkout_review_token
 
         stuck_token = checkout_review_token(session.get(Checkout, "stuck"))
     with pytest.raises(DomainError):

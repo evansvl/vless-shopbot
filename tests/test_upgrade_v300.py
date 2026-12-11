@@ -15,7 +15,7 @@ from helpers import migration_head
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-from sunrise_infrastructure.migrations import upgrade
+from vless_shopbot_infrastructure.migrations import upgrade
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "fca70ae"
 MANIFEST = json.loads((FIXTURE / "manifest.json").read_text(encoding="utf-8"))
@@ -292,7 +292,7 @@ def test_settings_and_subscription_are_readable_after_upgrade(restored, monkeypa
     from shop_bot.port.configuration import Configuration
     from shop_bot.port.context import install
     from shop_bot.port.settings import website_settings
-    from sunrise_infrastructure.db import Database
+    from vless_shopbot_infrastructure.db import Database
 
     upgrade(restored)
     db = Database(restored.url)

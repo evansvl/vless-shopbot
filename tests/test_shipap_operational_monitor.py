@@ -21,8 +21,8 @@ from sqlalchemy import func, select
 from test_shipap_background_jobs import ACCOUNT, TELEGRAM
 
 from shop_bot.port.models import Checkout, CheckoutEvent
-from sunrise_infrastructure import operational_monitor
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure import operational_monitor
+from vless_shopbot_infrastructure.db import (
     Audit,
     Job,
     Notification,
@@ -31,8 +31,8 @@ from sunrise_infrastructure.db import (
     Setting,
     now,
 )
-from sunrise_infrastructure.notifications import NotificationService
-from sunrise_infrastructure.operational_monitor import OperationalMonitor
+from vless_shopbot_infrastructure.notifications import NotificationService
+from vless_shopbot_infrastructure.operational_monitor import OperationalMonitor
 
 jobs = background.jobs  # the shared SQLite fixture
 
@@ -368,7 +368,7 @@ def test_runtime_work_runs_the_operations_signal_with_error_isolation(monkeypatc
     import shop_bot.port.runtime as runtime_module
     from shop_bot.port.lifecycle import Lifecycle
     from shop_bot.port.runtime import Runtime
-    from sunrise_infrastructure import (
+    from vless_shopbot_infrastructure import (
         broadcasts,
         panel_contacts,
         scheduler,

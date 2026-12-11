@@ -15,7 +15,7 @@ from test_web import app, login, token  # noqa: F401  (the Flask app fixture)
 from shop_bot.standalone import StandaloneContext, outbox, support
 from shop_bot.standalone.support import SupportInbox
 from shop_bot.web.routes import support as routes
-from sunrise_infrastructure.db import Database, Setting
+from vless_shopbot_infrastructure.db import Database, Setting
 
 from .harness import ManualClock
 from .test_outbox_delivery import TOKEN

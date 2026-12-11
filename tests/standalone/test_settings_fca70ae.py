@@ -23,10 +23,10 @@ from sqlalchemy.engine import URL
 
 from shop_bot.standalone import StandaloneContext
 from shop_bot.standalone import settings as standalone
-from sunrise_infrastructure.db import Database
-from sunrise_infrastructure.migrations import upgrade
 from vless_shopbot_core.models import ShopScope
 from vless_shopbot_core.texts import html_escape
+from vless_shopbot_infrastructure.db import Database
+from vless_shopbot_infrastructure.migrations import upgrade
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fca70ae"
 BOT_CODE = "site:install.telegram.bot_code"

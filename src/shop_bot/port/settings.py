@@ -10,10 +10,10 @@ from sqlalchemy.engine import make_url
 from shop_bot.core.config import get_settings
 from shop_bot.db.settings import get_setting
 from shop_bot.port.stores import StoreSettings
-from sunrise_infrastructure.settings import PRODUCTION_CAPABILITIES
-from sunrise_infrastructure.settings import Settings as CustomerSettings
 from vless_shopbot_core.errors import DomainError
 from vless_shopbot_core.settings.validators import admin_id_items, tme_channel
+from vless_shopbot_infrastructure.settings import PRODUCTION_CAPABILITIES
+from vless_shopbot_infrastructure.settings import Settings as CustomerSettings
 
 
 class RuntimeSettings(CustomerSettings):

@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Account, Audit, Product
+from vless_shopbot_infrastructure.db import Account, Audit, Product
 
 from .test_identity import OWNER, Admin, message, press
 

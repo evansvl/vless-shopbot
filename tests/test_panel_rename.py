@@ -50,12 +50,12 @@ from shop_bot.standalone.panel import (
     rename_record_id,
     rename_service,
 )
-from sunrise_infrastructure.db import Account, Database, Job, Setting, Subscription
-from sunrise_infrastructure.migrations import upgrade
-from sunrise_infrastructure.panel_v3 import production_binding_key
 from vless_shopbot_core.errors import DomainError
 from vless_shopbot_core.models import ShopScope
 from vless_shopbot_core.testing.contracts._support import customer, key
+from vless_shopbot_infrastructure.db import Account, Database, Job, Setting, Subscription
+from vless_shopbot_infrastructure.migrations import upgrade
+from vless_shopbot_infrastructure.panel_v3 import production_binding_key
 
 PANEL = "https://panel.example"
 SUBSCRIPTIONS = "sub.vpn.example"
@@ -64,7 +64,7 @@ INSTANCE = "example-instance"
 ENABLED = {RENAME_ENV: "true"}
 MIGRATION = (
     Path(__file__).resolve().parents[1]
-    / "src/sunrise_infrastructure/migrations/versions/0027_panel_names.py"
+    / "src/vless_shopbot_infrastructure/migrations/versions/0027_panel_names.py"
 )
 
 

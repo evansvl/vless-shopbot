@@ -8,14 +8,14 @@ import pytest
 from sqlalchemy import select
 
 from shop_bot.standalone import StandaloneContext, jobs
-from sunrise_infrastructure.admin import Admin
-from sunrise_infrastructure.db import Account, Audit, Database, Job, Notification
-from sunrise_infrastructure.operational_monitor import OperationalMonitor
-from sunrise_infrastructure.operations_queue import StandaloneOperationsQueue
 from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
 from vless_shopbot_core.models import JobRequest, OwnerEvent, PaymentFact, ShopScope
 from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.operations import OperationFilter, Resolution
+from vless_shopbot_infrastructure.admin import Admin
+from vless_shopbot_infrastructure.db import Account, Audit, Database, Job, Notification
+from vless_shopbot_infrastructure.operational_monitor import OperationalMonitor
+from vless_shopbot_infrastructure.operations_queue import StandaloneOperationsQueue
 
 from .harness import ManualClock
 from .races import race

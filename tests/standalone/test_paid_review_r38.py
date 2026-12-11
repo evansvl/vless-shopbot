@@ -22,7 +22,6 @@ from shop_bot.integrations.payments.common import PaymentEvent
 from shop_bot.port.models import Checkout
 from shop_bot.standalone.balance import pending_topups_in
 from shop_bot.standalone.payments import StandalonePayments
-from sunrise_infrastructure.db import Account, Job, Order
 from vless_shopbot_core.errors import Conflict
 from vless_shopbot_core.models import MessageRef, TopupRequest
 from vless_shopbot_core.render import payment_link
@@ -33,6 +32,7 @@ from vless_shopbot_core.testing.contracts._support import (
     new_quote,
     open_payment,
 )
+from vless_shopbot_infrastructure.db import Account, Job, Order
 
 NOTICE = MessageRef(chat_id=1, message_id=1)
 REVIEWS = ("review", "locked")

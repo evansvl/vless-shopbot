@@ -1,6 +1,6 @@
 """Standalone `Payments` and `MerchantGateway` (plan 3.3, row 2.3; spec 4.5).
 
-The ports drive the commerce engine of `sunrise_infrastructure`, the storage of the running bot:
+The ports drive the commerce engine of `vless_shopbot_infrastructure`, the storage of the running bot:
 
 - a payment is an engine order (`v5_orders`) with its provider checkout (`shop_checkouts`); the
   order id is the payment id and the stars `invoice_payload`. `quote_id` is a `v5_quotes` row of
@@ -69,12 +69,6 @@ from shop_bot.port.configuration import Configuration
 from shop_bot.port.models import Checkout, CheckoutEvent
 from shop_bot.port.payments import PAID, release_reserve_in
 from shop_bot.port.payments import Payments as Transport
-from sunrise_infrastructure.billing import Billing
-from sunrise_infrastructure.commerce import Commerce as Engine
-from sunrise_infrastructure.commerce import validate_payment_methods
-from sunrise_infrastructure.db import Account, Audit, Job, Order, PromoUse, Quote, Setting
-from sunrise_infrastructure.db import Payment as PaymentRecord
-from sunrise_infrastructure.db import uid as _uid
 from vless_shopbot_core.consent import NO_DOCUMENTS
 from vless_shopbot_core.errors import (
     Conflict,
@@ -106,6 +100,12 @@ from vless_shopbot_core.money.balance import stars_for_kop
 from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.money.stars import INVOICE_CLAIM_TTL, check_invoice_stars
 from vless_shopbot_core.operations import OperationRecord
+from vless_shopbot_infrastructure.billing import Billing
+from vless_shopbot_infrastructure.commerce import Commerce as Engine
+from vless_shopbot_infrastructure.commerce import validate_payment_methods
+from vless_shopbot_infrastructure.db import Account, Audit, Job, Order, PromoUse, Quote, Setting
+from vless_shopbot_infrastructure.db import Payment as PaymentRecord
+from vless_shopbot_infrastructure.db import uid as _uid
 
 from .context import StandaloneContext
 from .store.common import on_the_shop_clock

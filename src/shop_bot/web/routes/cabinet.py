@@ -15,10 +15,10 @@ from shop_bot.core.exceptions import ServiceError
 from shop_bot.db.settings import get_setting
 from shop_bot.port.context import current
 from shop_bot.port.models import Checkout
-from sunrise_infrastructure.db import Order, Payment, Quote
-from sunrise_infrastructure.legal import render_legal_html
-from sunrise_infrastructure.telegram_auth import TelegramAuth
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.db import Order, Payment, Quote
+from vless_shopbot_infrastructure.legal import render_legal_html
+from vless_shopbot_infrastructure.telegram_auth import TelegramAuth
 
 log = logging.getLogger(__name__)
 COOKIE_NAME = "cabinet_session"

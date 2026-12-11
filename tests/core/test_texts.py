@@ -562,7 +562,7 @@ def test_old_setting_keys_point_to_catalog_keys():
 def test_faq_topics_match_todays_help_center():
     from types import SimpleNamespace
 
-    from sunrise_infrastructure.service_content import help_center
+    from vless_shopbot_infrastructure.service_content import help_center
 
     plain = {item["id"]: item for item in help_center(SimpleNamespace(), {})["faq"]}
     periods = [{"months": 3, "discount_percent": 10}, {"months": 6, "discount_percent": 15}]

@@ -76,7 +76,7 @@ def migration_head():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
-    import sunrise_infrastructure.migrations as migrations
+    import vless_shopbot_infrastructure.migrations as migrations
 
     config = Config()
     config.set_main_option("script_location", str(Path(migrations.__file__).resolve().parent))

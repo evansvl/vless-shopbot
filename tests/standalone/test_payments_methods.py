@@ -15,10 +15,10 @@ from shop_bot.port.commerce import Commerce as PortCommerce
 from shop_bot.port.models import Checkout
 from shop_bot.port.settings import ApplicationPolicy
 from shop_bot.standalone.store import COMMERCE_KEY
-from sunrise_infrastructure.db import Setting
 from vless_shopbot_core.errors import Stale
 from vless_shopbot_core.models import MessageRef, PaymentRequest
 from vless_shopbot_core.testing.contracts._support import customer, key, new_quote
+from vless_shopbot_infrastructure.db import Setting
 
 NOTICE = MessageRef(chat_id=1, message_id=1)
 

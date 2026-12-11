@@ -12,12 +12,12 @@ from shop_bot.standalone import StandaloneContext, store
 from shop_bot.standalone.jobs import stored_record
 from shop_bot.standalone.store import COMMERCE_KEY, StoreNotConfigured
 from shop_bot.standalone.store.storefront import NO_DOCUMENTS
-from sunrise_infrastructure.db import Account, Block, Database, Job, Setting
 from vless_shopbot_core.consent import needs_consent
 from vless_shopbot_core.errors import Forbidden, NotFound, Stale
 from vless_shopbot_core.models import QuoteRequest, ShopScope, TgUser
 from vless_shopbot_core.money.balance import stars_for_kop
 from vless_shopbot_core.testing.contracts._support import customer, first_option, key
+from vless_shopbot_infrastructure.db import Account, Block, Database, Job, Setting
 
 from .hooks.store import LEGAL
 

@@ -14,20 +14,6 @@ from sqlalchemy import func, select
 from shop_bot.standalone.payments import StandalonePayments
 from shop_bot.standalone.payout_crypto import payout_cipher
 from shop_bot.standalone.referrals import StandaloneReferrals
-from sunrise_infrastructure.accounts import Accounts
-from sunrise_infrastructure.db import (
-    Account,
-    Audit,
-    Ledger,
-    MergeProof,
-    PaymentRefundEvent,
-    PayoutDetail,
-    ReferralLedger,
-    WithdrawalRequest,
-    now,
-)
-from sunrise_infrastructure.referrals import earned_total
-from sunrise_infrastructure.security import digest
 from vless_shopbot_core.errors import Conflict
 from vless_shopbot_core.models import MessageRef
 from vless_shopbot_core.testing.contracts._support import (
@@ -38,6 +24,20 @@ from vless_shopbot_core.testing.contracts._support import (
     open_payment,
     withdraw,
 )
+from vless_shopbot_infrastructure.accounts import Accounts
+from vless_shopbot_infrastructure.db import (
+    Account,
+    Audit,
+    Ledger,
+    MergeProof,
+    PaymentRefundEvent,
+    PayoutDetail,
+    ReferralLedger,
+    WithdrawalRequest,
+    now,
+)
+from vless_shopbot_infrastructure.referrals import earned_total
+from vless_shopbot_infrastructure.security import digest
 
 CARD = "4111 1111 1111 1111"
 NOTICE = MessageRef(chat_id=1, message_id=1)

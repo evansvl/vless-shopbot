@@ -17,10 +17,10 @@ from PIL import Image
 from sqlalchemy import func, select
 
 from shop_bot.standalone.media_guard import BotMediaGuard
-from sunrise_infrastructure import broadcast_media_registry
-from sunrise_infrastructure.broadcast_media import BroadcastMediaStore
-from sunrise_infrastructure.db import Account, Job
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure import broadcast_media_registry
+from vless_shopbot_infrastructure.broadcast_media import BroadcastMediaStore
+from vless_shopbot_infrastructure.db import Account, Job
 
 from .drafts import refused_after_losing, snapshot, stale_for_second_admin
 from .test_identity import OWNER, SECOND, Admin, message, press
@@ -286,8 +286,8 @@ async def test_a_caption_too_long_for_a_media_message_is_never_downloaded(admin)
 
 async def test_an_admin_without_broadcasts_write_cannot_start_a_broadcast(admin, monkeypatch):
     """A role without `broadcasts_write`: the bot shows «недоступно», the server refuses."""
-    from sunrise_infrastructure import staff_permissions
-    from sunrise_infrastructure.broadcasts import BroadcastService
+    from vless_shopbot_infrastructure import staff_permissions
+    from vless_shopbot_infrastructure.broadcasts import BroadcastService
 
     await compose(admin, SECOND)
     await admin.feed(message("Новость", SECOND))
@@ -324,7 +324,7 @@ async def test_two_saves_of_one_draft_at_the_same_moment_are_one_broadcast(admin
     lock of `require_in` serializes them), then returns the broadcast of «a»."""
     import asyncio
 
-    from sunrise_infrastructure.broadcasts import BroadcastService
+    from vless_shopbot_infrastructure.broadcasts import BroadcastService
 
     from ..races import Overlap, race_sync
 
@@ -354,7 +354,7 @@ async def test_one_key_used_by_two_admins_at_once_is_a_conflict_not_a_crash(admi
     Postgres (`Overlap`), then gets the identity conflict instead of an IntegrityError."""
     import asyncio
 
-    from sunrise_infrastructure.broadcasts import BroadcastService
+    from vless_shopbot_infrastructure.broadcasts import BroadcastService
 
     from ..races import Overlap, race_sync
 

@@ -11,7 +11,7 @@ import test_shipap_operational_monitor as base
 from sqlalchemy import select
 from test_shipap_operational_monitor import add_delivery, alerts, at, checkout, review_job
 
-from sunrise_infrastructure.db import Notification, NotificationDelivery, Setting, now
+from vless_shopbot_infrastructure.db import Notification, NotificationDelivery, Setting, now
 
 jobs, monitor = base.jobs, base.monitor  # the shared SQLite fixtures
 ALERT_BASELINE_KEY = "operational-alert-baseline"

@@ -1,4 +1,4 @@
-"""Device rules of spec 3.3 in the engine (`sunrise_infrastructure.device_pricing`).
+"""Device rules of spec 3.3 in the engine (`vless_shopbot_infrastructure.device_pricing`).
 
 Pure functions: the devices a purchase or renewal may ask for, the devices a tariff change
 keeps, the price of devices for the rest of a running term and the price of a paid segment with
@@ -13,7 +13,8 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from sunrise_infrastructure.device_pricing import (
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.device_pricing import (
     DEVICE_LIMIT,
     carried_devices,
     catalog_basis,
@@ -26,7 +27,6 @@ from sunrise_infrastructure.device_pricing import (
     tier_change,
     valued_basis,
 )
-from vless_shopbot_core.errors import DomainError
 
 DAY = 86400
 T0 = datetime(2026, 12, 1, tzinfo=UTC)

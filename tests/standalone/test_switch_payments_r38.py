@@ -30,7 +30,7 @@ from shop_bot.integrations.payments import PROVIDERS
 from shop_bot.integrations.payments.common import Invoice
 from shop_bot.port.models import Checkout, CheckoutEvent
 from shop_bot.standalone.compose import FLAG_ENV
-from sunrise_infrastructure.db import Job, Order, Payment, Setting, Subscription, now
+from vless_shopbot_infrastructure.db import Job, Order, Payment, Setting, Subscription, now
 
 from .installation import no_network
 
@@ -702,7 +702,7 @@ def _commerce(calls, name):
 
 
 def test_a_reload_between_ticks_is_used_by_the_next_tick(monkeypatch):
-    from sunrise_infrastructure import broadcasts, scheduler
+    from vless_shopbot_infrastructure import broadcasts, scheduler
 
     class Quiet:
         def __init__(self, *args):
@@ -741,7 +741,7 @@ def test_a_tick_without_commerce_does_nothing():
 
 
 def test_work_runs_exactly_the_groups_of_the_table(monkeypatch):
-    from sunrise_infrastructure import broadcasts, scheduler
+    from vless_shopbot_infrastructure import broadcasts, scheduler
 
     class Quiet:
         def __init__(self, *args):
@@ -759,7 +759,7 @@ def test_work_runs_exactly_the_groups_of_the_table(monkeypatch):
 async def test_work_uses_a_reload_on_its_next_round(monkeypatch):
     """`work()` itself, not only `tick` (review of 7f730a9, F2): after `Runtime.reload` swaps
     Commerce and Payments under the write lock, every later round of every group uses them."""
-    from sunrise_infrastructure import broadcasts, scheduler
+    from vless_shopbot_infrastructure import broadcasts, scheduler
 
     class Quiet:
         def __init__(self, *args):

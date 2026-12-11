@@ -14,8 +14,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from sunrise_infrastructure.db import now
-from sunrise_infrastructure.panel import PanelReview, PanelUnavailable
+from vless_shopbot_infrastructure.db import now
+from vless_shopbot_infrastructure.panel import PanelReview, PanelUnavailable
 
 SQUAD = "20000000-0000-4000-8000-000000000002"
 TG = "70000000000000001"
@@ -69,7 +69,7 @@ def user(**overrides):
 
 
 def provider(handler, binding=None, **overrides):
-    module = importlib.import_module("sunrise_infrastructure.panel_v3")
+    module = importlib.import_module("vless_shopbot_infrastructure.panel_v3")
     panel = module.RemnawaveV3(
         **(
             dict(
@@ -398,7 +398,7 @@ def test_connect_failure_before_creation_is_the_only_safe_fresh_retry():
 
 
 def test_configured_numeric_contract_uses_separate_adapter_without_v2_uuid_lists():
-    from sunrise_infrastructure.panel import configured_panel
+    from vless_shopbot_infrastructure.panel import configured_panel
 
     config = SimpleNamespace(
         panel_test_authorized=True,

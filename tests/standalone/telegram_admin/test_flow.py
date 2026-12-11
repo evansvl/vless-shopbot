@@ -12,8 +12,8 @@ import pytest
 from aiogram.methods import AnswerCallbackQuery
 
 from shop_bot.standalone.telegram_admin import flow
-from sunrise_infrastructure.db import Product
 from vless_shopbot_core.texts import _html_problem
+from vless_shopbot_infrastructure.db import Product
 
 from .test_identity import OWNER, SECOND, Admin, message, press
 

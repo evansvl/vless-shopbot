@@ -1,6 +1,6 @@
 """Общая русская инструкция и FAQ для обоих интерфейсов."""
 
-from sunrise_infrastructure.instance_config import configured_instance
+from vless_shopbot_infrastructure.instance_config import configured_instance
 
 CONNECTION_NOTICE = (
     "Можно делиться подпиской с друзьями и семьёй. Не передавайте её людям, "

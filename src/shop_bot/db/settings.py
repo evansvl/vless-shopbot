@@ -75,7 +75,7 @@ def delete_setting(key):
     from shop_bot.port.context import current
 
     if runtime := current():
-        from sunrise_infrastructure.db import Setting
+        from vless_shopbot_infrastructure.db import Setting
 
         with runtime.db.transaction() as session:
             row = session.get(Setting, "site:" + key)

@@ -23,10 +23,10 @@ from shop_bot.port.models import Checkout
 from shop_bot.standalone import balance as balance_module
 from shop_bot.standalone.balance import StandaloneBalance
 from shop_bot.standalone.payments import StandalonePayments
-from sunrise_infrastructure.db import Account, BalanceLedger, Order, PaymentRefundEvent
 from vless_shopbot_core.errors import InsufficientFunds, Stale
 from vless_shopbot_core.models import MessageRef, TopupRequest
 from vless_shopbot_core.testing.contracts._support import customer, fact, key, new_quote
+from vless_shopbot_infrastructure.db import Account, BalanceLedger, Order, PaymentRefundEvent
 
 from .races import Overlap, race
 

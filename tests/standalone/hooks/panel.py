@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from shop_bot.port.configuration import Configuration
 from shop_bot.standalone.panel import LIVE_STATES, SYNC_KINDS
-from sunrise_infrastructure.db import Job, Subscription
+from vless_shopbot_infrastructure.db import Job, Subscription
 
 from ..fakes import RemoteServer
 

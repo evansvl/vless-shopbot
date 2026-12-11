@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import ReferralLedger
 from vless_shopbot_core.testing.contracts._support import customer, key, withdraw
+from vless_shopbot_infrastructure.db import ReferralLedger
 
 from .test_referral_races import CARD, referral
 

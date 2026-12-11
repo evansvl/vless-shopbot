@@ -2471,3 +2471,21 @@ cite = "план 10.16 п. 3, B8"
 ["tests/core/test_core_boundary.py::test_old_names_point_to_the_core"]
 replaced_by = ["tests/core/test_core_boundary.py::test_the_old_engine_core_package_moved_into_the_core"]
 note = "sunrise_core is gone (row 3.9): its pure modules moved into vless_shopbot_core under the same names, missing() into vless_shopbot_core.errors; the test checks the package is gone and missing() is unchanged"
+
+# --- Row 3.9: sunrise_infrastructure renamed to vless_shopbot_infrastructure (ids carry the module name)
+
+["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[sunrise_infrastructure.billing]"]
+replaced_by = ["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[vless_shopbot_infrastructure.billing]"]
+note = "the same case: the parameter is the module name, renamed in row 3.9"
+
+["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[sunrise_infrastructure.commerce]"]
+replaced_by = ["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[vless_shopbot_infrastructure.commerce]"]
+note = "the same case: the parameter is the module name, renamed in row 3.9"
+
+["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[sunrise_infrastructure.provisioning]"]
+replaced_by = ["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[vless_shopbot_infrastructure.provisioning]"]
+note = "the same case: the parameter is the module name, renamed in row 3.9"
+
+["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[sunrise_infrastructure.refund_reviews]"]
+replaced_by = ["tests/standalone/test_payments_ports.py::test_engine_modules_on_payment_paths_follow_the_shop_clock[vless_shopbot_infrastructure.refund_reviews]"]
+note = "the same case: the parameter is the module name, renamed in row 3.9"

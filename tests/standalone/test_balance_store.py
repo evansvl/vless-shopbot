@@ -16,8 +16,17 @@ from shop_bot.port.models import Checkout
 from shop_bot.standalone.balance import CREDITED, StandaloneBalance
 from shop_bot.standalone.jobs import StandaloneJobs
 from shop_bot.standalone.payments import StandalonePayments
-from sunrise_infrastructure.accounts import Accounts
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.errors import TemporaryFailure
+from vless_shopbot_core.models import MessageRef, Promo, TopupRequest
+from vless_shopbot_core.testing.contracts._support import (
+    customer,
+    fact,
+    key,
+    new_quote,
+    renew_quote,
+)
+from vless_shopbot_infrastructure.accounts import Accounts
+from vless_shopbot_infrastructure.db import (
     Account,
     BalanceLedger,
     Database,
@@ -30,18 +39,9 @@ from sunrise_infrastructure.db import (
     WithdrawalRequest,
     now,
 )
-from sunrise_infrastructure.db import Payment as PaymentRecord
-from sunrise_infrastructure.referrals import earned_total
-from sunrise_infrastructure.security import digest
-from vless_shopbot_core.errors import TemporaryFailure
-from vless_shopbot_core.models import MessageRef, Promo, TopupRequest
-from vless_shopbot_core.testing.contracts._support import (
-    customer,
-    fact,
-    key,
-    new_quote,
-    renew_quote,
-)
+from vless_shopbot_infrastructure.db import Payment as PaymentRecord
+from vless_shopbot_infrastructure.referrals import earned_total
+from vless_shopbot_infrastructure.security import digest
 
 from .harness import StandaloneHarness
 from .races import race

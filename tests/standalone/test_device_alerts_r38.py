@@ -36,7 +36,7 @@ class Sender:
 
 def queue_alert(runtime):
     """An `owner_device_unlink` job with every field `DeviceModeration.complete` stores."""
-    from sunrise_infrastructure.db import Account, Job, now
+    from vless_shopbot_infrastructure.db import Account, Job, now
 
     with runtime.db.transaction() as session:
         if session.query(Account).filter_by(telegram_id=OWNER_TG).one_or_none() is None:
@@ -87,7 +87,7 @@ def queue_alert(runtime):
 
 
 def job_state(runtime, job_id):
-    from sunrise_infrastructure.db import Job
+    from vless_shopbot_infrastructure.db import Job
 
     with runtime.db.transaction() as session:
         return session.get(Job, job_id).state

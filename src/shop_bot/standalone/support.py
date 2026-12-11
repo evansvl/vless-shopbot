@@ -52,9 +52,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import insert
 
-from sunrise_infrastructure.db import Account, Audit, Setting
 from vless_shopbot_core.errors import Conflict, InvalidInput, LimitReached, NotFound
 from vless_shopbot_core.models import TICKET_BODY_LIMIT, OwnerEvent, ShopScope, Ticket
+from vless_shopbot_infrastructure.db import Account, Audit, Setting
 
 from .context import StandaloneContext
 from .jobs import check_scope, temporary_errors

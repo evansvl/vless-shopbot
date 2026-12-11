@@ -5,9 +5,9 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from shop_bot.standalone.payments import SNAPSHOT_KEY
-from sunrise_infrastructure.db import Quote
 from vless_shopbot_core.models import QuoteRequest
 from vless_shopbot_core.testing.contracts._support import customer, fact, key, open_payment
+from vless_shopbot_infrastructure.db import Quote
 
 
 async def test_a_second_redeem_keeps_the_edition_of_the_placed_order(standalone_harness):

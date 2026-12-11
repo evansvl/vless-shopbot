@@ -19,10 +19,10 @@ from core.screens.test_purchase import bought, checkout_data, merchant, no_error
 
 from shop_bot.port.models import Checkout
 from shop_bot.standalone.store.catalog import CORE_KEY, quote_from_json
-from sunrise_infrastructure.db import Account, Order, Product
-from sunrise_infrastructure.db import Quote as QuoteRow
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from vless_shopbot_core.texts import TEXTS
+from vless_shopbot_infrastructure.db import Account, Order, Product
+from vless_shopbot_infrastructure.db import Quote as QuoteRow
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 from ..hooks import payments as hooks
 

@@ -1,7 +1,7 @@
 """Standalone customers, catalog, subscriptions, promo codes, storefront and documents (row 2.2).
 
 `make(ctx)` returns `(Customers, Catalog, Subscriptions, Promos, Storefront, Legal)` over the
-engine tables of `sunrise_infrastructure` (see `common`). The engine `Commerce` they wrap is
+engine tables of `vless_shopbot_infrastructure` (see `common`). The engine `Commerce` they wrap is
 `ctx.extra["store.commerce"]`: the runtime builder of the installation (row 3.1) puts its runtime
 `Commerce` there (panel, runtime policy, scope); without it `make` raises `StoreNotConfigured`. Helpers for `Payments` (row 2.3) through `ctx.port(...)`, each inside the
 caller's `ctx.transaction()`:

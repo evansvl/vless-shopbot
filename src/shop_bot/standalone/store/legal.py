@@ -20,11 +20,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from sunrise_infrastructure.db import Account, LegalConsent
-from sunrise_infrastructure.legal import LEGAL_LOCK
-from sunrise_infrastructure.legal import Legal as EngineLegal
 from vless_shopbot_core.errors import Stale
 from vless_shopbot_core.models import LegalDocument, LegalEdition, LegalKind, LegalSet, ShopScope
+from vless_shopbot_infrastructure.db import Account, LegalConsent
+from vless_shopbot_infrastructure.legal import LEGAL_LOCK
+from vless_shopbot_infrastructure.legal import Legal as EngineLegal
 
 from .common import Store
 

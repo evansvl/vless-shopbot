@@ -18,7 +18,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure.db import (
     Account,
     Audit,
     Base,
@@ -33,7 +33,7 @@ from sunrise_infrastructure.db import (
     Subscription,
     now,
 )
-from sunrise_infrastructure.migrations import upgrade
+from vless_shopbot_infrastructure.migrations import upgrade
 
 
 @pytest.fixture
@@ -66,7 +66,7 @@ def postgres():
 
 def previous_schema(engine, target="v11_0019"):
     config = Config()
-    import sunrise_infrastructure.migrations as migrations
+    import vless_shopbot_infrastructure.migrations as migrations
 
     config.set_main_option("script_location", str(Path(migrations.__file__).parent))
     with engine.begin() as connection:
@@ -315,10 +315,10 @@ def test_concurrent_upgrade_attempts_serialize(postgres):
 
 
 def test_account_merge_with_two_subscriptions_is_rejected_before_mutation(postgres):
-    from sunrise_infrastructure.accounts import Accounts
-    from sunrise_infrastructure.db import MergeProof
-    from sunrise_infrastructure.security import digest
     from vless_shopbot_core.errors import DomainError
+    from vless_shopbot_infrastructure.accounts import Accounts
+    from vless_shopbot_infrastructure.db import MergeProof
+    from vless_shopbot_infrastructure.security import digest
 
     upgrade(postgres)
     db = Database(postgres.url)
@@ -357,8 +357,8 @@ def test_account_merge_with_two_subscriptions_is_rejected_before_mutation(postgr
 
 
 def test_existing_subscription_rejects_another_purchase_quote(postgres):
-    from sunrise_infrastructure.commerce import Commerce
     from vless_shopbot_core.errors import DomainError
+    from vless_shopbot_infrastructure.commerce import Commerce
 
     upgrade(postgres)
     db = Database(postgres.url)
@@ -392,8 +392,8 @@ def test_existing_subscription_rejects_another_purchase_quote(postgres):
 def test_second_first_purchase_payment_is_retained_for_review_and_replay_is_safe(
     postgres, provider
 ):
-    from sunrise_infrastructure.billing import Billing, VerifiedPayment
-    from sunrise_infrastructure.commerce import Commerce
+    from vless_shopbot_infrastructure.billing import Billing, VerifiedPayment
+    from vless_shopbot_infrastructure.commerce import Commerce
 
     upgrade(postgres)
     db = Database(postgres.url)
@@ -454,9 +454,9 @@ def test_second_first_purchase_payment_is_retained_for_review_and_replay_is_safe
 
 
 def test_native_settlement_external_ids_are_scoped_to_provider(postgres):
-    from sunrise_infrastructure.billing import Billing
-    from sunrise_infrastructure.commerce import Commerce
     from vless_shopbot_core.errors import DomainError
+    from vless_shopbot_infrastructure.billing import Billing
+    from vless_shopbot_infrastructure.commerce import Commerce
 
     upgrade(postgres)
     db = Database(postgres.url)

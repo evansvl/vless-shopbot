@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy import func, select, text
 
 from shop_bot.db.session import connect
-from sunrise_infrastructure.db import Account, Block, Product, Setting, now
+from vless_shopbot_infrastructure.db import Account, Block, Product, Setting, now
 
 
 def initialize(database):

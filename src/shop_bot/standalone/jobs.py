@@ -41,7 +41,6 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError, OperationalError
 
-from sunrise_infrastructure.db import Account, Audit, Job, Setting
 from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
 from vless_shopbot_core.models import JobRequest, PaymentFact, ShopScope
 from vless_shopbot_core.operations import (
@@ -55,15 +54,16 @@ from vless_shopbot_core.operations import (
     encode_cursor,
     paginate,
 )
+from vless_shopbot_infrastructure.db import Account, Audit, Job, Setting
 
 from .context import StandaloneContext, SystemClock
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from sunrise_infrastructure.db import Database
     from vless_shopbot_core.money.review import ManualReview
     from vless_shopbot_core.ports import Clock
+    from vless_shopbot_infrastructure.db import Database
 
 __all__ = [
     "JOB_KINDS",
@@ -134,7 +134,7 @@ def utc(value: datetime) -> datetime:
 @contextmanager
 def _transaction(db: Database) -> Iterator[Session]:
     """A transaction of `db`; joins the one already open in this thread, like `ctx.transaction`."""
-    from sunrise_infrastructure.db import active_transaction
+    from vless_shopbot_infrastructure.db import active_transaction
 
     current = active_transaction.get()
     if current is not None and current[0] is db:
@@ -543,7 +543,7 @@ class StoredOperationsQueue:
     def _journal(
         self, session: Session, limit: int, kind: str | None = None, identifier: str | None = None
     ) -> tuple[ResolutionEntry, ...]:
-        from sunrise_infrastructure.operations_queue import ACTIONS, KIND_BY_ACTION
+        from vless_shopbot_infrastructure.operations_queue import ACTIONS, KIND_BY_ACTION
 
         query = (
             select(Audit)
@@ -601,7 +601,7 @@ class StoredOperationsQueue:
 
     def resolve(self, resolution: Resolution) -> ResolutionEntry:
         """Closes the record or raises `operation_review_stale` and writes nothing."""
-        from sunrise_infrastructure.operations_queue import ACTIONS
+        from vless_shopbot_infrastructure.operations_queue import ACTIONS
 
         key = record_key(resolution.kind, resolution.id)
         with _transaction(self.db) as session:

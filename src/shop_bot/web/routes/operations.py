@@ -12,7 +12,6 @@ from shop_bot.core.exceptions import ServiceError
 from shop_bot.standalone.jobs import CombinedOperationsQueue, StoredOperationsQueue
 from shop_bot.web.routes.commerce_admin import _common, _configured_runtime
 from shop_bot.web.security import api_login_required, login_required
-from sunrise_infrastructure.operations_queue import StandaloneOperationsQueue
 from vless_shopbot_core.errors import DomainError
 from vless_shopbot_core.operations import (
     KIND_LABELS,
@@ -23,6 +22,7 @@ from vless_shopbot_core.operations import (
     short_id,
     to_json,
 )
+from vless_shopbot_infrastructure.operations_queue import StandaloneOperationsQueue
 
 FILTER_KEYS = ("kind", "state", "since")
 

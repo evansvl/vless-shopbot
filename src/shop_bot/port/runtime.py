@@ -13,16 +13,16 @@ from shop_bot.port.importer import initialize
 from shop_bot.port.payments import Payments
 from shop_bot.port.settings import ApplicationPolicy, startup_reason, website_settings
 from shop_bot.port.stores import StoreSettings
-from sunrise_infrastructure.accounts import Accounts
-from sunrise_infrastructure.admin import Admin
-from sunrise_infrastructure.bot_admin import BotAdmin
-from sunrise_infrastructure.customer_operations import CustomerOperations
-from sunrise_infrastructure.db import Database, Product, Quote, Segment, Setting
-from sunrise_infrastructure.migrations import upgrade
-from sunrise_infrastructure.notifications import NotificationService
-from sunrise_infrastructure.panel_events import PanelEvents
-from sunrise_infrastructure.panel_v3 import RemnawaveProduction
-from sunrise_infrastructure.security import NamespacedRedis, RateGuard
+from vless_shopbot_infrastructure.accounts import Accounts
+from vless_shopbot_infrastructure.admin import Admin
+from vless_shopbot_infrastructure.bot_admin import BotAdmin
+from vless_shopbot_infrastructure.customer_operations import CustomerOperations
+from vless_shopbot_infrastructure.db import Database, Product, Quote, Segment, Setting
+from vless_shopbot_infrastructure.migrations import upgrade
+from vless_shopbot_infrastructure.notifications import NotificationService
+from vless_shopbot_infrastructure.panel_events import PanelEvents
+from vless_shopbot_infrastructure.panel_v3 import RemnawaveProduction
+from vless_shopbot_infrastructure.security import NamespacedRedis, RateGuard
 
 log = logging.getLogger(__name__)
 
@@ -240,11 +240,11 @@ class Runtime:
         `Commerce`, so a reload between ticks is used by the next one (row 3.8, lead decision
         L1). Called by `tick` under `self.lock.read()` with `self.commerce` set."""
         from shop_bot.standalone.panel import rename_service
-        from sunrise_infrastructure.broadcasts import BroadcastService
-        from sunrise_infrastructure.operational_monitor import OperationalMonitor
-        from sunrise_infrastructure.panel_contacts import PanelContactSync
-        from sunrise_infrastructure.scheduler import Scheduler
-        from sunrise_infrastructure.subscription_engagement import SubscriptionEngagement
+        from vless_shopbot_infrastructure.broadcasts import BroadcastService
+        from vless_shopbot_infrastructure.operational_monitor import OperationalMonitor
+        from vless_shopbot_infrastructure.panel_contacts import PanelContactSync
+        from vless_shopbot_infrastructure.scheduler import Scheduler
+        from vless_shopbot_infrastructure.subscription_engagement import SubscriptionEngagement
 
         scheduler = Scheduler(self.commerce, self.settings)
         broadcasts = BroadcastService(self.commerce, self.settings)
@@ -281,7 +281,7 @@ class Runtime:
 
     def _archive_notices(self):
         """The owner-notice replay pages with a cursor, so it lives as long as its commerce."""
-        from sunrise_infrastructure.subscription_archive import DeferredArchiveOwnerNotices
+        from vless_shopbot_infrastructure.subscription_archive import DeferredArchiveOwnerNotices
 
         kept = self.__dict__.setdefault("_archive_kept", {})
         if kept.get("commerce") is not self.commerce:

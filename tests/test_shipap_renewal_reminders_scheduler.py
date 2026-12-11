@@ -15,8 +15,9 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import event, func, select
 
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import (
     Account,
     Agreement,
     Base,
@@ -29,9 +30,8 @@ from sunrise_infrastructure.db import (
     Subscription,
     now,
 )
-from sunrise_infrastructure.notifications import NotificationService
-from sunrise_infrastructure.scheduler import Scheduler
-from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.notifications import NotificationService
+from vless_shopbot_infrastructure.scheduler import Scheduler
 
 ACCOUNTS = {1: 456, 2: 789}
 
@@ -52,7 +52,7 @@ def reminders(tmp_path, monkeypatch):
         connection.create_function("pg_advisory_xact_lock", 1, lambda key: None)
         connection.create_function("hashtextextended", 2, lambda value, seed: 0)
 
-    monkeypatch.setattr("sunrise_infrastructure.renewal_reminders._last_invalid", [])
+    monkeypatch.setattr("vless_shopbot_infrastructure.renewal_reminders._last_invalid", [])
     # Every test pass runs; test_remind_runs_at_most_once_a_minute checks the gate itself.
     monkeypatch.setattr(Scheduler, "REMIND_INTERVAL_SECONDS", 0)
     monkeypatch.setattr(Scheduler, "_remind_started", weakref.WeakKeyDictionary())
@@ -280,7 +280,7 @@ def test_one_failing_subscription_does_not_stop_the_worker_tick(reminders, monke
         return emit(self, session, account, *args, **kwargs)
 
     monkeypatch.setattr(NotificationService, "emit_in", partly_broken)
-    with caplog.at_level(logging.WARNING, logger="sunrise_infrastructure.scheduler"):
+    with caplog.at_level(logging.WARNING, logger="vless_shopbot_infrastructure.scheduler"):
         assert scheduler(reminders).remind() == 1
     assert [notice.account_id for notice in expiry_notices(reminders.db)] == [2]
     assert any("renewal reminder skipped" in record.getMessage() for record in caplog.records)
@@ -295,7 +295,7 @@ def test_unexpected_pricing_failure_still_sends_a_priceless_reminder(
         raise RuntimeError("pricing bug")
 
     monkeypatch.setattr(reminders.commerce, "_renewal_offer", broken)
-    with caplog.at_level(logging.WARNING, logger="sunrise_infrastructure.scheduler"):
+    with caplog.at_level(logging.WARNING, logger="vless_shopbot_infrastructure.scheduler"):
         assert scheduler(reminders).remind() == 1
     (notice,) = expiry_notices(reminders.db)
     assert notice.actions[0]["metadata"] == {"subscription_id": sid}
@@ -348,7 +348,7 @@ def deliver(context):
 
 
 def delivery_states(db):
-    from sunrise_infrastructure.db import NotificationDelivery
+    from vless_shopbot_infrastructure.db import NotificationDelivery
 
     with db.transaction() as session:
         return [
@@ -507,7 +507,7 @@ def test_reminder_schedule_comes_from_the_setting(reminders, value, hours_left, 
 def test_invalid_schedule_falls_back_to_the_default_with_a_warning(reminders, value, caplog):
     set_schedule(reminders.db, value)
     subscription(reminders, 1, now() + timedelta(hours=60))
-    with caplog.at_level(logging.WARNING, logger="sunrise_infrastructure.renewal_reminders"):
+    with caplog.at_level(logging.WARNING, logger="vless_shopbot_infrastructure.renewal_reminders"):
         assert scheduler(reminders).remind() == 1
     assert expiry_notices(reminders.db)[0].event_key.endswith(":3d")
     assert any("renewal_reminders" in record.getMessage() for record in caplog.records)

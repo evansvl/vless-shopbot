@@ -19,8 +19,8 @@ import pytest
 from sqlalchemy import select
 
 from shop_bot.db.settings import update_setting
-from sunrise_infrastructure.db import Account, Product
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.db import Account, Product
 
 from .drafts import snapshot
 from .test_identity import OWNER, SECOND, STRANGER, Admin, message

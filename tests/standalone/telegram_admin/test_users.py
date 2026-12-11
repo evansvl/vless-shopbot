@@ -11,8 +11,8 @@ import pytest
 from aiogram.methods import EditMessageText, SendMessage
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Account
 from vless_shopbot_core.texts import _html_problem
+from vless_shopbot_infrastructure.db import Account
 
 from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, SECOND, STRANGER, Admin, message, press

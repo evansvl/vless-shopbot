@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from sunrise_infrastructure.db import Base, Order, now, uid
+from vless_shopbot_infrastructure.db import Base, Order, now, uid
 
 
 class Checkout(Base):

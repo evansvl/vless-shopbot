@@ -16,7 +16,9 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select, text
 
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.errors import InvalidInput
+from vless_shopbot_core.models import Customer, LegalSet, ShopScope, TgUser
+from vless_shopbot_infrastructure.db import (
     Account,
     Job,
     Notification,
@@ -24,9 +26,7 @@ from sunrise_infrastructure.db import (
     Setting,
     uid,
 )
-from sunrise_infrastructure.referral_attribution import assign_new_referrer
-from vless_shopbot_core.errors import InvalidInput
-from vless_shopbot_core.models import Customer, LegalSet, ShopScope, TgUser
+from vless_shopbot_infrastructure.referral_attribution import assign_new_referrer
 
 from .common import Store
 

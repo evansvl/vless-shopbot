@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Account
+from vless_shopbot_infrastructure.db import Account
 
 from .test_identity import OWNER, STRANGER, Admin, message, press
 

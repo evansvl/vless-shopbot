@@ -16,9 +16,9 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from test_shipap_background_jobs import BINDING, SID
 
-from sunrise_infrastructure import panel_entitlements
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure import panel_entitlements
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import (
     Account,
     Audit,
     Job,
@@ -28,9 +28,9 @@ from sunrise_infrastructure.db import (
     Subscription,
     now,
 )
-from sunrise_infrastructure.panel_events import PanelEvents
-from sunrise_infrastructure.panel_v3 import instant
-from sunrise_infrastructure.retention import (
+from vless_shopbot_infrastructure.panel_events import PanelEvents
+from vless_shopbot_infrastructure.panel_v3 import instant
+from vless_shopbot_infrastructure.retention import (
     RetentionPolicy,
     RetentionService,
     RetentionState,
@@ -100,8 +100,8 @@ def test_fractional_days_are_rejected():
 
 
 def test_owner_saves_days_with_a_clear_error_for_invalid_input():
-    from sunrise_infrastructure.admin import Admin
     from vless_shopbot_core.errors import DomainError
+    from vless_shopbot_infrastructure.admin import Admin
 
     saved = []
     admin = SimpleNamespace(_save_setting=lambda *args: saved.append(args) or args[2])
@@ -225,7 +225,7 @@ def test_deletion_waits_the_policy_days_and_the_owner_notice_names_them(
     assert state["days_after_expiry"] == days
     assert instant(state["deadline"]) == instant(state["expires_at"]) + timedelta(days=days)
 
-    with caplog.at_level(logging.INFO, logger="sunrise_infrastructure.retention"):
+    with caplog.at_level(logging.INFO, logger="vless_shopbot_infrastructure.retention"):
         assert early.service.run_jobs() == 1
     assert early.panel.deletes == 1
     assert stored_state(jobs.db)["phase"] == "archived"
@@ -311,7 +311,10 @@ def test_longer_period_after_scheduling_defers_instead_of_deleting(jobs, monkeyp
 
 
 def test_shorter_period_after_scheduling_deletes_and_reports_the_effective_days(jobs, monkeypatch):
-    from sunrise_infrastructure.subscription_archive import ArchiveState, owner_deletion_intent_in
+    from vless_shopbot_infrastructure.subscription_archive import (
+        ArchiveState,
+        owner_deletion_intent_in,
+    )
 
     context = scheduled(jobs, monkeypatch)
     set_policy(jobs.db, {"enabled": True, "days_after_expiry": 2})
@@ -426,7 +429,10 @@ def test_projection_carries_the_policy_days(jobs, monkeypatch):
 
 
 def test_owner_deletion_message_names_the_days_without_dashes():
-    from sunrise_infrastructure.subscription_archive import ArchiveState, owner_deletion_message
+    from vless_shopbot_infrastructure.subscription_archive import (
+        ArchiveState,
+        owner_deletion_message,
+    )
 
     state = ArchiveState(
         subscription_id=SID,

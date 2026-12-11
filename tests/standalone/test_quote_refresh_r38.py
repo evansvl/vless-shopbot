@@ -14,11 +14,11 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import func, select
 
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import Order
 from vless_shopbot_core.errors import Conflict
 from vless_shopbot_core.models import QuoteRequest
 from vless_shopbot_core.testing.contracts._support import customer
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import Order
 
 from .test_store_gaps import change, new, pay, renew
 

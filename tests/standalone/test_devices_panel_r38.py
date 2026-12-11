@@ -27,8 +27,11 @@ from core.screens.runner import open_world, play
 from sqlalchemy import select
 
 from shop_bot.standalone.store import COMMERCE_KEY
-from sunrise_infrastructure.db import Device as DeviceRow
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.errors import Conflict, DomainError, NotFound, TemporaryFailure
+from vless_shopbot_core.models import TgUser
+from vless_shopbot_core.testing.contracts._support import customer, key
+from vless_shopbot_infrastructure.db import Device as DeviceRow
+from vless_shopbot_infrastructure.db import (
     DeviceUnlink,
     Job,
     PanelObservation,
@@ -36,10 +39,7 @@ from sunrise_infrastructure.db import (
     Setting,
     StaffRole,
 )
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from vless_shopbot_core.errors import Conflict, DomainError, NotFound, TemporaryFailure
-from vless_shopbot_core.models import TgUser
-from vless_shopbot_core.testing.contracts._support import customer, key
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 from .hooks.store import OWNER_TG_ID
 from .screens.backend import StandaloneScreens
@@ -226,7 +226,7 @@ async def test_panel_data_on_review_at_confirmation_submits_no_unlink(standalone
 
 
 async def test_a_selection_changed_before_the_lock_queues_nothing(standalone_harness, monkeypatch):
-    from sunrise_infrastructure.customer_operations import CustomerOperations
+    from vless_shopbot_infrastructure.customer_operations import CustomerOperations
 
     s, shop, panel, commerce, b, c, trial, user_id = await _provisioned(standalone_harness)
     expiry = _expiry(shop, trial.id)

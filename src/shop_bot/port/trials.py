@@ -3,9 +3,9 @@
 from sqlalchemy import select
 
 from shop_bot.db.settings import get_setting
-from sunrise_infrastructure.admin_operations import AdminOperations
-from sunrise_infrastructure.db import Product, Setting, Subscription
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.admin_operations import AdminOperations
+from vless_shopbot_infrastructure.db import Product, Setting, Subscription
 
 
 def claim(runtime, account_id):

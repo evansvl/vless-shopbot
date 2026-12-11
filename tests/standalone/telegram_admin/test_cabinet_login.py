@@ -18,8 +18,8 @@ import pytest
 from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendMessage
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Account, Block
-from sunrise_infrastructure.telegram_auth import TelegramAuth
+from vless_shopbot_infrastructure.db import Account, Block
+from vless_shopbot_infrastructure.telegram_auth import TelegramAuth
 
 from .test_identity import STRANGER, Admin, message, press
 

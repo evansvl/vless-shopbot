@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select, text
 
 from shop_bot.core.exceptions import ServiceError
 from shop_bot.db.catalog import validate_plan
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure.db import (
     Account,
     Block,
     Order,
@@ -376,8 +376,8 @@ class Web:
     def broadcast(self, identifier, payload):
         from uuid import UUID
 
-        from sunrise_infrastructure.broadcasts import BroadcastService
         from vless_shopbot_core.telegram_content import telegram_html_to_content
+        from vless_shopbot_infrastructure.broadcasts import BroadcastService
 
         identifier = str(UUID(identifier))
         service = BroadcastService(self.runtime.commerce, self.runtime.settings)

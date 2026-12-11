@@ -10,7 +10,8 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import event, select
 
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.db import (
     Account,
     Base,
     Database,
@@ -19,8 +20,7 @@ from sunrise_infrastructure.db import (
     Setting,
     now,
 )
-from sunrise_infrastructure.notifications import NotificationService, _TelegramRetryAfter
-from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.notifications import NotificationService, _TelegramRetryAfter
 
 
 @pytest.fixture

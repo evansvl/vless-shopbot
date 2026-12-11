@@ -12,7 +12,7 @@ import pytest
 
 
 def transport(port=7443, delegate=None, verify=True):
-    from sunrise_infrastructure.panel_tunnel import PanelTunnelTransport
+    from vless_shopbot_infrastructure.panel_tunnel import PanelTunnelTransport
 
     return PanelTunnelTransport("panel.example.test", port, verify=verify, delegate=delegate)
 
@@ -78,7 +78,7 @@ def test_panel_tunnel_never_disables_certificate_verification():
 def test_empty_optional_tunnel_setting_keeps_direct_transport_default(monkeypatch):
     import os
 
-    from sunrise_infrastructure.settings import Settings
+    from vless_shopbot_infrastructure.settings import Settings
 
     # Settings reads SUNRISE_* variables; keep the host environment out of the test.
     for name in list(os.environ):

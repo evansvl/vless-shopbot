@@ -45,10 +45,10 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from sunrise_infrastructure.db import Account, Job, Setting
 from vless_shopbot_core.errors import NotFound, TemporaryFailure
 from vless_shopbot_core.models import Button, Outgoing, OwnerEvent, ShopScope
 from vless_shopbot_core.operations import OperationRecord
+from vless_shopbot_infrastructure.db import Account, Job, Setting
 
 from .context import StandaloneContext
 from .jobs import (

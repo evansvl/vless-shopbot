@@ -4,7 +4,7 @@ shipap tested a sunrise_api relay: it verified the Remnawave signature, asked an
 backend over a signed "membership probe" whether a user or node belonged to the test scope, and
 forwarded the raw event to the primary and/or isolated backend. Our build has no sunrise_api, no
 relay and no probe: the Flask route /remnawave-webhook (src/shop_bot/web/routes/webhooks.py) hands
-the raw body to sunrise_infrastructure.panel_events.PanelEvents.accept, which verifies, filters by
+the raw body to vless_shopbot_infrastructure.panel_events.PanelEvents.accept, which verifies, filters by
 own identity and stores a PanelEvent. The scenarios are ported against PanelEvents.accept:
 
 - invalid provider events (signature, stale, duplicate keys, oversize, timestamp format, identity
@@ -40,9 +40,9 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.engine import make_url
 
-from sunrise_infrastructure.db import Database, PanelEvent, now
-from sunrise_infrastructure.panel_events import PanelEvents
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.db import Database, PanelEvent, now
+from vless_shopbot_infrastructure.panel_events import PanelEvents
 
 SECRET = "synthetic-remna-signing-key-" + "x" * 32
 NODE = "32345678-1234-1234-1234-123456789abc"
@@ -299,7 +299,9 @@ def _scoped_user(binding_user_id):
 
 
 def test_user_event_requires_exact_scoped_binding(monkeypatch):
-    monkeypatch.setattr("sunrise_infrastructure.panel_events.registered_owner", lambda *_args: True)
+    monkeypatch.setattr(
+        "vless_shopbot_infrastructure.panel_events.registered_owner", lambda *_args: True
+    )
     scoped = Scope()
     panel = Panel(scoped=scoped)
     db = FakeDb(_scoped_user("123"))
@@ -313,7 +315,9 @@ def test_user_event_requires_exact_scoped_binding(monkeypatch):
 
 
 def test_user_event_with_foreign_binding_is_not_stored(monkeypatch):
-    monkeypatch.setattr("sunrise_infrastructure.panel_events.registered_owner", lambda *_args: True)
+    monkeypatch.setattr(
+        "vless_shopbot_infrastructure.panel_events.registered_owner", lambda *_args: True
+    )
     scoped = Scope()
     panel = Panel(scoped=scoped)
     db = FakeDb(_scoped_user("999"))
@@ -351,7 +355,7 @@ def postgres():
 
 
 def test_admitted_node_event_is_stored_once_in_postgres(postgres):
-    from sunrise_infrastructure.migrations import upgrade
+    from vless_shopbot_infrastructure.migrations import upgrade
 
     upgrade(postgres)
     db = Database(postgres.url)

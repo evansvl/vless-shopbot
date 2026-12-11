@@ -16,7 +16,7 @@ from test_shipap_background_jobs import ACCOUNT
 from test_web import app, login, token  # noqa: F401  (the Flask app fixture)
 
 from shop_bot.web.routes import operations as routes
-from sunrise_infrastructure.db import Audit, Job, Setting
+from vless_shopbot_infrastructure.db import Audit, Job, Setting
 
 jobs, monitor = base.jobs, base.monitor  # the shared SQLite fixtures
 

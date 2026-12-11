@@ -13,15 +13,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
-from sunrise_infrastructure import panel_entitlements
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.customer_operations import CustomerOperations
-from sunrise_infrastructure.db import Job, Product, Segment, Setting
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from sunrise_infrastructure.promos import Promos as EnginePromos
 from vless_shopbot_core.errors import DomainError, InvalidInput, TemporaryFailure
 from vless_shopbot_core.models import Promo, QuoteRequest
 from vless_shopbot_core.testing.contracts._support import customer, key
+from vless_shopbot_infrastructure import panel_entitlements
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.customer_operations import CustomerOperations
+from vless_shopbot_infrastructure.db import Job, Product, Segment, Setting
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
+from vless_shopbot_infrastructure.promos import Promos as EnginePromos
 
 from .races import race
 

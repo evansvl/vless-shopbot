@@ -18,9 +18,9 @@ from sqlalchemy import func, select
 
 from shop_bot.standalone import StandaloneContext, outbox, support
 from shop_bot.standalone.support import SupportInbox, messages, tickets
-from sunrise_infrastructure.db import Account, Audit, Database, Job, Setting
 from vless_shopbot_core.errors import Conflict, InvalidInput, LimitReached, NotFound
 from vless_shopbot_core.models import ShopScope
+from vless_shopbot_infrastructure.db import Account, Audit, Database, Job, Setting
 
 from .harness import ManualClock
 from .races import race
@@ -317,9 +317,9 @@ def merge(ctx, survivor: str, absorbed: str) -> None:
     """The Telegram account `absorbed` is linked into the cabinet account `survivor`."""
     import fakeredis
 
-    from sunrise_infrastructure.accounts import Accounts
-    from sunrise_infrastructure.db import MergeProof
-    from sunrise_infrastructure.security import digest
+    from vless_shopbot_infrastructure.accounts import Accounts
+    from vless_shopbot_infrastructure.db import MergeProof
+    from vless_shopbot_infrastructure.security import digest
 
     with ctx.db.transaction() as session:
         session.add(

@@ -14,9 +14,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Account, Device, Job, StaffRole, Subscription
-from sunrise_infrastructure.moderation import DeviceModeration
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.db import Account, Device, Job, StaffRole, Subscription
+from vless_shopbot_infrastructure.moderation import DeviceModeration
 
 from .test_identity import OWNER, SECOND, STRANGER, Admin, message, press
 
@@ -81,8 +81,8 @@ async def test_two_warnings_from_an_alert_block_unlinks_and_keep_the_paid_subscr
     The standalone `Commerce` is live, so `DeviceModeration.complete` emits the owner's notice
     through `NotificationService` (its buttons are the signed `hw1:` ones), not an
     `owner_device_unlink` job: one unlink recorded twice is one notice."""
-    from sunrise_infrastructure.db import DeviceUnlink, Notification
     from vless_shopbot_core.notice_callbacks import owner_notice_callback
+    from vless_shopbot_infrastructure.db import DeviceUnlink, Notification
 
     runtime = admin.runtime
     await admin.feed(message("/start", OWNER))  # the owner's account receives the notice

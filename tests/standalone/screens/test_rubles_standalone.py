@@ -13,8 +13,8 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from sqlalchemy import update
 
-from sunrise_infrastructure.db import Product
 from vless_shopbot_core.models import ShopScope
+from vless_shopbot_infrastructure.db import Product
 
 from .backend import StandaloneScreens
 

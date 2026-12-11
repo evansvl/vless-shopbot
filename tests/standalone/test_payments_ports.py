@@ -18,8 +18,6 @@ from shop_bot.integrations.payments.config import build
 from shop_bot.port.models import Checkout
 from shop_bot.standalone.payments import StandalonePayments, provider_keys
 from shop_bot.standalone.store.common import on_the_shop_clock
-from sunrise_infrastructure.db import Order, Segment
-from sunrise_infrastructure.db import Payment as PaymentRecord
 from vless_shopbot_core.errors import Conflict, Forbidden, InvalidInput, NotFound
 from vless_shopbot_core.jobs import run_job
 from vless_shopbot_core.models import JobRequest, MessageRef, PaymentFact, PaymentRequest
@@ -31,6 +29,8 @@ from vless_shopbot_core.testing.contracts._support import (
     new_quote,
     open_payment,
 )
+from vless_shopbot_infrastructure.db import Order, Segment
+from vless_shopbot_infrastructure.db import Payment as PaymentRecord
 
 from .harness import ManualClock, StandaloneHarness
 from .hooks import payments as hooks
@@ -270,10 +270,10 @@ async def test_payments_follow_the_shop_clock(standalone_postgres, method):
 
 
 ENGINE_PATHS = (
-    "sunrise_infrastructure.billing",
-    "sunrise_infrastructure.commerce",
-    "sunrise_infrastructure.provisioning",
-    "sunrise_infrastructure.refund_reviews",
+    "vless_shopbot_infrastructure.billing",
+    "vless_shopbot_infrastructure.commerce",
+    "vless_shopbot_infrastructure.provisioning",
+    "vless_shopbot_infrastructure.refund_reviews",
     "shop_bot.port.commerce",
     "shop_bot.port.payments",
 )

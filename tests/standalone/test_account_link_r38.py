@@ -2,7 +2,7 @@
 
 The old tests drove `/link <proof>` and «Объединить аккаунты» of the old bot
 (port_reference/test_shared_backend); the core bot has no such screen and the engine stays
-(design of row 3.8, Q6), so its rules are checked on `sunrise_infrastructure.accounts.Accounts`:
+(design of row 3.8, Q6), so its rules are checked on `vless_shopbot_infrastructure.accounts.Accounts`:
 an exact pair moves the single subscription and the proof works once; with a subscription on
 both sides the link is refused and nothing moves.
 """
@@ -18,10 +18,10 @@ import fakeredis
 import pytest
 from sqlalchemy import select
 
-from sunrise_infrastructure.accounts import Accounts
-from sunrise_infrastructure.db import Account, Product, now, take_subscription_seq
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.accounts import Accounts
+from vless_shopbot_infrastructure.db import Account, Product, now, take_subscription_seq
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 TELEGRAM = 800_000_501
 

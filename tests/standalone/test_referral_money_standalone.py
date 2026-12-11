@@ -17,9 +17,9 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from sqlalchemy import func, select
 
-from sunrise_infrastructure.db import WithdrawalRequest
 from vless_shopbot_core.errors import Conflict, InvalidInput, Stale
 from vless_shopbot_core.testing.contracts._support import customer, withdraw
+from vless_shopbot_infrastructure.db import WithdrawalRequest
 
 from .test_referral_races import CARD, referral
 

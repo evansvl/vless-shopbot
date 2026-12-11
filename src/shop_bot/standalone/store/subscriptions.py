@@ -19,8 +19,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select, text
 
-from sunrise_infrastructure.db import Account, Payment, Product, Segment, Setting
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
 from vless_shopbot_core.consent import needs_consent
 from vless_shopbot_core.errors import (
     Conflict,
@@ -41,6 +39,8 @@ from vless_shopbot_core.models import (
     Subscription,
 )
 from vless_shopbot_core.settings import ShopSettings
+from vless_shopbot_infrastructure.db import Account, Payment, Product, Segment, Setting
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 from .catalog import engine_error
 from .common import Store, digest, kop
@@ -103,7 +103,7 @@ class StandaloneSubscriptions:
         None too while the engine holds the subscription for panel deletion or keeps it in its
         archive: its dashboard drops that link and `connection_instructions` refuses it.
         """
-        from sunrise_infrastructure.retention import fenced_in
+        from vless_shopbot_infrastructure.retention import fenced_in
 
         self.store.check(s)
 
@@ -142,7 +142,7 @@ class StandaloneSubscriptions:
     def _start_trial_locked(
         self, customer_id: str, request_key: str, settings: ShopSettings, sales: SalesStatus
     ) -> str:
-        from sunrise_infrastructure.admin_operations import AdminOperations
+        from vless_shopbot_infrastructure.admin_operations import AdminOperations
 
         engine = self.store.engine
         with self.store.ctx.transaction() as session:
@@ -221,7 +221,7 @@ class StandaloneSubscriptions:
         self.store.check(s)
 
         def bound(session: Session) -> bool:
-            from sunrise_infrastructure.retention import assert_mutation_allowed_in
+            from vless_shopbot_infrastructure.retention import assert_mutation_allowed_in
 
             account = self.store.account_in(session, customer_id)
             sub = self.row_in(session, account, subscription_id)
@@ -235,7 +235,7 @@ class StandaloneSubscriptions:
         if not await self.store.run(bound):
             await self.request_sync(s, subscription_id)
             return
-        from sunrise_infrastructure.customer_operations import CustomerOperations
+        from vless_shopbot_infrastructure.customer_operations import CustomerOperations
 
         operations = CustomerOperations(self.store.engine)
         key = "tg-link:" + digest(request_key)  # the engine accepts [A-Za-z0-9_.:-]{1,128}
@@ -300,7 +300,7 @@ class StandaloneSubscriptions:
 
     def all_in(self, session: Session, account: Account) -> list[SubscriptionRow]:
         """The customer's subscriptions by `seq`, without retired local fixtures."""
-        from sunrise_infrastructure.subscription_archive import is_retired_local_fixture
+        from vless_shopbot_infrastructure.subscription_archive import is_retired_local_fixture
 
         query = (
             select(SubscriptionRow)
@@ -313,7 +313,7 @@ class StandaloneSubscriptions:
         self, session: Session, account: Account, lock: bool = False
     ) -> SubscriptionRow | None:
         """The customer's first subscription (the lowest `seq`), or None without any."""
-        from sunrise_infrastructure.subscription_archive import is_retired_local_fixture
+        from vless_shopbot_infrastructure.subscription_archive import is_retired_local_fixture
 
         query = (
             select(SubscriptionRow)
@@ -424,11 +424,11 @@ RETENTION_PHASES = ("pending", "in_flight", "review", "archived")
 def retention_in(session: Session, sub: SubscriptionRow) -> Retention:
     """`Subscription.retention` from the engine (row 3.8): held exactly when
     `fenced_in(include_legacy=False)` holds; an unreadable record is a review."""
-    from sunrise_infrastructure.retention import state_in as retention_state_in
-    from sunrise_infrastructure.subscription_archive import (
+    from vless_shopbot_infrastructure.retention import state_in as retention_state_in
+    from vless_shopbot_infrastructure.subscription_archive import (
         is_retired_local_fixture,
     )
-    from sunrise_infrastructure.subscription_archive import (
+    from vless_shopbot_infrastructure.subscription_archive import (
         state_in as archive_state_in,
     )
 
@@ -447,7 +447,7 @@ def retention_in(session: Session, sub: SubscriptionRow) -> Retention:
 
 def rotation_in(session: Session, sub: SubscriptionRow) -> Rotation:
     """`Subscription.rotation` from the newest open `credential_rotate` job (row 3.8)."""
-    from sunrise_infrastructure.commerce import credential_rotation_state_in
+    from vless_shopbot_infrastructure.commerce import credential_rotation_state_in
 
     state = credential_rotation_state_in(session, sub.id)
     if state in ("pending", "in_flight"):

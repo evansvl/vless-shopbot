@@ -16,12 +16,12 @@ from hypothesis import strategies as st
 from sqlalchemy import select
 
 from shop_bot.standalone import StandaloneContext, jobs, outbox
-from sunrise_infrastructure.db import Account, Database, Job, Setting
 from vless_shopbot_core.errors import NotFound
 from vless_shopbot_core.models import Button, Outgoing, OwnerEvent, ShopScope
 from vless_shopbot_core.operations import OperationFilter, Resolution
 from vless_shopbot_core.settings import InstallSettings
 from vless_shopbot_core.settings.schema import TelegramInstall
+from vless_shopbot_infrastructure.db import Account, Database, Job, Setting
 
 from .harness import ManualClock
 from .races import race

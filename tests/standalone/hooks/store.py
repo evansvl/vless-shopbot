@@ -16,11 +16,11 @@ from sqlalchemy import select, update
 
 from shop_bot.port.commerce import Commerce
 from shop_bot.standalone.store import COMMERCE_KEY
-from sunrise_infrastructure.db import Order, Product, Setting, Subscription
-from sunrise_infrastructure.promos import validate_promo
 from vless_shopbot_core.models import Promo
 from vless_shopbot_core.testing import data
 from vless_shopbot_core.testing.contracts import NotApplicable
+from vless_shopbot_infrastructure.db import Order, Product, Setting, Subscription
+from vless_shopbot_infrastructure.promos import validate_promo
 
 if TYPE_CHECKING:
     from ..harness import Shop

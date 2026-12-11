@@ -16,9 +16,9 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import event, select
 
-from sunrise_infrastructure import panel_entitlements
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure import panel_entitlements
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import (
     Account,
     Audit,
     Base,
@@ -29,10 +29,14 @@ from sunrise_infrastructure.db import (
     Subscription,
     now,
 )
-from sunrise_infrastructure.panel import PanelMissing, PanelReview
-from sunrise_infrastructure.panel_contacts import PanelContactSync, contact_key, profile_contacts
-from sunrise_infrastructure.retention import RetentionService
-from sunrise_infrastructure.subscription_engagement import SubscriptionEngagement
+from vless_shopbot_infrastructure.panel import PanelMissing, PanelReview
+from vless_shopbot_infrastructure.panel_contacts import (
+    PanelContactSync,
+    contact_key,
+    profile_contacts,
+)
+from vless_shopbot_infrastructure.retention import RetentionService
+from vless_shopbot_infrastructure.subscription_engagement import SubscriptionEngagement
 
 ACCOUNT, TELEGRAM, SID = 7, 4567, "sub-expired"
 BINDING = {
@@ -211,7 +215,7 @@ def test_missing_panel_user_stops_for_review_instead_of_retry_loop(jobs, monkeyp
 
 @pytest.mark.parametrize("panel_class", ["RemnawaveV3", "RemnawaveProduction"])
 def test_contact_sync_reports_a_missing_panel_user_before_any_patch(panel_class):
-    from sunrise_infrastructure import panel_v3
+    from vless_shopbot_infrastructure import panel_v3
 
     requests = []
     panel = SimpleNamespace(
@@ -230,7 +234,7 @@ def test_contact_sync_reports_a_missing_panel_user_before_any_patch(panel_class)
 
 def test_unavailable_panel_still_retries_contact_sync(jobs, monkeypatch):
     # Regression guard: only a missing user stops; other panel failures keep the 30 s retry.
-    from sunrise_infrastructure.panel import PanelUnavailable
+    from vless_shopbot_infrastructure.panel import PanelUnavailable
 
     service = contact_sync(jobs, monkeypatch, ContactPanel(PanelUnavailable("panel_unavailable")))
     add_contact_job(jobs.db)
@@ -252,9 +256,9 @@ def test_verified_archive_closes_contact_job_instead_of_review(
     jobs, monkeypatch, archive, expected
 ):
     # "verified" fails on old code; "none" and "unverifiable" are regression guards.
-    from sunrise_infrastructure import subscription_archive
-    from sunrise_infrastructure.provisioning import Provisioning
     from vless_shopbot_core.errors import DomainError
+    from vless_shopbot_infrastructure import subscription_archive
+    from vless_shopbot_infrastructure.provisioning import Provisioning
 
     panel = ContactPanel()
     service = contact_sync(jobs, monkeypatch, panel, scope_valid=False)
@@ -286,8 +290,8 @@ def test_verified_archive_closes_contact_job_instead_of_review(
 
 
 def archive_now(jobs, monkeypatch):
-    from sunrise_infrastructure.panel_events import PanelEvents
-    from sunrise_infrastructure.subscription_archive import archive_absence_in
+    from vless_shopbot_infrastructure.panel_events import PanelEvents
+    from vless_shopbot_infrastructure.subscription_archive import archive_absence_in
 
     proof = {"contract": "3.4_id", "panel_host": "panel.example"}
     monkeypatch.setattr(PanelEvents, "_owned", lambda self, session, sub: (BINDING, proof))
@@ -420,7 +424,7 @@ def test_runtime_work_runs_the_three_dedicated_handlers_with_error_isolation(mon
     import shop_bot.port.runtime as runtime_module
     from shop_bot.port.lifecycle import Lifecycle
     from shop_bot.port.runtime import Runtime
-    from sunrise_infrastructure import (
+    from vless_shopbot_infrastructure import (
         broadcasts,
         panel_contacts,
         scheduler,
@@ -526,7 +530,7 @@ def test_repeated_panel_review_stops_for_review_after_growing_delays(jobs, monke
 
 
 def test_unverifiable_contact_jobs_do_not_starve_a_fresh_one(jobs, monkeypatch):
-    from sunrise_infrastructure.provisioning import Provisioning
+    from vless_shopbot_infrastructure.provisioning import Provisioning
 
     panel = ContactPanel()
     service = contact_sync(jobs, monkeypatch, panel)
@@ -573,7 +577,7 @@ def test_unverifiable_contact_jobs_do_not_starve_a_fresh_one(jobs, monkeypatch):
 
 
 def test_contact_job_in_review_is_an_operations_signal(jobs):
-    from sunrise_infrastructure.operational_monitor import OperationalMonitor
+    from vless_shopbot_infrastructure.operational_monitor import OperationalMonitor
 
     add_contact_job(jobs.db, state="review", last_error="panel_user_missing")
     snapshot = OperationalMonitor(jobs.db, jobs.config).snapshot()

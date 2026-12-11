@@ -19,7 +19,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.pool import NullPool
 
-from sunrise_infrastructure.migrations import upgrade
+from vless_shopbot_infrastructure.migrations import upgrade
 
 BASE_URL_ENV = "SHOPBOT_TEST_PG_BASE_URL"
 PREFIX_ENV = "SHOPBOT_TEST_PG_DB_PREFIX"

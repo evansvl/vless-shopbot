@@ -10,8 +10,8 @@ from test_shipap_background_jobs import ACCOUNT
 from test_web import app, login, token  # noqa: F401  (the Flask app fixture)
 
 from shop_bot.standalone.jobs import record_manual_review
-from sunrise_infrastructure.db import Audit, now
 from vless_shopbot_core.money.review import ManualReview
+from vless_shopbot_infrastructure.db import Audit, now
 
 jobs, monitor, client = base.jobs, base.monitor, web.client  # the shared fixtures
 

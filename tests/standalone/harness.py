@@ -30,12 +30,12 @@ import httpx
 from sqlalchemy import text
 
 from shop_bot.standalone import StandaloneContext, build_backends
-from sunrise_infrastructure.db import Database, Setting
 from vless_shopbot_core.errors import TemporaryFailure
 from vless_shopbot_core.models import JobRequest, Promo, ShopScope
 from vless_shopbot_core.operations import OperationRecord, OperationsQueue
 from vless_shopbot_core.ports import Backends, SettingsEditor
 from vless_shopbot_core.testing.contracts import Sent
+from vless_shopbot_infrastructure.db import Database, Setting
 
 from .databases import Postgres
 from .fakes import ProviderServer, RemoteServer

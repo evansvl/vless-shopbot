@@ -23,11 +23,11 @@ from core.screens.runner import ERROR_TITLE, MERCHANT, open_world, play
 from core.screens.scenarios import CHECKOUT
 from sqlalchemy import func, select
 
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import Job, Order, Setting
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from sunrise_infrastructure.retention import RetentionState, UUIDBinding
 from vless_shopbot_core.texts import TEXTS
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import Job, Order, Setting
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
+from vless_shopbot_infrastructure.retention import RetentionState, UUIDBinding
 
 from .databases import Postgres
 from .screens.backend import StandaloneScreens

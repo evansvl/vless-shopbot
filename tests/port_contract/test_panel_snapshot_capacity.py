@@ -7,7 +7,7 @@ and `from test_panel_v3` became relative imports.
 import httpx
 import pytest
 
-from sunrise_infrastructure.panel import PanelReview
+from vless_shopbot_infrastructure.panel import PanelReview
 
 from .test_panel_28_compatibility import fixture_panel
 from .test_panel_v3 import BINDING, TG, provider, user

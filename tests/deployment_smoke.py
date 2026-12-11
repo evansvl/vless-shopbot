@@ -91,10 +91,10 @@ def main():
                     "-c",
                     "import os; from sqlalchemy import create_engine, text; "
                     "from sqlalchemy.orm import Session; from redis import Redis; "
-                    "from shop_bot.port.stores import StoreSettings; from sunrise_infrastructure.db import Account; "
+                    "from shop_bot.port.stores import StoreSettings; from vless_shopbot_infrastructure.db import Account; "
                     "s=StoreSettings(); e=create_engine(s.postgres_url()); c=e.connect(); "
                     "from alembic.config import Config; from alembic.script import ScriptDirectory; "
-                    "import pathlib, sunrise_infrastructure.migrations as m; cfg=Config(); "
+                    "import pathlib, vless_shopbot_infrastructure.migrations as m; cfg=Config(); "
                     "cfg.set_main_option('script_location', str(pathlib.Path(m.__file__).parent)); "
                     "head=ScriptDirectory.from_config(cfg).get_current_head(); "
                     "assert c.scalar(text('SELECT version_num FROM v5_alembic_version'))==head, head; "

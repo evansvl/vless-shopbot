@@ -10,8 +10,8 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import event, select
 
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import (
     Account,
     Base,
     Database,
@@ -228,8 +228,8 @@ def test_paid_early_renewal_provisions_the_whole_paid_term_at_once(shop):
 
 
 def test_refund_of_an_early_renewal_shrinks_the_panel_term_back(shop):
-    from sunrise_infrastructure.billing import Billing
-    from sunrise_infrastructure.refund_reviews import RefundReviews
+    from vless_shopbot_infrastructure.billing import Billing
+    from vless_shopbot_infrastructure.refund_reviews import RefundReviews
 
     db, commerce = shop
     sid, _, renewal, paid_end = renewed(shop)

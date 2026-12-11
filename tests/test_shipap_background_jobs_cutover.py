@@ -23,11 +23,11 @@ from test_shipap_background_jobs import (
     job_by_key,
 )
 
-from sunrise_infrastructure import subscription_archive
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import Account, Job, Notification, Setting, Subscription, now
-from sunrise_infrastructure.panel_contacts import contact_key
-from sunrise_infrastructure.subscription_engagement import SubscriptionEngagement
+from vless_shopbot_infrastructure import subscription_archive
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import Account, Job, Notification, Setting, Subscription, now
+from vless_shopbot_infrastructure.panel_contacts import contact_key
+from vless_shopbot_infrastructure.subscription_engagement import SubscriptionEngagement
 
 jobs = background.jobs  # the shared SQLite fixture
 
@@ -42,8 +42,8 @@ PAYLOAD = {
 
 def engagement_service(jobs, monkeypatch):
     """Real run_due; the scope proof, panel read and observation are recorded stand-ins."""
-    from sunrise_infrastructure import subscription_engagement
-    from sunrise_infrastructure.panel_events import PanelEvents
+    from vless_shopbot_infrastructure import subscription_engagement
+    from vless_shopbot_infrastructure.panel_events import PanelEvents
 
     reads, observed = [], []
     commerce = SimpleNamespace(
@@ -127,7 +127,9 @@ def test_stale_engagement_check_completes_without_panel_read_or_message(
         else {}
     )
     queue_engagement(jobs, created_ago, **extra)
-    with caplog.at_level(logging.INFO, logger="sunrise_infrastructure.subscription_engagement"):
+    with caplog.at_level(
+        logging.INFO, logger="vless_shopbot_infrastructure.subscription_engagement"
+    ):
         assert service.run_due() == 0
     job = job_by_key(jobs.db, ENGAGEMENT_KEY)
     assert (job.state, job.last_error) == ("done", "engagement_check_stale")
@@ -142,7 +144,9 @@ def test_recent_engagement_check_still_reads_panel_and_observes(
     # Regression guard: the stale rule must not swallow a check due within the last 24 hours.
     service, reads, observed = engagement_service(jobs, monkeypatch)
     queue_engagement(jobs, created_ago)
-    with caplog.at_level(logging.INFO, logger="sunrise_infrastructure.subscription_engagement"):
+    with caplog.at_level(
+        logging.INFO, logger="vless_shopbot_infrastructure.subscription_engagement"
+    ):
         assert service.run_due() == 1
     assert job_by_key(jobs.db, ENGAGEMENT_KEY).state == "done"
     assert reads == [BINDING] and observed == [SID]
@@ -186,7 +190,7 @@ OWNER = 99
 
 def archive_notices(jobs, monkeypatch, deleted_ago):
     """Real DeferredArchiveOwnerNotices; the verified live archive proof is a stand-in."""
-    from sunrise_infrastructure.subscription_archive import (
+    from vless_shopbot_infrastructure.subscription_archive import (
         ArchiveState,
         DeferredArchiveOwnerNotices,
     )
@@ -247,7 +251,7 @@ def owner_notices(jobs):
 
 def test_stale_deferred_owner_archive_notice_completes_without_message(jobs, monkeypatch, caplog):
     service = archive_notices(jobs, monkeypatch, timedelta(days=3))
-    with caplog.at_level(logging.INFO, logger="sunrise_infrastructure.subscription_archive"):
+    with caplog.at_level(logging.INFO, logger="vless_shopbot_infrastructure.subscription_archive"):
         assert service.run_pending() == 0
     assert owner_notices(jobs) == []
     with jobs.db.transaction() as session:
@@ -321,10 +325,10 @@ class CleanupPanel:
 
 def delete_expired(jobs, monkeypatch, caplog, expired_ago):
     """Real schedule_due, run_jobs and archive_absence_in; scope proof and panel are stand-ins."""
-    from sunrise_infrastructure import panel_entitlements
-    from sunrise_infrastructure.db import Audit, StaffRole
-    from sunrise_infrastructure.panel_events import PanelEvents
-    from sunrise_infrastructure.retention import RetentionService
+    from vless_shopbot_infrastructure import panel_entitlements
+    from vless_shopbot_infrastructure.db import Audit, StaffRole
+    from vless_shopbot_infrastructure.panel_events import PanelEvents
+    from vless_shopbot_infrastructure.retention import RetentionService
 
     expiry = now() - expired_ago
     with jobs.db.transaction() as session:
@@ -346,7 +350,7 @@ def delete_expired(jobs, monkeypatch, caplog, expired_ago):
     commerce.panel_provider, commerce.public_settings = panel, jobs.config
     retention = RetentionService(commerce, jobs.config)
     assert retention.schedule_due() == 1
-    with caplog.at_level(logging.INFO, logger="sunrise_infrastructure.retention"):
+    with caplog.at_level(logging.INFO, logger="vless_shopbot_infrastructure.retention"):
         assert retention.run_jobs() == 1
     assert panel.deletes == 1
     with jobs.db.transaction() as session:

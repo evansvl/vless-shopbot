@@ -32,10 +32,6 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from sunrise_infrastructure.commerce import subscription_display_name
-from sunrise_infrastructure.db import Product
-from sunrise_infrastructure.db import Quote as QuoteRow
-from sunrise_infrastructure.device_pricing import DEVICE_LIMIT
 from vless_shopbot_core.errors import (
     Conflict,
     DomainError,
@@ -61,6 +57,10 @@ from vless_shopbot_core.models import (
 )
 from vless_shopbot_core.money.balance import stars_for_kop
 from vless_shopbot_core.settings import ShopSettings
+from vless_shopbot_infrastructure.commerce import subscription_display_name
+from vless_shopbot_infrastructure.db import Product
+from vless_shopbot_infrastructure.db import Quote as QuoteRow
+from vless_shopbot_infrastructure.device_pricing import DEVICE_LIMIT
 
 from .common import Store, kop
 

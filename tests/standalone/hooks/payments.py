@@ -18,8 +18,8 @@ import httpx
 from sqlalchemy import select
 
 from shop_bot.standalone.payments import REVIEW_STATES, StandalonePayments
-from sunrise_infrastructure.db import Order, Setting
 from vless_shopbot_core.testing.contracts import NotApplicable
+from vless_shopbot_infrastructure.db import Order, Setting
 
 if TYPE_CHECKING:
     from ..harness import Shop

@@ -18,9 +18,9 @@ from shop_bot.standalone.jobs import (
     put_operation,
 )
 from shop_bot.standalone.jobs import operations as stored_operations
-from sunrise_infrastructure.db import Job
 from vless_shopbot_core.models import JobRequest
 from vless_shopbot_core.operations import OperationRecord, OperationsQueue
+from vless_shopbot_infrastructure.db import Job
 
 if TYPE_CHECKING:
     from ..harness import Shop

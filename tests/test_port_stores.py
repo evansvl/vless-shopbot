@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from shop_bot.port.stores import StoreSettings
-from sunrise_infrastructure.migrations import upgrade
+from vless_shopbot_infrastructure.migrations import upgrade
 
 
 def settings(**values):

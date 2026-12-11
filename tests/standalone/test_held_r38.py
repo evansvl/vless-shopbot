@@ -18,11 +18,11 @@ from core.screens.runner import open_world, play
 from sqlalchemy import func, select
 
 from shop_bot.standalone.panel import StandalonePanel
-from sunrise_infrastructure.db import Job, Setting
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from sunrise_infrastructure.retention import fenced_in
 from vless_shopbot_core.errors import Conflict
 from vless_shopbot_core.texts import TEXTS
+from vless_shopbot_infrastructure.db import Job, Setting
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
+from vless_shopbot_infrastructure.retention import fenced_in
 
 from .databases import Postgres
 from .screens.backend import StandaloneScreens

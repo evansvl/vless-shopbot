@@ -8,9 +8,11 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from sunrise_infrastructure import renewal_reminders
-from sunrise_infrastructure.notifications import NotificationService
-from sunrise_infrastructure.renewal_reminders import (
+from vless_shopbot_core.bot.info import percent_text
+from vless_shopbot_core.look import moment_in, rub
+from vless_shopbot_infrastructure import renewal_reminders
+from vless_shopbot_infrastructure.notifications import NotificationService
+from vless_shopbot_infrastructure.renewal_reminders import (
     DEFAULT_HOURS_BEFORE,
     dedupe_key,
     reminder_content,
@@ -19,8 +21,6 @@ from sunrise_infrastructure.renewal_reminders import (
     reminder_window,
     stage_is_current,
 )
-from vless_shopbot_core.bot.info import percent_text
-from vless_shopbot_core.look import moment_in, rub
 
 MOMENT = datetime(2026, 11, 11, 9, 0, tzinfo=UTC)
 QUOTE = {"period_days": 30, "total": "1212.50", "currency": "RUB"}
@@ -58,7 +58,7 @@ def test_default_schedule_is_three_days_and_one_day_before_the_end():
     ],
 )
 def test_invalid_schedule_falls_back_to_the_default_and_warns_once(value, caplog):
-    with caplog.at_level(logging.WARNING, logger="sunrise_infrastructure.renewal_reminders"):
+    with caplog.at_level(logging.WARNING, logger="vless_shopbot_infrastructure.renewal_reminders"):
         assert reminder_schedule(value) == DEFAULT_HOURS_BEFORE
         assert reminder_schedule(value) == DEFAULT_HOURS_BEFORE
     assert [record.levelno for record in caplog.records] == [logging.WARNING]

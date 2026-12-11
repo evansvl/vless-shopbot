@@ -21,11 +21,11 @@ from sqlalchemy import select
 from shop_bot.port.commerce import Commerce
 from shop_bot.port.settings import ApplicationPolicy
 from shop_bot.standalone.store import COMMERCE_KEY
-from sunrise_infrastructure.db import Job, Setting
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from sunrise_infrastructure.panel_v3 import RemnawaveProduction
 from vless_shopbot_core.models import Promo
 from vless_shopbot_core.testing.contracts._support import customer, key
+from vless_shopbot_infrastructure.db import Job, Setting
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
+from vless_shopbot_infrastructure.panel_v3 import RemnawaveProduction
 
 from .hooks.store import SQUADS, owner_settings
 

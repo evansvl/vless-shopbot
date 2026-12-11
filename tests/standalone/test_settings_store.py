@@ -15,9 +15,9 @@ from shop_bot.db.settings import ENV_KEYS
 from shop_bot.services.settings import BOOLEAN_KEYS, SECRET_KEYS, TEXT_KEYS
 from shop_bot.standalone import StandaloneContext
 from shop_bot.standalone import settings as standalone
-from sunrise_infrastructure.db import Database, Setting
 from vless_shopbot_core.errors import SettingsInvalid
 from vless_shopbot_core.models import ShopScope
+from vless_shopbot_infrastructure.db import Database, Setting
 
 SCOPE = ShopScope(shop_id="instance-a21", bot_id="shop", bot_code="std021", tg_bot_id=7_100_000_021)
 TOKEN = "7000000021:" + "a" * 35

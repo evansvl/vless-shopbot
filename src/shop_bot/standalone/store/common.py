@@ -1,6 +1,6 @@
 """What the store ports of one installation share (plan 3.3, row 2.2).
 
-The ports wrap the storage of `sunrise_infrastructure`: accounts are `v5_accounts`, tariffs are
+The ports wrap the storage of `vless_shopbot_infrastructure`: accounts are `v5_accounts`, tariffs are
 `v5_products` with the periods of `v5_settings["periods"]`, the one subscription of an account is
 `v5_subscriptions` with its `v5_segments`, quotes are `v5_quotes`, documents and consents are
 `v5_settings["legal"]` and `v6_legal_consents`, promo codes are `v5_settings["discounts"]`.
@@ -28,15 +28,15 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, OperationalError
 
-from sunrise_infrastructure.db import Account, Block, Setting
-from sunrise_infrastructure.db import now as _system_now
 from vless_shopbot_core.errors import DomainError, NotFound, TemporaryFailure
+from vless_shopbot_infrastructure.db import Account, Block, Setting
+from vless_shopbot_infrastructure.db import now as _system_now
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from sunrise_infrastructure.commerce import Commerce
     from vless_shopbot_core.models import ShopScope
+    from vless_shopbot_infrastructure.commerce import Commerce
 
     from ..context import StandaloneContext
 
@@ -49,18 +49,18 @@ COMMERCE_KEY = "store.commerce"
 ENGINE_MODULES = (
     "shop_bot.port.commerce",
     "shop_bot.port.payments",
-    "sunrise_infrastructure.accounts",
-    "sunrise_infrastructure.admin_operations",
-    "sunrise_infrastructure.billing",
-    "sunrise_infrastructure.commerce",
-    "sunrise_infrastructure.loyalty",
-    "sunrise_infrastructure.notifications",
-    "sunrise_infrastructure.panel_entitlements",
-    "sunrise_infrastructure.promos",
-    "sunrise_infrastructure.provisioning",
-    "sunrise_infrastructure.refund_reviews",
-    "sunrise_infrastructure.retention",
-    "sunrise_infrastructure.subscription_archive",
+    "vless_shopbot_infrastructure.accounts",
+    "vless_shopbot_infrastructure.admin_operations",
+    "vless_shopbot_infrastructure.billing",
+    "vless_shopbot_infrastructure.commerce",
+    "vless_shopbot_infrastructure.loyalty",
+    "vless_shopbot_infrastructure.notifications",
+    "vless_shopbot_infrastructure.panel_entitlements",
+    "vless_shopbot_infrastructure.promos",
+    "vless_shopbot_infrastructure.provisioning",
+    "vless_shopbot_infrastructure.refund_reviews",
+    "vless_shopbot_infrastructure.retention",
+    "vless_shopbot_infrastructure.subscription_archive",
 )
 """Engine modules on the store's and payments' paths whose `now()` follows the shop's clock."""
 
@@ -93,7 +93,7 @@ def on_the_shop_clock(clock: Callable[[], datetime], fn: Callable[..., Any]) -> 
     The store and the payment ports call the engine this way: the ports stamp quotes on the
     shop's clock, so the engine checks them on it too (in production both are the system clock).
     It covers the module-level `now()` of `ENGINE_MODULES` only. Column defaults of
-    `sunrise_infrastructure.db` (for example `Job.available_at`, `created_at`) and SQL `now()`
+    `vless_shopbot_infrastructure.db` (for example `Job.available_at`, `created_at`) and SQL `now()`
     stay on the system clock; code that compares times sets them from `ctx.clock` itself.
     """
     _follow_the_shop_clock()

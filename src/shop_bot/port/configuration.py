@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Setting, active_transaction
+from vless_shopbot_infrastructure.db import Setting, active_transaction
 
 log = logging.getLogger(__name__)
 

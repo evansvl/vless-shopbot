@@ -14,9 +14,9 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 from sqlalchemy import event
 
-from sunrise_infrastructure.gifts import same_instant
 from vless_shopbot_core.models import Promo
 from vless_shopbot_core.testing.contracts._support import customer, key
+from vless_shopbot_infrastructure.gifts import same_instant
 
 from .test_store_new_link import _instant, _production_shop, _row
 

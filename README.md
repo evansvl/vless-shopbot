@@ -140,9 +140,9 @@ SQL
 6. Проверьте без изменений, кого удалит удаление, когда вы его включите. Команда ничего не меняет и не обращается к панели:
 
 ```bash
-docker compose exec bot python -m sunrise_infrastructure.retention_dry_run
-docker compose exec bot python -m sunrise_infrastructure.retention_dry_run --days 30
-docker compose exec -T bot python -m sunrise_infrastructure.retention_dry_run --csv > retention.csv
+docker compose exec bot python -m vless_shopbot_infrastructure.retention_dry_run
+docker compose exec bot python -m vless_shopbot_infrastructure.retention_dry_run --days 30
+docker compose exec -T bot python -m vless_shopbot_infrastructure.retention_dry_run --csv > retention.csv
 ```
 
 Без `--days` берётся срок из настроек, а если удаление выключено, 7 дней. Подписки делятся на три группы, у каждой строки указана причина:

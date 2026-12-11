@@ -43,7 +43,6 @@ from sqlalchemy import select
 from werkzeug.security import generate_password_hash
 
 from shop_bot.port.configuration import Configuration
-from sunrise_infrastructure.db import Setting
 from vless_shopbot_core.errors import SettingsInvalid
 from vless_shopbot_core.models import FieldError, LoadedSettings, ShopScope
 from vless_shopbot_core.settings import (
@@ -61,6 +60,7 @@ from vless_shopbot_core.settings.meta import Leaf, leaf_map
 from vless_shopbot_core.settings.validation import nest
 from vless_shopbot_core.settings.validators import admin_id_items, tme_channel
 from vless_shopbot_core.texts import OLD_SETTING_KEYS, html_escape
+from vless_shopbot_infrastructure.db import Setting
 
 from .context import StandaloneContext
 from .jobs import temporary_errors
@@ -584,7 +584,7 @@ def stored_shop_settings(db: Any) -> ShopSettings:
     a paid topup, and the engine pays referral rewards of an order, by these settings (row 2.6).
     Inside a transaction of `db` it reads in that transaction.
     """
-    from sunrise_infrastructure.db import active_transaction
+    from vless_shopbot_infrastructure.db import active_transaction
 
     current = active_transaction.get()
     if current is not None and current[0] is db:
@@ -631,7 +631,7 @@ def current_admin_ids(db: Any, env: Mapping[str, str] | None = None) -> tuple[st
     its next update.
     """
     from shop_bot.core.config import process_env
-    from sunrise_infrastructure.db import active_transaction
+    from vless_shopbot_infrastructure.db import active_transaction
 
     env = process_env() if env is None else env
     override = (env.get("ADMIN_TELEGRAM_ID") or "").strip()

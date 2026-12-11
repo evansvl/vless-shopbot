@@ -5,7 +5,7 @@ import logging
 from sqlalchemy import create_engine
 
 from shop_bot.port.stores import StoreSettings
-from sunrise_infrastructure.migrations import upgrade
+from vless_shopbot_infrastructure.migrations import upgrade
 
 
 def main():

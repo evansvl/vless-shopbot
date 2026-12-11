@@ -26,7 +26,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from shop_bot.standalone.compose import AppParts, standalone_app
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.errors import NotFound
+from vless_shopbot_core.models import ShopScope, SubscriptionExtras
+from vless_shopbot_core.ports import PanelBackend, Subscriptions
+from vless_shopbot_infrastructure.db import (
     Account,
     Order,
     PanelObservation,
@@ -34,10 +37,7 @@ from sunrise_infrastructure.db import (
     Setting,
     take_subscription_seq,
 )
-from sunrise_infrastructure.db import Subscription as SubscriptionRow
-from vless_shopbot_core.errors import NotFound
-from vless_shopbot_core.models import ShopScope, SubscriptionExtras
-from vless_shopbot_core.ports import PanelBackend, Subscriptions
+from vless_shopbot_infrastructure.db import Subscription as SubscriptionRow
 
 from ..databases import Postgres
 from ..harness import ManualClock, StandaloneHarness

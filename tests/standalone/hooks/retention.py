@@ -14,13 +14,13 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from sunrise_infrastructure.db import Job, Setting, Subscription
-from sunrise_infrastructure.retention import (
+from vless_shopbot_infrastructure.db import Job, Setting, Subscription
+from vless_shopbot_infrastructure.retention import (
     ProductionNumericBinding,
     RetentionState,
     UUIDBinding,
 )
-from sunrise_infrastructure.subscription_archive import ArchiveState
+from vless_shopbot_infrastructure.subscription_archive import ArchiveState
 
 if TYPE_CHECKING:
     from ..harness import Shop

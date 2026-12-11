@@ -15,10 +15,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Account, PromoClaim, Setting
-from sunrise_infrastructure.promos import Promos as EnginePromos
 from vless_shopbot_core.errors import DomainError, InvalidInput
 from vless_shopbot_core.models import Promo, SalesStatus, ShopScope, Subscription
+from vless_shopbot_infrastructure.db import Account, PromoClaim, Setting
+from vless_shopbot_infrastructure.promos import Promos as EnginePromos
 
 from .catalog import engine_error
 from .common import Store, kop

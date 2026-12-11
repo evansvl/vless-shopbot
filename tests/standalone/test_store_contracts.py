@@ -21,13 +21,13 @@ from shop_bot.port.settings import ApplicationPolicy
 from shop_bot.standalone import NotYetImplemented, build_backends
 from shop_bot.standalone.store import COMMERCE_KEY
 from shop_bot.standalone.stubs import stub
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import Order, Quote, Setting, Subscription
 from vless_shopbot_core.errors import InvalidInput, NotFound
 from vless_shopbot_core.models import MerchantMethod, Payment, QuoteRequest, Settlement
 from vless_shopbot_core.ports import Backends, Balance, MerchantGateway, Payments
 from vless_shopbot_core.testing.contracts import CONTRACTS, NotApplicable
 from vless_shopbot_core.testing.contracts._support import customer, first_option
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import Order, Quote, Setting, Subscription
 
 from .harness import StandaloneHarness, _wrap
 from .hooks.store import owner_settings

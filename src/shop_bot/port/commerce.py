@@ -4,10 +4,10 @@ from sqlalchemy import select
 
 from shop_bot.integrations.payments.common import Invoice
 from shop_bot.port.models import Checkout
-from sunrise_infrastructure.commerce import Commerce as CustomerCommerce
-from sunrise_infrastructure.db import Block, Payment, now
-from sunrise_infrastructure.legal import Legal
 from vless_shopbot_core.errors import DomainError
+from vless_shopbot_infrastructure.commerce import Commerce as CustomerCommerce
+from vless_shopbot_infrastructure.db import Block, Payment, now
+from vless_shopbot_infrastructure.legal import Legal
 
 
 class WebsiteLegal(Legal):
@@ -140,7 +140,7 @@ class Commerce(CustomerCommerce):
         """
         from shop_bot.standalone.referrals import accrue_order_in
         from shop_bot.standalone.settings import stored_shop_settings
-        from sunrise_infrastructure import commerce as engine
+        from vless_shopbot_infrastructure import commerce as engine
 
         accrue_order_in(s, a.id, o, stored_shop_settings(self.db), engine.now())
 
@@ -149,7 +149,7 @@ class Commerce(CustomerCommerce):
         proportion, once per event (spec 4.14, row 2.6)."""
         from shop_bot.standalone.balance import kop_exact
         from shop_bot.standalone.referrals import order_event_in
-        from sunrise_infrastructure import commerce as engine
+        from vless_shopbot_infrastructure import commerce as engine
 
         checkout = s.get(Checkout, order.id)
         if checkout is not None and payment.provider_id != checkout.external_id:

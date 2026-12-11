@@ -44,17 +44,6 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from shop_bot.port.models import Checkout, CheckoutEvent
-from sunrise_infrastructure.db import (
-    Account,
-    Audit,
-    BalanceLedger,
-    Ledger,
-    Order,
-    PaymentRefundEvent,
-    Quote,
-    ReferralLedger,
-    uid,
-)
 from vless_shopbot_core.errors import (
     Conflict,
     DomainError,
@@ -109,6 +98,17 @@ from vless_shopbot_core.money.referrals import (
 )
 from vless_shopbot_core.money.review import ManualReview
 from vless_shopbot_core.texts import render
+from vless_shopbot_infrastructure.db import (
+    Account,
+    Audit,
+    BalanceLedger,
+    Ledger,
+    Order,
+    PaymentRefundEvent,
+    Quote,
+    ReferralLedger,
+    uid,
+)
 
 from .context import StandaloneContext
 from .payments import (

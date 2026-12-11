@@ -19,8 +19,10 @@ from shop_bot.integrations.payments import PROVIDERS
 from shop_bot.integrations.payments.common import PaymentError, PaymentRejected, minor
 from shop_bot.integrations.payments.config import build, load
 from shop_bot.port.models import Checkout, CheckoutEvent
-from sunrise_infrastructure.billing import Billing, VerifiedPayment
-from sunrise_infrastructure.db import (
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.money.bonuses import BonusEntry, on_transition
+from vless_shopbot_infrastructure.billing import Billing, VerifiedPayment
+from vless_shopbot_infrastructure.db import (
     Account,
     Audit,
     Job,
@@ -31,8 +33,6 @@ from sunrise_infrastructure.db import (
     Subscription,
     now,
 )
-from vless_shopbot_core.errors import DomainError
-from vless_shopbot_core.money.bonuses import BonusEntry, on_transition
 
 log = logging.getLogger(__name__)
 TERMINAL = {"fulfilled", "canceled", "expired", "failed", "invoice_failed", "manual_review"}

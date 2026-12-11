@@ -10,7 +10,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from sunrise_infrastructure.panel import PanelReview
+from vless_shopbot_infrastructure.panel import PanelReview
 
 from .test_panel_auto import TARGET, auto_panel, binding, panel_user
 
@@ -125,7 +125,7 @@ def test_panel28_rotation_rejects_unverified_paid_expiry_before_start(expiry, pa
 
 
 def test_panel28_uncertain_rotation_reconciles_without_second_post():
-    from sunrise_infrastructure.panel import PanelUnavailable
+    from vless_shopbot_infrastructure.panel import PanelUnavailable
 
     panel, identity, state = fixture_panel()
     state["timeout"] = True

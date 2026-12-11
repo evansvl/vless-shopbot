@@ -13,9 +13,9 @@ import pytest
 from sqlalchemy import select
 
 from shop_bot.standalone.store import COMMERCE_KEY
-from sunrise_infrastructure.db import Account, Job, Setting
 from vless_shopbot_core.errors import Forbidden
 from vless_shopbot_core.testing.contracts._support import customer, key
+from vless_shopbot_infrastructure.db import Account, Job, Setting
 
 from .test_store_new_link import RotatingPanel, _now, production_commerce
 

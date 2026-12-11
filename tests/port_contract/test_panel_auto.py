@@ -12,8 +12,8 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from sunrise_infrastructure import panel as panel_module
-from sunrise_infrastructure.panel import PanelReview, PanelUnavailable, RemnawaveTest
+from vless_shopbot_infrastructure import panel as panel_module
+from vless_shopbot_infrastructure.panel import PanelReview, PanelUnavailable, RemnawaveTest
 
 SQUAD = "20000000-0000-4000-8000-000000000002"
 SYNTHETIC = "synthetic-credential-placeholder"
@@ -265,8 +265,8 @@ def test_creation_response_cannot_claim_another_identity():
 
 
 def test_durable_binding_revalidation_denies_concurrent_panel_identity_change():
-    from sunrise_infrastructure.db import Account
-    from sunrise_infrastructure.provisioning import Provisioning
+    from vless_shopbot_infrastructure.db import Account
+    from vless_shopbot_infrastructure.provisioning import Provisioning
 
     identity = binding()
     panel = auto_panel(lambda _: pytest.fail("Revalidation cannot make HTTP requests"))

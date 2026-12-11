@@ -23,10 +23,10 @@ from aiogram import Router
 from aiogram.filters import Filter
 from aiogram.types import Message
 
-from sunrise_infrastructure.security import digest
 from vless_shopbot_core.conversations import Action, OnAction
 from vless_shopbot_core.errors import DomainError as AuthError
 from vless_shopbot_core.middleware import UpdateContext
+from vless_shopbot_infrastructure.security import digest
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +53,7 @@ class _StartLink(Filter):
 
 def cabinet_router(accounts: Any) -> Router:
     """The login router over the runtime's `Accounts`; without them the login is unavailable."""
-    from sunrise_infrastructure.telegram_auth import TelegramAuth
+    from vless_shopbot_infrastructure.telegram_auth import TelegramAuth
 
     router = Router(name="standalone.cabinet")
 

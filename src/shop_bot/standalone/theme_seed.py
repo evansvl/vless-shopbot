@@ -6,7 +6,7 @@ From the bundled shipap bot (`Runtime._initialize_theme` with the fallbacks of
 shipap's theme.py at cbcea3b), moved here in row 3.8 before that bot is removed.
 """
 
-from sunrise_infrastructure.db import Setting
+from vless_shopbot_infrastructure.db import Setting
 
 FALLBACKS = {
     "catalog": "🛍",

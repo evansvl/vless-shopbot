@@ -21,10 +21,10 @@ from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.engine import make_url
 from test_shipap_background_jobs import BINDING
 
-from sunrise_infrastructure import panel_entitlements
-from sunrise_infrastructure import retention_dry_run as dry_run
-from sunrise_infrastructure.commerce import Commerce
-from sunrise_infrastructure.db import (
+from vless_shopbot_infrastructure import panel_entitlements
+from vless_shopbot_infrastructure import retention_dry_run as dry_run
+from vless_shopbot_infrastructure.commerce import Commerce
+from vless_shopbot_infrastructure.db import (
     Account,
     Audit,
     Base,
@@ -35,7 +35,7 @@ from sunrise_infrastructure.db import (
     Subscription,
     now,
 )
-from sunrise_infrastructure.retention import RetentionService
+from vless_shopbot_infrastructure.retention import RetentionService
 
 jobs = background.jobs  # the shared SQLite fixture: account 7 with expired "sub-expired"
 README = Path(__file__).resolve().parents[1] / "README.md"
@@ -162,7 +162,7 @@ def test_lists_three_groups_and_writes_nothing(shop):
 def test_every_hold_reason_has_a_group_and_plain_text():
     import inspect
 
-    from sunrise_infrastructure import retention
+    from vless_shopbot_infrastructure import retention
 
     source = inspect.getsource(retention.RetentionService)
     reasons = set(re.findall(r'return "([a-z_]+)"', source)) | set(
@@ -322,7 +322,7 @@ def live_binding(sid, account, *, scope_id="shop", panel_host="panel.example"):
 )
 def test_production_scope_proof_accepts_a_registered_live_binding(shop, record, group):
     """A broken proof must not make the dry run say «nobody» while real deletion goes ahead."""
-    from sunrise_infrastructure.panel_v3 import production_binding_key
+    from vless_shopbot_infrastructure.panel_v3 import production_binding_key
 
     add_subscription(shop.db, 20, "sub-live", timedelta(days=10), username="live_user")
     with shop.db.transaction() as session:
@@ -376,7 +376,7 @@ def test_pre_update_query_names_existing_tables_and_columns():
 
 
 def test_readme_turns_deletion_off_with_a_value_the_old_code_accepts():
-    from sunrise_infrastructure.retention import RetentionPolicy
+    from vless_shopbot_infrastructure.retention import RetentionPolicy
 
     blocks = readme_sql_blocks()
     off = [block for block in blocks if '"enabled": false' in block]
@@ -422,7 +422,7 @@ def postgres():
 
 
 def test_pre_update_query_and_dry_run_on_postgres(postgres):
-    from sunrise_infrastructure.migrations import upgrade
+    from vless_shopbot_infrastructure.migrations import upgrade
 
     upgrade(postgres.engine)
     add_subscription(postgres, 1, "old", timedelta(days=9), username="old_user")

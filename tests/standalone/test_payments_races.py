@@ -14,8 +14,6 @@ from sqlalchemy import func, select
 
 from shop_bot.port.models import Checkout
 from shop_bot.standalone.payments import StandalonePayments
-from sunrise_infrastructure.db import Order, Segment
-from sunrise_infrastructure.db import Payment as PaymentRecord
 from vless_shopbot_core.models import MessageRef, PaymentRequest
 from vless_shopbot_core.testing.contracts._support import (
     buy,
@@ -26,6 +24,8 @@ from vless_shopbot_core.testing.contracts._support import (
     open_payment,
     renew_quote,
 )
+from vless_shopbot_infrastructure.db import Order, Segment
+from vless_shopbot_infrastructure.db import Payment as PaymentRecord
 
 from .races import race
 

@@ -77,7 +77,7 @@ class Action:
     """True for `a:<action>[:<id>]`: `data` is `{"id": id}` or empty; `OnStable` checks the id."""
 
 
-# Buttons of reminders and payment notices sent by the old bot (`sunrise_infrastructure.
+# Buttons of reminders and payment notices sent by the old bot (`vless_shopbot_infrastructure.
 # notifications`) stay in chats after the update; they open the same stable actions.
 _OLD_NOTICES = {"notice:subscriptions": "subscriptions", "notice:main": "main"}
 _OLD_RENEW = "notice:renew:"

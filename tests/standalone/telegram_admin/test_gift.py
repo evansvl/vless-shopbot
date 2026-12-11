@@ -16,8 +16,8 @@ from hypothesis import strategies as st
 from sqlalchemy import func, select
 
 from shop_bot.standalone.telegram_admin.gift import parse_days
-from sunrise_infrastructure.admin_operations import AdminOperations
-from sunrise_infrastructure.db import Account, Product, Segment, Subscription
+from vless_shopbot_infrastructure.admin_operations import AdminOperations
+from vless_shopbot_infrastructure.db import Account, Product, Segment, Subscription
 
 from ..races import Overlap, race_sync
 from .drafts import refused_after_losing, stale_for_second_admin

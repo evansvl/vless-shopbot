@@ -9,9 +9,9 @@ from sqlalchemy import select
 
 from shop_bot.standalone.balance import write_journal_in
 from shop_bot.standalone.referrals import StandaloneReferrals
-from sunrise_infrastructure.db import Account, Order, Quote, uid
 from vless_shopbot_core.errors import NotFound
 from vless_shopbot_core.money.referrals import JournalEntry
+from vless_shopbot_infrastructure.db import Account, Order, Quote, uid
 
 if TYPE_CHECKING:
     from ..harness import Shop

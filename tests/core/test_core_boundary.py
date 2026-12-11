@@ -17,7 +17,7 @@ FORBIDDEN = (
     "redis",
     "httpx",
     "aiohttp",
-    "sunrise_infrastructure",
+    "vless_shopbot_infrastructure",
     "shop_bot",
 )
 # The bot layer (row 3.1) runs on aiogram, and aiogram brings its own HTTP client, aiohttp:

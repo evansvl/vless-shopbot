@@ -2,11 +2,11 @@
 
 from alembic import context
 
-from sunrise_infrastructure.db import Base
+from vless_shopbot_infrastructure.db import Base
 
 connection = context.config.attributes.get("connection")
 if connection is None or connection.dialect.name != "postgresql":
-    raise RuntimeError("Run migrations through sunrise_infrastructure.migrations.upgrade.")
+    raise RuntimeError("Run migrations through vless_shopbot_infrastructure.migrations.upgrade.")
 context.configure(
     connection=connection,
     target_metadata=Base.metadata,

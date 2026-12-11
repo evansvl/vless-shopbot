@@ -14,7 +14,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
-from sunrise_infrastructure.db import Account, Notification, Product, Segment, Subscription
+from vless_shopbot_infrastructure.db import Account, Notification, Product, Segment, Subscription
 
 from .test_identity import OWNER, STRANGER, Admin, message, press
 

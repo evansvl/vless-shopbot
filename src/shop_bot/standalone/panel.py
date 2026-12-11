@@ -58,17 +58,6 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from sunrise_infrastructure.db import Account, Audit, Job, PanelObservation, Setting, Subscription
-from sunrise_infrastructure.db import Device as DeviceRow
-from sunrise_infrastructure.panel import (
-    PanelMissing,
-    PanelReview,
-    PanelUnavailable,
-    PanelUsernameConflict,
-    RemnawaveTest,
-)
-from sunrise_infrastructure.panel_v3 import RemnawaveV3, instant, production_binding_key
-from sunrise_infrastructure.retention import fenced_in
 from vless_shopbot_core.errors import Conflict, DomainError, Forbidden, NotFound, TemporaryFailure
 from vless_shopbot_core.models import Device, DeviceRemoval, ShopScope
 from vless_shopbot_core.models import Subscription as CoreSubscription
@@ -82,6 +71,24 @@ from vless_shopbot_core.panel_names import (
     panel_name_base,
     panel_username,
 )
+from vless_shopbot_infrastructure.db import (
+    Account,
+    Audit,
+    Job,
+    PanelObservation,
+    Setting,
+    Subscription,
+)
+from vless_shopbot_infrastructure.db import Device as DeviceRow
+from vless_shopbot_infrastructure.panel import (
+    PanelMissing,
+    PanelReview,
+    PanelUnavailable,
+    PanelUsernameConflict,
+    RemnawaveTest,
+)
+from vless_shopbot_infrastructure.panel_v3 import RemnawaveV3, instant, production_binding_key
+from vless_shopbot_infrastructure.retention import fenced_in
 
 from .context import StandaloneContext, SystemClock
 from .jobs import backoff, check_scope, close_operation, put_operation, temporary_errors
@@ -318,8 +325,8 @@ def request_sync_in(session: Session, commerce: Any, subscription_id: str) -> bo
     subscription in cleanup or archive, none in maintenance, none without confirmed rights.
     For a module that changes a subscription and wants the sync in the same transaction.
     """
-    from sunrise_infrastructure import panel_entitlements
-    from sunrise_infrastructure.retention import assert_mutation_allowed_in
+    from vless_shopbot_infrastructure import panel_entitlements
+    from vless_shopbot_infrastructure.retention import assert_mutation_allowed_in
 
     hint = session.get(Subscription, subscription_id)
     if hint is None:
@@ -469,7 +476,7 @@ class StandalonePanel:
         self, account_id: int, subscription_id: str, hwids: list[str], bulk: bool, key: str
     ) -> DeviceRemoval:
         """`revoke_devices` as the old devices screen called it, after its panel refresh."""
-        from sunrise_infrastructure.customer_operations import CustomerOperations
+        from vless_shopbot_infrastructure.customer_operations import CustomerOperations
 
         commerce = self.commerce()
         # The old screen refreshed the inventory first: `v5_devices` follow the panel. A panel
@@ -1404,7 +1411,7 @@ class PanelRename:
     def _create(self, connection: PanelConnection, sid: str, state: dict[str, Any]) -> None:
         """Step 3: a new user with the new name and the old link and keys; the subscription
         and every stored copy of its binding point to it."""
-        from sunrise_infrastructure.panel_contacts import profile_contacts
+        from vless_shopbot_infrastructure.panel_contacts import profile_contacts
 
         name, notes = state["rw_username"], state["rw_rename"] or {}
         snapshot = notes.get("snapshot") or {}
