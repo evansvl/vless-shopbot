@@ -1543,6 +1543,10 @@ def _status(
         return "refunded"
     if checkout.provider_status == "chargeback":
         return "charged_back"
+    if "paid" in events and events & REVERSED_EVENTS:
+        # Plan 10.16: a confirmed payment the provider took back stays returned, whatever it
+        # reported after (expired, canceled, a repeated paid): events are kept one per status.
+        return "charged_back" if "chargeback" in events else "refunded"
     if order.fulfilled_at is not None or record is not None or checkout.state in PAID:
         return "succeeded"
     if checkout.review and _paid_in_review(events):

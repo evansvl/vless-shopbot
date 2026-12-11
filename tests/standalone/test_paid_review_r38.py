@@ -4,7 +4,8 @@
 engine's review states, a provider review after the confirmed payment, or a provisioning job
 that stopped. `_status` keeps such an order paid (R6, lead decision L2): it is keyed on a
 recorded paid `CheckoutEvent`, so a later expired or canceled event does not make it failed;
-only a refund or a chargeback takes it back. A topup sent to review is never paid by its link
+only a refund or a chargeback takes it back, and then the order shows as returned whatever the
+provider reported after it (plan 10.16). A topup sent to review is never paid by its link
 again (review of 7198499). Provider events go through the real `Payments.apply`.
 """
 
@@ -118,7 +119,9 @@ def expected(events: list[str]) -> tuple[str, bool]:
     Without a reversal, a confirmed payment is paid whatever came before or after it (L2); a
     review event before or after it marks it for review. Without a payment the last terminal
     event decides; a review alone is failed (row 3.8, 4a). A refund or a chargeback reported
-    last is the order's state; reported earlier, the order stays unpaid and on review.
+    last is the order's state. A confirmed payment taken back earlier stays returned whatever
+    came after (plan 10.16): charged back if there was a chargeback, else refunded. A reversal
+    without a confirmed payment leaves the order unpaid: failed.
     """
     seen_events = set(events)
     if events and events[-1] in ("refund", "refunded"):
@@ -126,6 +129,8 @@ def expected(events: list[str]) -> tuple[str, bool]:
     if events and events[-1] == "chargeback":
         return "charged_back", False
     reversed_ = bool(seen_events & set(REVERSALS))
+    if "paid" in seen_events and reversed_:
+        return ("charged_back" if "chargeback" in seen_events else "refunded"), False
     if "paid" in seen_events and not reversed_:
         return "succeeded", bool(seen_events & set(REVIEWS))
     if reversed_ or seen_events & set(REVIEWS):
@@ -177,6 +182,59 @@ async def test_a_late_expiry_never_fails_a_paid_order_on_review(shop, events):
         apply(raw, payment.id, status)
     found = await seen(h, s, c, payment.id)
     assert (found.status, found.review, found.confirmation_url) == ("succeeded", True, None)
+
+
+PAID_REFUND_EXPIRED = [
+    list(order) for order in itertools.permutations(["paid", "refund", "expired"])
+] + [
+    ["paid", "refunded", "canceled"],
+    ["paid", "chargeback", "expired"],
+    ["paid", "review", "refund", "expired"],
+]
+
+
+@pytest.mark.money
+@pytest.mark.parametrize("events", PAID_REFUND_EXPIRED, ids="-".join)
+async def test_a_payment_taken_back_stays_returned_in_any_order_of_events(shop, events):
+    """Plan 10.16: «оплачено → возврат → истёк» shows the order returned, not «Не удалось
+    выполнить», in every order of the three events; no link and no pay button."""
+    h, s, raw = shop
+    c, payment = await link_order(h, s)
+    for status in events:
+        apply(raw, payment.id, status)
+    found = await seen(h, s, c, payment.id)
+    status = "charged_back" if "chargeback" in events else "refunded"
+    assert (found.status, found.review, found.confirmation_url) == (status, False, None), events
+    shown = payment_link(SETTINGS, found, None, now=h.backends(s).clock.now())
+    assert not any("Оплатить" in b.text for row in shown.buttons for b in row), events
+
+
+@pytest.mark.money
+@pytest.mark.parametrize(
+    "events",
+    [["refund", "expired"], ["chargeback", "canceled"], ["refunded", "review"]],
+    ids="-".join,
+)
+async def test_a_reversal_without_a_confirmed_payment_is_not_shown_as_returned(shop, events):
+    """No paid event: nothing was taken back, the order stays unpaid and failed, no link."""
+    h, s, raw = shop
+    c, payment = await link_order(h, s)
+    for status in events:
+        apply(raw, payment.id, status)
+    found = await seen(h, s, c, payment.id)
+    assert (found.status, found.review, found.confirmation_url) == ("failed", False, None), events
+
+
+@pytest.mark.money
+async def test_a_refund_after_the_fulfilled_payment_wins_over_a_later_expiry(shop):
+    """The fulfilled order: the refund stays the order's state after a late expired event."""
+    h, s, raw = shop
+    c, payment = await link_order(h, s)
+    paid(raw, payment.id)
+    apply(raw, payment.id, "refund")
+    apply(raw, payment.id, "expired")
+    found = await seen(h, s, c, payment.id)
+    assert (found.status, found.review, found.confirmation_url) == ("refunded", False, None)
 
 
 async def test_recovery_that_gave_up_keeps_the_order_paid_on_review(shop):
