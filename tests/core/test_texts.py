@@ -590,14 +590,22 @@ def test_faq_topics_match_todays_help_center():
     )
 
 
+# The literals of the old bot's channel gate (shop_bot/port/membership.py, removed in row 3.8).
+OLD_CHANNEL_TEXTS = {
+    "channel_required": "Подпишитесь на канал, чтобы пользоваться ботом.",
+    "channel_check_failed": (
+        "Не удалось проверить подписку на канал. Попробуйте позже или обратитесь в поддержку."
+    ),
+    "channel_not_configured": "Не удалось проверить подписку на канал. Обратитесь в поддержку.",
+    "channel_title": "Подписка на канал",
+    "button_channel_joined": "Я подписался",
+    "button_channel_open": "Перейти в канал",
+}
+
+
 def test_channel_and_ban_texts_match_today():
-    source = (Path(__file__).resolve().parents[2] / "src/shop_bot/port/membership.py").read_text(
-        encoding="utf-8"
-    )
-    for key in ("channel_required", "channel_check_failed", "channel_not_configured"):
-        assert f'"{r(key, **dict.fromkeys(TEXTS[key].placeholders, BRAND))}"' in source
-    for key in ("channel_title", "button_channel_joined", "button_channel_open"):
-        assert f'"{r(key)}"' in source
+    for key, old in OLD_CHANNEL_TEXTS.items():
+        assert r(key, **dict.fromkeys(TEXTS[key].placeholders, BRAND)) == old
     middleware = (
         Path(__file__).resolve().parents[2] / "src/shop_bot/bot/middlewares.py"
     ).read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
 """One-off, task-bound media permissions, each after a fresh server authorization.
 
-From the bundled shipap bot (src/sunrise_bot/media_guard.py, cbcea3b), moved here in row 3.8.
+From the bundled shipap bot (media_guard.py at cbcea3b), moved here in row 3.8.
 """
 
 import asyncio

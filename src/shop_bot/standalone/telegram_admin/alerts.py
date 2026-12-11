@@ -1,7 +1,7 @@
 """«Устройство отвязано» alerts to the owner from the core bot (row 3.7).
 
 The same queue and states as the old `BotApplication.deliver_owner_alerts`
-(`sunrise_bot/adapter.py`): `BotAdmin` lists and claims `owner_device_unlink` jobs of the owner
+(the shipap bot's `adapter.py`): `BotAdmin` lists and claims `owner_device_unlink` jobs of the owner
 the process started with, a sent alert is acknowledged, a failed one keeps the old outcome
 (403 or a guard refusal → `blocked`, 429 → `pending` again, anything else → `review`, never
 resent). The text is the old one with every customer value escaped, and it ends with the

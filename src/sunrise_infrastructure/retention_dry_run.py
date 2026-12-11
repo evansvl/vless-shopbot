@@ -274,7 +274,7 @@ MOSCOW = timezone(timedelta(hours=3), "MSK")
 def _moscow(value):
     """«31.12.2026 21:30 МСК»; «Уточняется» for no date or one without a time zone.
 
-    The old bot's `moscow_datetime` (sunrise_bot/dates.py), kept here when the bot is removed.
+    The old bot's `moscow_datetime` (dates.py), kept here when the bot is removed.
     """
     if not value:
         return "Уточняется"

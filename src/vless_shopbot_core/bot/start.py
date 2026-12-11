@@ -1,7 +1,7 @@
 """Start, consent to the documents, channel subscription, ban and the main menu (row 3.2).
 
-Spec 8.3 and 8.6, behaviour of the current bot (`sunrise_bot.adapter`: `main`, `legal_gate`,
-`shop_bot.port.membership`, `shop_bot.bot.middlewares`):
+Spec 8.3 and 8.6, behaviour of the old bot (`adapter`: `main`, `legal_gate`, its channel gate
+`port/membership.py`, both removed in row 3.8, and `shop_bot.bot.middlewares`):
 
 - `/start` (with any payload: `ref_<code>` is taken by the middleware) clears the dialog and
   shows the main menu; «Главное меню» (`main`) and the stable `a:main` of old notices too.

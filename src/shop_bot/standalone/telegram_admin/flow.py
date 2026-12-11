@@ -1,6 +1,6 @@
 """The admin menu and its read-only sections (row 3.7, commit 8), from the shipap bot.
 
-The sections, their capabilities and their texts are `sunrise_bot/admin_flow.py`
+The sections, their capabilities and their texts are the shipap bot's `admin_flow.py`
 (`AdminFlow.execute`, `statistics`, `action_capability`); the calendar is `calendar.py`. Each
 handler is behind the router's `IsAdmin` root filter; it checks the capability of the section
 to show the right screen, and the server checks it again on every call.

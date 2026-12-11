@@ -1,8 +1,8 @@
 """Promo codes in the Telegram admin (row 3.7, commit 10) [M], from the shipap bot.
 
-`sunrise_bot/promo_admin.py` (`PromoAdminFlow`): the list, a promo card, delete with a
+the shipap bot's `promo_admin.py` (`PromoAdminFlow`): the list, a promo card, delete with a
 confirmation, and the creation steps: code, reward kind, value, product (free days), audience,
-total limit, review, save. `promo_reward` and `percent` are from `sunrise_bot/adapter.py`.
+total limit, review, save. `promo_reward` and `percent` are from the shipap bot's `adapter.py`.
 
 The draft is no longer a process-memory `Draft` with a revision: the typed values are the
 conversation's awaited input, the chosen ones the data of the next buttons, all in this user's

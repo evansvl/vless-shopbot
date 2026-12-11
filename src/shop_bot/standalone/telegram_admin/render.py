@@ -6,7 +6,7 @@ f-string with a customer value cannot reach Telegram HTML by mistake. Content a 
 owner wrote with formatting (a message, a broadcast) is shared content nodes, rendered by
 `nodes_html`, which escapes the text inside each node.
 
-From the shipap bot: `money` is `sunrise_bot/admin_flow.money`; the card layout is the old
+From the shipap bot: `money` is `admin_flow.money`; the card layout is the old
 `AdminFlow.show` (a bold title with the emoji of the section, an empty line, the body).
 """
 

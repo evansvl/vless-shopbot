@@ -1,6 +1,6 @@
 """A Telegram message with formatting as shared content nodes (row 3.7), from the shipap bot.
 
-`telegram_content` is `sunrise_bot/admin_flow.telegram_content`: UTF-16 entity ranges become
+`telegram_content` is the shipap bot's `admin_flow.telegram_content`: UTF-16 entity ranges become
 the shared, validated content tree, emoji and custom emoji kept. Only https links pass.
 """
 

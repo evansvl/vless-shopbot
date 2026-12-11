@@ -1,7 +1,7 @@
 """Subscriptions of the customer: list, card, connection, QR, link reset and devices (row 3.3).
 
 Spec 8.3 («Мои подписки (N)», «карточка подписки»), 4.4 («новая ссылка», «устройства»), 5.6 and
-the behaviour of the current bot (`sunrise_bot.adapter`: `subscriptions`, `subscription`,
+the behaviour of the old bot (`adapter`: `subscriptions`, `subscription`,
 `connect`, `connection_qr`, `devices_screen`, revoke and rotate):
 
 - the list (`subscriptions`, the stable `a:subscriptions` of old notices and `/subscriptions`)

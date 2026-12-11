@@ -1,7 +1,7 @@
 """Users in the Telegram admin (row 3.7, commit 9), from the shipap bot.
 
 Search, the user card with its sections and pages, invitees and a message to the user: the
-`users`, `user_detail` and `execute` branches of `sunrise_bot/admin_flow.py`. Every value of a
+`users`, `user_detail` and `execute` branches of the shipap bot's `admin_flow.py`. Every value of a
 user is escaped (`render.py`).
 
 Drafts no longer live in process memory: the awaited text is the conversation's input

@@ -1,6 +1,6 @@
 """The bot session guard of standalone: allowed bots, recipients and Telegram methods.
 
-From the bundled shipap bot (src/sunrise_bot/safety.py, cbcea3b), moved here in row 3.8.
+From the bundled shipap bot (safety.py at cbcea3b), moved here in row 3.8.
 """
 
 from collections.abc import Awaitable, Callable

@@ -3,7 +3,7 @@
 Notifications read this setting for their icons (`NotificationService._notice_presentation`), so
 standalone seeds it at start and adds icons that are missing, never overwriting the owner's.
 From the bundled shipap bot (`Runtime._initialize_theme` with the fallbacks of
-src/sunrise_bot/theme.py, cbcea3b), moved here in row 3.8 before that bot is removed.
+shipap's theme.py at cbcea3b), moved here in row 3.8 before that bot is removed.
 """
 
 from sunrise_infrastructure.db import Setting

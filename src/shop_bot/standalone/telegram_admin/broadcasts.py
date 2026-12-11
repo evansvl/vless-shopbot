@@ -2,7 +2,7 @@
 
 The list, a broadcast card, start and stop with a confirmation, and a new broadcast: a text
 with formatting, or a photo or an MP4 video with a caption, then a review with the number of
-recipients, then «Сохранить». From `sunrise_bot/admin_flow.py`: the `admin_broadcast*`
+recipients, then «Сохранить». From the shipap bot's `admin_flow.py`: the `admin_broadcast*`
 branches of `execute`, `broadcast_detail`, `upload_media`, `test_media`, `media_authorizer`.
 
 Files go only through the media guard of the bot's `GuardedSession` (`bot.session.media`,

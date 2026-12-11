@@ -1,7 +1,7 @@
 """Look of the core's messages, without aiogram: emoji, cards, money and dates.
 
 Texts carry no emoji (`texts` module docstring): a message adds them from `ICONS`, which keeps
-the Unicode emoji of the current bot (`sunrise_bot.theme.ICONS`), so the screens look as they
+the Unicode emoji of the old bot (`theme.ICONS`), so the screens look as they
 do today. The screens (`bot.ui`, `bot.info`) and the messages rendered outside an update
 (`render`) share these helpers; `render` must import without aiogram (test_core_boundary).
 """
@@ -153,7 +153,7 @@ EXTRA_ICONS = {
     "referral_count": "👫",
     "referral_link": "📨",
 }
-"""Emoji of today's theme (`sunrise_bot.theme.ICONS`) that `ui.ICONS` does not have yet."""
+"""Emoji of today's theme (the old bot's `theme.ICONS`) that `ui.ICONS` does not have yet."""
 
 
 def section(icon: str, title: str, value: object) -> str:

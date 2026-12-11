@@ -1,7 +1,7 @@
 """Catalog, purchase, renewal, tariff change and extra devices, up to the quote (row 3.4).
 
 Spec 3.3 (devices of a tariff, the period price), 4.4 (purchase, renewal, tariff change, extra
-devices), 4.5 (bonuses, methods) and 8.3, and the steps of the current bot (`sunrise_bot.adapter`:
+devices), 4.5 (bonuses, methods) and 8.3, and the steps of the old bot (`adapter`:
 `products`, `periods`, `bonus_choice`, `quote`):
 
 - «Каталог» lists the tariffs the shop can sell now; a customer with subscriptions buys another

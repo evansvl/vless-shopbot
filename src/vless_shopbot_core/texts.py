@@ -3,7 +3,7 @@
 Every user-facing text of the customer bot lives here so a hosted tenant can override it from
 the cabinet and a standalone owner from the settings screen. Message texts are Telegram HTML;
 button labels, captions and alerts are plain text. Heading and button emoji are not part of the
-texts: the theme adds them (``sunrise_bot.theme.ICONS``), so a custom emoji never breaks a text.
+texts: the theme adds them (the old bot's ``theme.ICONS``), so a custom emoji never breaks a text.
 
 - ``render(key, params, overrides)`` picks the tenant override or the default and substitutes
   the placeholders; values are HTML-escaped in HTML texts unless wrapped in ``Html``

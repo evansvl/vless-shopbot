@@ -1,6 +1,6 @@
 """«Подарить доступ» in the user card (row 3.7, commit 9) [M], from the shipap bot.
 
-The gift of `sunrise_bot/admin_flow.py` (`execute`: `admin_user_gift`, `admin_gift_product`;
+The gift of the shipap bot's `admin_flow.py` (`execute`: `admin_user_gift`, `admin_gift_product`;
 `parse_value("days")`; `save`, kind «gift»): a product, a number of days, a review, then
 `BotAdmin.bot_grant` with the idempotency key of the reviewed draft. The key is made once, when
 the review is shown, and kept in the data of «Сохранить»: a second press, or two presses at the

@@ -35,10 +35,13 @@ Later upstream changes ported into this distribution:
 - cbcea3b tests (bot and contract parts): bot scenarios through the real aiogram
   Dispatcher (tests/bot) and Remnawave adapter contracts (tests/contract, panel
   parts), ported to tests/port_reference and tests/port_contract and adapted to
-  this build. Tests of features this build does not have were dropped; payment
-  history checks are kept as strict xfail until that screen returns.
+  this build. Tests of features this build does not have were dropped. Row 3.8
+  removed tests/port_reference with the bundled bot; its engine-only tests moved
+  to tests/test_panel28_workflow.py, tests/test_telegram_content.py and
+  tests/test_bot_admin_engine.py, with their database helpers in
+  tests/engine_fixtures.py.
 
-Code of the bundled shipap bot (src/sunrise_bot, from cbcea3b) moved into the
+Code of the bundled shipap bot (upstream src/sunrise_bot at cbcea3b) moved into the
 standalone Telegram admin of the core bot (src/shop_bot/standalone/telegram_admin,
 row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
 - render.py: money() from admin_flow.py and the card layout of AdminFlow.show.
@@ -69,8 +72,10 @@ row 3.7), adapted to the core's UpdateContext, menu buttons and escaping:
 - utm.py: UTM links from AdminFlow.utm and recording /start utm_* from the
   message handler of adapter.py.
 
-Row 3.8 moves the parts of the bundled shipap bot that standalone keeps out of
-src/sunrise_bot before the old bot is removed:
+Row 3.8 moved the parts of the bundled shipap bot that standalone keeps out of
+it, then removed the bundled bot (src/sunrise_bot), its channel gate
+(src/shop_bot/port/membership.py) and src/sunrise_core/support_links.py, which
+only that bot used. The moved parts:
 - src/shop_bot/standalone/safety.py: safety.py (BotSafety, ProductionBotSafety,
   GuardedSession), the bot session guard; only formatting changed.
 - src/shop_bot/standalone/media_guard.py: media_guard.py (BotMediaGuard), the

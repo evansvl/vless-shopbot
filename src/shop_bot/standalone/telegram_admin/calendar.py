@@ -1,7 +1,7 @@
 """The date-range calendar of the admin statistics (row 3.7), from the shipap bot.
 
 `CalendarState`, `transition` and the layout of `render_calendar` are
-`sunrise_bot/admin_calendar.py`. The state no longer lives in a process-memory draft: every
+the shipap bot's `admin_calendar.py`. The state no longer lives in a process-memory draft: every
 button carries the next state in its menu data (`m:<token>`), so the calendar survives a
 restart and a button of one user is unknown to another. `state_data` and `state_from` turn the
 state into JSON-safe data and back, refusing anything out of range.

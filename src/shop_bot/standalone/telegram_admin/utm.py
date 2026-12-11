@@ -1,6 +1,6 @@
 """UTM links in the Telegram admin and recording `/start utm_*` (row 3.7, commit 12).
 
-From the shipap bot: `AdminFlow.utm` of `sunrise_bot/admin_flow.py` (list, stats, a new link in
+From the shipap bot: `AdminFlow.utm` of `admin_flow.py` (list, stats, a new link in
 four text steps) and the `/start utm_*` branch of `BotApplication.message` in `adapter.py`.
 
 `/start utm_<token>` is recorded by `utm_router`, outside the admin: it is every customer's

@@ -1,8 +1,8 @@
 """Words and emoji of the Telegram admin (row 3.7, design 11), from the shipap bot.
 
 The admin is standalone-only: its texts are not in the core catalog, not overridable and not in
-the settings form. They are the words of `sunrise_bot/admin_flow.py` and `sunrise_bot/copy.py`;
-the emoji are `sunrise_bot/theme.py` (`ICONS` and `ADMIN_ICON_ALIASES`), resolved to the
+the settings form. They are the words of the shipap bot's `admin_flow.py` and `copy.py`;
+the emoji are the shipap bot's `theme.py` (`ICONS` and `ADMIN_ICON_ALIASES`), resolved to the
 characters. Long dashes of the old texts are replaced (owner, 30.11.2026).
 """
 

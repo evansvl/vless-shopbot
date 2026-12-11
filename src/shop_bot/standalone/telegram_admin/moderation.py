@@ -1,7 +1,7 @@
 """Device moderation and the owner's notice buttons (row 3.7, commit 9) [S], from the shipap bot.
 
 Warn, block, unblock and remove a warning from the user card: `execute`
-(`admin_user_moderate`), `prompt` and `save` (kind «moderation») of `sunrise_bot/admin_flow.py`.
+(`admin_user_moderate`), `prompt` and `save` (kind «moderation») of the shipap bot's `admin_flow.py`.
 Each opens a confirmation with the reason the old bot wrote; nothing changes until «Сохранить»,
 which sends the key of the reviewed draft to `BotAdmin.bot_user_moderate`.
 
