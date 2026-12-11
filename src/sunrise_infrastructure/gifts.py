@@ -1,8 +1,22 @@
 """Verify durable owner-approved free entitlements before creating a remote identity."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from .db import Segment, Setting
+
+
+def same_instant(stored, moment):
+    """True when the stored ISO string names the same instant as the aware `moment`.
+
+    Comparing strings fails on a session time zone other than UTC: the database returns the
+    same instant as `+04:00`. A missing, unparsable or naive value is False (fail closed)."""
+    if not isinstance(stored, str) or not isinstance(moment, datetime) or moment.tzinfo is None:
+        return False
+    try:
+        parsed = datetime.fromisoformat(stored.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed == moment
 
 
 def verified_owner_gift_in(session, job, sub, scope_id):
@@ -28,7 +42,7 @@ def verified_owner_gift_in(session, job, sub, scope_id):
         and segment.order_id is None
         and segment.paid_value == 0
         and result.get("subscription_id") == sub.id
-        and result.get("expires_at") == segment.ends_at.isoformat()
+        and same_instant(result.get("expires_at"), segment.ends_at)
         and type(request.get("days")) is int
         and segment.ends_at - segment.starts_at == timedelta(days=request["days"])
     )

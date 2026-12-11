@@ -38,6 +38,7 @@ from .db import (
     take_subscription_seq,
     uid,
 )
+from .gifts import same_instant
 
 
 def validate_promo(values):
@@ -467,7 +468,9 @@ def verified_gift_claim_in(session, job, sub, scope_id):
     result = claim.result or {}
     return bool(
         isinstance(terms, dict)
-        and terms
+        and same_instant(terms.get("starts_at"), segment.starts_at)
+        and same_instant(terms.get("ends_at"), segment.ends_at)
+        and {key: value for key, value in terms.items() if key not in {"starts_at", "ends_at"}}
         == {
             "version": 1,
             "scope_id": scope_id,
@@ -477,8 +480,6 @@ def verified_gift_claim_in(session, job, sub, scope_id):
             "subscription_id": sub.id,
             "product_id": segment.product_id,
             "devices": segment.devices,
-            "starts_at": segment.starts_at.isoformat(),
-            "ends_at": segment.ends_at.isoformat(),
             "internal_squad_uuid": segment.price_basis.get("panel_mappings", {}).get(segment.product_id),
         }
         and type(segment.devices) is int
@@ -491,7 +492,7 @@ def verified_gift_claim_in(session, job, sub, scope_id):
         and result.get("state") == "used"
         and result.get("code") == claim.code
         and result.get("subscription_id") == sub.id
-        and result.get("expires_at") == segment.ends_at.isoformat()
+        and same_instant(result.get("expires_at"), segment.ends_at)
         and type(result.get("reward_days")) is int
         and segment.ends_at - segment.starts_at == timedelta(days=result["reward_days"])
     )
