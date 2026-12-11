@@ -145,16 +145,3 @@ class NamespacedRedis:
 
     def close(self):
         return self._client.close()
-
-
-def configured_redis(config, policy=None, *, client=None):
-    from redis import Redis
-
-    from .settings import runtime_policy
-
-    policy = policy or runtime_policy(config)
-    raw = client if client is not None else Redis.from_url(config.redis_url)
-    if policy and policy.production:
-        policy.require()
-        return NamespacedRedis(raw, policy.scope.redis.key_prefix)
-    return raw

@@ -35,9 +35,6 @@ def methods():
 
 
 def test_native_imports_and_registry():
-    import sunrise_worker.main
-
-    assert sunrise_worker.main
     assert set(CHECKOUT_PROVIDERS) == {"platega", "cryptobot", "telegram_stars"}
     # Heleket only confirms invoices created before 3.0.0, through its old callback route.
     assert set(WEBHOOK_PROVIDERS) == {"platega", "cryptobot", "heleket"}

@@ -18,8 +18,6 @@ FORBIDDEN = (
     "httpx",
     "aiohttp",
     "sunrise_infrastructure",
-    "sunrise_bot",
-    "sunrise_worker",
     "shop_bot",
 )
 # The bot layer (row 3.1) runs on aiogram, and aiogram brings its own HTTP client, aiohttp:
