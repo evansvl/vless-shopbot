@@ -11,8 +11,8 @@ and a role that may create databases. The databases are made on the server of
 named `shopbot_test_port_<run>_*`, and dropped at the end.
 
 Other templates of the same server (`server().make_template`): the fca70ae dump restored once
-(`test_upgrade_v300.restored`) and the production tables of the shared backend
-(`port_reference.test_shared_backend`).
+(`test_upgrade_v300.restored`) and the production tables of the engine tests
+(`engine_fixtures.isolated_database`).
 """
 
 from __future__ import annotations

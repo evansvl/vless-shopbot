@@ -1,6 +1,6 @@
 # Administration
 
-Telegram uses the native `sunrise_bot` main/admin screens and Redis-backed conversations. Website `/admin`, `/tariffs`, `/users`, `/broadcasts` and `/settings` retain Flask templates/CSS, authentication and CSRF. `port.Web` connects these pages to the same PostgreSQL accounts/products/payments. The customer-facing frontend is Telegram; the website remains administrative.
+Telegram uses the core app's screens (`vless_shopbot_core`) and the standalone Telegram admin (`shop_bot/standalone/telegram_admin`), with Redis-backed conversations. Website `/admin`, `/tariffs`, `/users`, `/broadcasts` and `/settings` retain Flask templates/CSS, authentication and CSRF. `port.Web` connects these pages to the same PostgreSQL accounts/products/payments. The customer-facing frontend is Telegram; the website remains administrative.
 
 Website tariff fields map to native product name, description, RUB price, rank, included devices, extra-device price, base period, period discounts and one internal squad. Disabling preserves subscriptions and immutable paid snapshots. UUID request identities and durable markers avoid duplicate new tariffs/campaigns on repeated confirmation; campaign recipients/delivery use native durable jobs/outbox. Native Telegram provides its additional catalog/admin controls without copying another website.
 

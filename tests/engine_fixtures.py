@@ -1,7 +1,7 @@
 """Engine test databases: the fixtures the moved engine tests share (row 3.8).
 
-Moved from tests/port_reference/test_shared_backend.py, which still imports them until the old
-bot's tests are deleted. `isolated_database` gives a fresh PostgreSQL database cloned from a
+Moved from tests/port_reference/test_shared_backend.py in row 3.8, before the old bot's tests
+were deleted. `isolated_database` gives a fresh PostgreSQL database cloned from a
 template when SHOPBOT_TEST_POSTGRES_URL names a shopbot_test_* database, otherwise SQLite in
 tmp_path with no-op stand-ins for the PostgreSQL lock and hash functions, split_part and UTC
 read-back. `SEED` is shipap's config/bootstrap.example.json inlined. `SyntheticSettings` reads no
