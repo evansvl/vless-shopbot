@@ -145,6 +145,8 @@ docker compose exec bot python -m vless_shopbot_infrastructure.retention_dry_run
 docker compose exec -T bot python -m vless_shopbot_infrastructure.retention_dry_run --csv > retention.csv
 ```
 
+Раньше команда называлась `python -m sunrise_infrastructure.retention_dry_run`. Старое имя пока работает: оно печатает новое и выполняет ту же проверку.
+
 Без `--days` берётся срок из настроек, а если удаление выключено, 7 дней. Подписки делятся на три группы, у каждой строки указана причина:
 
 - «Удалится при включении»: удалится в первые проходы после включения, в том числе уже запланированные удаления.
