@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 from markupsafe import Markup
 from sqlalchemy import func, select
-from sunrise_core.content import validate_content
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.content import validate_content
+from vless_shopbot_core.errors import DomainError
 
 from .db import Account, Audit, LegalConsent, Setting
 

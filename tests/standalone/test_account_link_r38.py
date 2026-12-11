@@ -18,10 +18,10 @@ import fakeredis
 import pytest
 from sqlalchemy import select
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.accounts import Accounts
 from sunrise_infrastructure.db import Account, Product, now, take_subscription_seq
 from sunrise_infrastructure.db import Subscription as SubscriptionRow
+from vless_shopbot_core.errors import DomainError
 
 TELEGRAM = 800_000_501
 

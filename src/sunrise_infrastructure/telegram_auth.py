@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 import httpx
 import jwt
 from redis.exceptions import RedisError
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .legal import validate_documents
 from .security import digest

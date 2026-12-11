@@ -6,8 +6,8 @@ from shop_bot.bot.notifications import deliver_pending
 from shop_bot.db import commerce
 from shop_bot.db.notifications import pending
 from shop_bot.services import orders, subscriptions
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.notifications import NotificationService
+from vless_shopbot_core.errors import DomainError
 
 
 def test_event_delivery_audiences_require_current_staff_allowlist():

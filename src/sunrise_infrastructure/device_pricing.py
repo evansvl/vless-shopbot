@@ -4,9 +4,9 @@ from datetime import timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR
 from decimal import Decimal as D
 
-from sunrise_core.devices import device_surcharge
-from sunrise_core.errors import DomainError
-from sunrise_core.pricing import money
+from vless_shopbot_core.devices import device_surcharge
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.pricing import money
 
 from .legacy_catalog_valuation import supported
 

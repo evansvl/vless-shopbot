@@ -8,7 +8,7 @@ from pathlib import Path
 
 from redis.exceptions import RedisError
 from sqlalchemy import delete, func, select, text, update
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from .admin_mfa import AdminMFA
 from .commerce import account_dto

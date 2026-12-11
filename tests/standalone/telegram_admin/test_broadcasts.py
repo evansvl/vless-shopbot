@@ -17,10 +17,10 @@ from PIL import Image
 from sqlalchemy import func, select
 
 from shop_bot.standalone.media_guard import BotMediaGuard
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure import broadcast_media_registry
 from sunrise_infrastructure.broadcast_media import BroadcastMediaStore
 from sunrise_infrastructure.db import Account, Job
+from vless_shopbot_core.errors import DomainError
 
 from .drafts import refused_after_losing, snapshot, stale_for_second_admin
 from .test_identity import OWNER, SECOND, Admin, message, press
@@ -224,7 +224,7 @@ async def test_without_broadcasts_write_there_is_no_section(admin, monkeypatch):
 
 async def test_the_guard_asks_the_server_before_the_download(admin, monkeypatch):
     """The media authorizer is `authorize_admin(actor, "broadcasts_write")` on the server."""
-    from sunrise_core.errors import DomainError
+    from vless_shopbot_core.errors import DomainError
 
     await compose(admin)
     real = admin.console.real.authorize_admin

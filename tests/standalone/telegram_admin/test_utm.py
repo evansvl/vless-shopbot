@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import func, select
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.db import Account, Audit, Job, Setting
+from vless_shopbot_core.errors import DomainError
 from vless_shopbot_core.texts import _html_problem
 
 from .drafts import stale_for_second_admin

@@ -97,3 +97,8 @@ only that bot used. The moved parts:
   subscription_state_review, retention_pending, retention_in_flight,
   retention_review, retention_archived) are the wording of copy.py
   (retention_notice) and of the held card in adapter.py.
+
+Row 3.9 moved the shipap engine rules (upstream src/sunrise_core at cbcea3b) into
+src/vless_shopbot_core under the same module names, unchanged: content.py,
+devices.py, notice_callbacks.py, plural.py, pricing.py, refunds.py,
+telegram_content.py, and missing() of errors.py into errors.py.

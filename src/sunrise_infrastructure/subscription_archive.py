@@ -19,7 +19,7 @@ from pydantic import (
 )
 from sqlalchemy import and_, select
 from sqlalchemy.exc import OperationalError
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from . import panel_entitlements
 from .db import (
@@ -254,7 +254,7 @@ def transfer_merge_in(session, states, canonical_id):
 
 
 def owner_deletion_message(state, cleanup_days=7):
-    from sunrise_core.plural import day_count
+    from vless_shopbot_core.plural import day_count
 
     cause = {
         "manual_panel": "удаление в панели",

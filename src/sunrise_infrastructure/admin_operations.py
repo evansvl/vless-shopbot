@@ -8,8 +8,8 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from sqlalchemy import select
-from sunrise_core.content import validate_content
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.content import validate_content
+from vless_shopbot_core.errors import DomainError, missing
 
 from . import panel_entitlements
 from .db import (

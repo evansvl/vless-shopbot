@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.notifications import NotificationService
+from vless_shopbot_core.errors import DomainError
 
 
 def deliver(monkeypatch, responses, payload=None):

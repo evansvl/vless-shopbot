@@ -26,8 +26,8 @@ from typing import Any
 from aiogram import F, Router
 from aiogram.types import CallbackQuery, Message
 
-from sunrise_core.errors import DomainError
 from vless_shopbot_core.conversations import Action, Expecting, OnAction
+from vless_shopbot_core.errors import DomainError
 from vless_shopbot_core.middleware import UpdateContext
 
 from . import texts

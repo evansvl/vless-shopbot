@@ -3,8 +3,8 @@
 from datetime import datetime
 
 from sqlalchemy import func, select
-from sunrise_core.errors import DomainError, missing
-from sunrise_core.refunds import paid_entitlement_matches
+from vless_shopbot_core.errors import DomainError, missing
+from vless_shopbot_core.refunds import paid_entitlement_matches
 
 from . import panel_entitlements
 from .db import Audit, Job, Order, Payment, Quote, Refund, RefundReview, Segment, Setting, Subscription, now

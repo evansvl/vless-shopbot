@@ -692,7 +692,7 @@ class RuntimePolicy:
     def require_current(self, session, capability=None):
         if not self.production:
             return
-        from sunrise_core.errors import DomainError
+        from vless_shopbot_core.errors import DomainError
 
         try:
             if not self._attested:
@@ -714,7 +714,7 @@ class RuntimePolicy:
     def require(self, capability=None):
         if self.production:
             if self._database is None:
-                from sunrise_core.errors import DomainError
+                from vless_shopbot_core.errors import DomainError
 
                 raise DomainError(
                     "production_admission_denied", "Текущий допуск окружения не подтверждён.", 503

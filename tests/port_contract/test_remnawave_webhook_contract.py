@@ -40,9 +40,9 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.engine import make_url
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.db import Database, PanelEvent, now
 from sunrise_infrastructure.panel_events import PanelEvents
+from vless_shopbot_core.errors import DomainError
 
 SECRET = "synthetic-remna-signing-key-" + "x" * 32
 NODE = "32345678-1234-1234-1234-123456789abc"

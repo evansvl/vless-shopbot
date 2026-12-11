@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy import func, select, text
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .db import Account, Audit, Job, Notification, Order, Subscription, now
 from .instance_config import configured_instance
@@ -303,7 +303,7 @@ class Scheduler:
             )
             retention = self.commerce.retention.projection_in(session, sub)
             if retention["cleanup_at"]:
-                from sunrise_core.plural import day_count
+                from vless_shopbot_core.plural import day_count
 
                 body += (
                     f"\n\nЧерез {day_count(retention.get('cleanup_days') or 7)} после окончания срока "

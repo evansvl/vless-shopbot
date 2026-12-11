@@ -25,8 +25,8 @@ from shop_bot.standalone.telegram_admin.promos import (
     rub,
 )
 from shop_bot.standalone.telegram_admin.render import money
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.db import Account, Product
+from vless_shopbot_core.errors import DomainError
 
 from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, SECOND, Admin, message, press

@@ -17,7 +17,7 @@ import psycopg
 from psycopg import sql
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import URL
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 MAX_ARCHIVE_BYTES = 49_000_000
 MAX_STORAGE_BYTES = 512 * 1024 * 1024

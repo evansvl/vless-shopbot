@@ -20,7 +20,9 @@ class Price:
     external: Decimal
 
 
-def calculate(base, period_discount, secondary, cap, bonus_cap, requested_bonus, *, payment_discount=ZERO):
+def calculate(
+    base, period_discount, secondary, cap, bonus_cap, requested_bonus, *, payment_discount=ZERO
+):
     values = [base, period_discount, cap, bonus_cap, requested_bonus, payment_discount, *secondary]
     if any(v < 0 or not v.is_finite() for v in values):
         raise ValueError("Некорректная сумма")
@@ -34,7 +36,9 @@ def calculate(base, period_discount, secondary, cap, bonus_cap, requested_bonus,
         base * (1 - cap / 100),
     )
     discounted = money(discounted)
-    bonus = min(money(requested_bonus), (discounted * bonus_cap / 100).quantize(CENT, rounding=ROUND_FLOOR))
+    bonus = min(
+        money(requested_bonus), (discounted * bonus_cap / 100).quantize(CENT, rounding=ROUND_FLOOR)
+    )
     return Price(money(base), discounted, bonus, money(discounted - bonus))
 
 
@@ -45,12 +49,14 @@ def period_price(monthly, months, discount):
 def upgrade(old_price, new_price, remaining_seconds, period_seconds):
     if old_price <= 0 or new_price < old_price or remaining_seconds < 0 or period_seconds <= 0:
         raise ValueError("Несопоставимые условия")
-    return ((new_price - old_price) * Decimal(remaining_seconds) / Decimal(period_seconds)).quantize(
-        CENT, rounding=ROUND_CEILING
-    )
+    return (
+        (new_price - old_price) * Decimal(remaining_seconds) / Decimal(period_seconds)
+    ).quantize(CENT, rounding=ROUND_CEILING)
 
 
 def downgrade_seconds(old_price, new_price, remaining_seconds):
     if new_price <= 0 or old_price <= new_price or remaining_seconds < 0:
         raise ValueError("Несопоставимые условия")
-    return int((Decimal(remaining_seconds) * old_price / new_price).to_integral_value(rounding=ROUND_FLOOR))
+    return int(
+        (Decimal(remaining_seconds) * old_price / new_price).to_integral_value(rounding=ROUND_FLOOR)
+    )

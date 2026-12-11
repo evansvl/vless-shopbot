@@ -22,9 +22,9 @@ from aiogram import Router
 from aiogram.filters import Filter
 from aiogram.types import CallbackQuery
 
-from sunrise_core.notice_callbacks import parse_owner_notice_callback
 from vless_shopbot_core.conversations import Action, OnAction
 from vless_shopbot_core.middleware import UpdateContext
+from vless_shopbot_core.notice_callbacks import parse_owner_notice_callback
 
 from .host import AdminHost
 from .render import esc, field

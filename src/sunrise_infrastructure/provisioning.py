@@ -4,7 +4,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from sqlalchemy import literal, or_, select, text
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .db import Account, Alias, Device, Job, LegacyIssue, Setting, Subscription, now, uid
 from .panel import PanelReview, PanelUnavailable, registered_uuid_owner

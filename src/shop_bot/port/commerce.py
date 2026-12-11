@@ -4,10 +4,10 @@ from sqlalchemy import select
 
 from shop_bot.integrations.payments.common import Invoice
 from shop_bot.port.models import Checkout
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.commerce import Commerce as CustomerCommerce
 from sunrise_infrastructure.db import Block, Payment, now
 from sunrise_infrastructure.legal import Legal
+from vless_shopbot_core.errors import DomainError
 
 
 class WebsiteLegal(Legal):

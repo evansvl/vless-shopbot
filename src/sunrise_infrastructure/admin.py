@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 from redis.exceptions import RedisError
 from sqlalchemy import String, cast, func, or_, select, text
-from sunrise_core.errors import DomainError, missing
-from sunrise_core.refunds import paid_entitlement_matches
+from vless_shopbot_core.errors import DomainError, missing
+from vless_shopbot_core.refunds import paid_entitlement_matches
 
 from . import panel_entitlements
 from .commerce import (
@@ -965,7 +965,7 @@ class Admin:
             ]
 
     def discount_preview(self, values):
-        from sunrise_core.pricing import calculate
+        from vless_shopbot_core.pricing import calculate
 
         with self.db.transaction() as s:
             product = s.get(Product, values["product_id"])
@@ -1080,7 +1080,7 @@ class Admin:
             }
 
     def estimate_broadcast(self, nodes, recipients, allowlist):
-        from sunrise_core.content import validate_content
+        from vless_shopbot_core.content import validate_content
 
         try:
             validate_content(nodes)
@@ -1508,7 +1508,7 @@ class Admin:
                         "description" not in (incoming_content or {})
                         or incoming_content["description"] == current_content.get("description")
                     ):
-                        from sunrise_core.telegram_content import telegram_html_to_content
+                        from vless_shopbot_core.telegram_content import telegram_html_to_content
 
                         values["content"] = (current_content | (incoming_content or {})) | {
                             "description": telegram_html_to_content(description)
@@ -1535,7 +1535,7 @@ class Admin:
                             "mapping_invalid", "Неверный UUID внутренней группы.", 400
                         ) from None
                 if key == "content":
-                    from sunrise_core.content import validate_content
+                    from vless_shopbot_core.content import validate_content
 
                     try:
                         if set(value) - {"name", "description"}:
@@ -1593,7 +1593,7 @@ class Admin:
             if fields.get("internal_squad_uuid"):
                 fields["internal_squad_uuid"] = str(UUID(fields["internal_squad_uuid"]))
             if fields.get("content"):
-                from sunrise_core.content import validate_content
+                from vless_shopbot_core.content import validate_content
 
                 if set(fields["content"]) - {"name", "description"}:
                     raise ValueError()
@@ -1838,7 +1838,7 @@ class Admin:
     def save_content(self, actor, key, nodes, reason):
         import re
 
-        from sunrise_core.content import validate_content
+        from vless_shopbot_core.content import validate_content
 
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", key):
             raise DomainError("content_key_invalid", "Неверный ключ контента.", 400)
@@ -1937,7 +1937,7 @@ class Admin:
         return {"periods": periods}
 
     def broadcast(self, actor, nodes, recipients, allowlist, reason):
-        from sunrise_core.content import validate_content
+        from vless_shopbot_core.content import validate_content
 
         try:
             validate_content(nodes)
@@ -1977,7 +1977,7 @@ class Admin:
     def save_registry(self, actor, registry, reason):
         import re
 
-        from sunrise_core.content import validate_content
+        from vless_shopbot_core.content import validate_content
 
         if len(registry) > 100:
             raise DomainError("content_invalid", "Слишком много значков.", 400)

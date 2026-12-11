@@ -6,7 +6,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from sqlalchemy import or_, select
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .catalog import presentation_dto, product_device_surcharge, product_device_terms
 from .db import Order, Payment, Product, Quote, Segment, Setting

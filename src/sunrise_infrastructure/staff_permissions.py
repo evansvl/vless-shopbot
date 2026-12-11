@@ -3,7 +3,7 @@
 import re
 
 from sqlalchemy import select
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from .db import Account, Alias, StaffRole
 

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from sunrise_core.content import validate_content
-from sunrise_core.telegram_content import safe_url
+from vless_shopbot_core.content import validate_content
+from vless_shopbot_core.telegram_content import safe_url
 
 MAX_TEXT = 3500
 _KINDS = frozenset(

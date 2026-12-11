@@ -2,7 +2,7 @@ import hashlib
 import hmac
 
 from redis.exceptions import RedisError
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 
 def digest(value: str) -> str:

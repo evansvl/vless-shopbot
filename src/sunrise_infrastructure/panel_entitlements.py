@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 from sqlalchemy import select
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .db import Alias, Job, Order, PanelObservation, Product, Quote, Segment, Setting, now
 from .panel import PanelReview, panel_expiry
@@ -962,7 +962,7 @@ def valuation_segments(session, sub, moment=None):
         )
     original = deepcopy(basis)
     if marker["devices_limit"] != source.devices:
-        from sunrise_core.devices import device_surcharge
+        from vless_shopbot_core.devices import device_surcharge
 
         try:
             if basis.get("device_adjustments"):

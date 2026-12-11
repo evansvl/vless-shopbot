@@ -221,7 +221,7 @@ class StandaloneCatalog:
         except DomainError as error:
             raise engine_error(error) from None
         except (ArithmeticError, KeyError, TypeError, ValueError):
-            # The engine cannot value the paid term (`sunrise_core.pricing`, an old basis).
+            # The engine cannot value the paid term (`vless_shopbot_core.pricing`, an old basis).
             raise Conflict(
                 "Эту операцию сейчас не посчитать. Обратитесь в поддержку.", "valuation_unknown"
             ) from None

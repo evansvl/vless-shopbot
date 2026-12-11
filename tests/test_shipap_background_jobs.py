@@ -252,9 +252,9 @@ def test_verified_archive_closes_contact_job_instead_of_review(
     jobs, monkeypatch, archive, expected
 ):
     # "verified" fails on old code; "none" and "unverifiable" are regression guards.
-    from sunrise_core.errors import DomainError
     from sunrise_infrastructure import subscription_archive
     from sunrise_infrastructure.provisioning import Provisioning
+    from vless_shopbot_core.errors import DomainError
 
     panel = ContactPanel()
     service = contact_sync(jobs, monkeypatch, panel, scope_valid=False)

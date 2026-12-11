@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 from sqlalchemy import func, select
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from .broadcast_media import BroadcastMediaStore
 from .db import Account, Alias, Audit, Job, Setting

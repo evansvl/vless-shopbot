@@ -5,7 +5,7 @@ import re
 from datetime import timedelta
 
 from sqlalchemy import select, text
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .db import Account, Job, Setting, Subscription, now, uid
 from .panel import PanelMissing, PanelReview, PanelUnavailable

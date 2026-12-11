@@ -13,7 +13,6 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.device_pricing import (
     DEVICE_LIMIT,
     carried_devices,
@@ -27,6 +26,7 @@ from sunrise_infrastructure.device_pricing import (
     tier_change,
     valued_basis,
 )
+from vless_shopbot_core.errors import DomainError
 
 DAY = 86400
 T0 = datetime(2026, 12, 1, tzinfo=UTC)

@@ -4,7 +4,7 @@ import unicodedata
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-from sunrise_core.telegram_content import render_plain
+from vless_shopbot_core.telegram_content import render_plain
 
 from .sale_notifications import staff_account_identity
 

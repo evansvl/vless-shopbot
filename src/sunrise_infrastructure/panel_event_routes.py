@@ -21,7 +21,7 @@ from pydantic import (
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import OperationalError
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .db import Audit, Job, Product, Setting, now
 from .panel import PanelReview, PanelUnavailable

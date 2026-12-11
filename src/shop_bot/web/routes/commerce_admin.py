@@ -9,8 +9,8 @@ from shop_bot.core.exceptions import ServiceError
 from shop_bot.db.settings import get_setting
 from shop_bot.port.context import current
 from shop_bot.web.security import login_required
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.legal import placeholder_legal_configuration, validate_legal_contents
+from vless_shopbot_core.errors import DomainError
 
 
 def _configured_runtime():

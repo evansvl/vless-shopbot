@@ -10,9 +10,9 @@ from urllib.parse import urlsplit, urlunsplit
 from shop_bot.integrations.payments import CHECKOUT_PROVIDERS, PROVIDERS
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import object_session
-from sunrise_core.devices import device_surcharge
-from sunrise_core.errors import DomainError, missing
-from sunrise_core.pricing import Price, calculate, money
+from vless_shopbot_core.devices import device_surcharge
+from vless_shopbot_core.errors import DomainError, missing
+from vless_shopbot_core.pricing import Price, calculate, money
 
 from . import panel_entitlements
 from .db import (
@@ -230,8 +230,8 @@ def product_dto(p, periods=()):
 
 
 def subscription_display_name(product, fallback):
-    from sunrise_core.content import validate_content
-    from sunrise_core.telegram_content import render_plain, telegram_html_to_content
+    from vless_shopbot_core.content import validate_content
+    from vless_shopbot_core.telegram_content import render_plain, telegram_html_to_content
 
     if product is None:
         return fallback
@@ -1774,7 +1774,7 @@ class Commerce:
             promo_discount_amount = min(promo_discount_amount, available_discount)
             available_discount -= promo_discount_amount
             method_discount_amount = min(method_discount_amount, available_discount)
-            from sunrise_core.content import validate_content
+            from vless_shopbot_core.content import validate_content
 
             content_name = p.content.get("name") if isinstance(p.content, dict) else None
             try:
@@ -3074,7 +3074,7 @@ class Commerce:
                     j.state = "done"
                     completed += 1
                 elif j.kind in {"notification", "broadcast"} and self.mail_transport:
-                    from sunrise_core.errors import DomainError
+                    from vless_shopbot_core.errors import DomainError
 
                     from .instance_config import configured_instance
                     from .mail import render_mail_text

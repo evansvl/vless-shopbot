@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 from sqlalchemy import func, select
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from . import panel_entitlements
 from .db import (

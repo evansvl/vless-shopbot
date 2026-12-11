@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.db import now
 from sunrise_infrastructure.panel import PanelReview
 from sunrise_infrastructure.panel_v3 import RemnawaveV3
+from vless_shopbot_core.errors import DomainError
 
 
 def test_scoped_panel_revoked_on_get_cannot_patch_existing_identity():

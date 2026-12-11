@@ -23,7 +23,8 @@ def validate_content(nodes, depth=0):
             ):
                 raise ValueError("Неверный ID эмодзи")
             if not all(
-                isinstance(node.get(k), str) and 0 < len(node[k]) < 100 for k in ("fallback", "label")
+                isinstance(node.get(k), str) and 0 < len(node[k]) < 100
+                for k in ("fallback", "label")
             ):
                 raise ValueError("Эмодзи требует понятного текста и замены")
         elif kind in {

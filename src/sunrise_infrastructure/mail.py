@@ -9,7 +9,7 @@ from email.headerregistry import Address
 from email.message import EmailMessage
 from email.utils import format_datetime
 
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from .broadcast_media import MediaLimits, attach_media, checked_email_bytes
 from .mail_templates import render_mail
@@ -288,7 +288,7 @@ def configured_mail(config, factory=None, *, media_store=None):
 
 
 def render_mail_text(nodes):
-    from sunrise_core.content import validate_content
+    from vless_shopbot_core.content import validate_content
 
     validate_content(nodes)
 

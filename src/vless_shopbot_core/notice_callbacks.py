@@ -15,7 +15,9 @@ def owner_notice_callback(operation, event_id, secret):
 
 
 def parse_owner_notice_callback(value, secret):
-    if not isinstance(value, str) or not re.fullmatch(r"hw1:[pwb]:[a-f0-9]{32}:[a-f0-9]{16}", value):
+    if not isinstance(value, str) or not re.fullmatch(
+        r"hw1:[pwb]:[a-f0-9]{32}:[a-f0-9]{16}", value
+    ):
         return None
     _, operation, identifier, _ = value.split(":")
     try:

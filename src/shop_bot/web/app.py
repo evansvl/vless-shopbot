@@ -93,7 +93,7 @@ def create_webhook_app(controller):
         target = "messages_page" if request.path == "/messages" else "settings_page"
         return redirect(url_for(target))
 
-    from sunrise_core.errors import DomainError
+    from vless_shopbot_core.errors import DomainError
 
     @app.errorhandler(DomainError)
     def customer_error(exc):

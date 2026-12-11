@@ -2465,3 +2465,9 @@ cite = "план 10.16 п. 3, B8"
 ["tests/test_services_recovery.py::test_relink_repository_cannot_report_success_for_missing_key"]
 reason = "the relink repository function is removed with «Перенос подписки»"
 cite = "план 10.16 п. 3, B8"
+
+# --- Row 3.9: sunrise_core split into the core
+
+["tests/core/test_core_boundary.py::test_old_names_point_to_the_core"]
+replaced_by = ["tests/core/test_core_boundary.py::test_the_old_engine_core_package_moved_into_the_core"]
+note = "sunrise_core is gone (row 3.9): its pure modules moved into vless_shopbot_core under the same names, missing() into vless_shopbot_core.errors; the test checks the package is gone and missing() is unchanged"

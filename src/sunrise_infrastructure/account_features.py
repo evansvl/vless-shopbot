@@ -7,7 +7,7 @@ import secrets
 from datetime import timedelta
 
 from sqlalchemy import delete, func, select, update
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from .commerce import account_dto, iso
 from .db import (

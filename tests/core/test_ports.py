@@ -321,7 +321,7 @@ def test_method_names_do_not_repeat_between_ports():
 
 
 def test_every_port_method_is_documented_with_a_reference():
-    # OperationsQueue переехал из sunrise_core без изменений (план 3.5), его методы описаны там.
+    # OperationsQueue переехал из vless_shopbot_core без изменений (план 3.5), его методы описаны там.
     for name in sorted(set(ports.__all__) - {"Backends", "OperationsQueue"}):
         port = getattr(ports, name)
         methods = [

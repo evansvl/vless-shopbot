@@ -53,7 +53,11 @@ def telegram_html_to_content(raw):
                 node = {"type": kinds[tag], "children": children}
             elif tag == "a" and len(attrs) == 1 and attrs[0][0] == "href" and safe_url(attrs[0][1]):
                 node = {"type": "link", "href": attrs[0][1], "children": children}
-            elif tag == "tg-emoji" and len(attrs) == 1 and attrs[0][0] in {"emoji-id", "emoji_id", "id"}:
+            elif (
+                tag == "tg-emoji"
+                and len(attrs) == 1
+                and attrs[0][0] in {"emoji-id", "emoji_id", "id"}
+            ):
                 identifier = attrs[0][1]
                 if (
                     not isinstance(identifier, str)
@@ -153,7 +157,9 @@ def _render(nodes, *, html, custom_emoji=False, depth=0):
         kind = node.get("type")
         raw = str(node.get("text", ""))[:4096]
         text = escape(raw) if html else raw
-        children = _render(node.get("children", []), html=html, custom_emoji=custom_emoji, depth=depth + 1)
+        children = _render(
+            node.get("children", []), html=html, custom_emoji=custom_emoji, depth=depth + 1
+        )
         if kind == "text":
             result.append(text)
         elif kind == "emoji":
@@ -166,25 +172,32 @@ def _render(nodes, *, html, custom_emoji=False, depth=0):
         elif kind in {"bold", "strong", "heading", "italic", "emphasis", "underline", "code"}:
             tag = {"italic": "i", "emphasis": "i", "underline": "u", "code": "code"}.get(kind, "b")
             result.append(
-                (f"<{tag}>{children}</{tag}>" if html else children) + ("\n\n" if kind == "heading" else "")
+                (f"<{tag}>{children}</{tag}>" if html else children)
+                + ("\n\n" if kind == "heading" else "")
             )
         elif kind == "br":
             result.append("\n")
         elif kind == "link":
             href = safe_url(node.get("href"))
             result.append(
-                f'<a href="{escape(href, quote=True)}">{children}</a>' if html and href else children
+                f'<a href="{escape(href, quote=True)}">{children}</a>'
+                if html and href
+                else children
             )
         elif kind == "quote":
             result.append((f"<blockquote>{children}</blockquote>" if html else children) + "\n\n")
         elif kind in {"paragraph", "details"}:
             title = str(node.get("title", "Подробнее")) if kind == "details" else ""
-            result.append((escape(title) if html else title) + ("\n" if title else "") + children + "\n\n")
+            result.append(
+                (escape(title) if html else title) + ("\n" if title else "") + children + "\n\n"
+            )
         elif kind == "list":
             for index, item in enumerate(node.get("items", [])[:100], start=1):
                 marker = f"{index}. " if node.get("ordered") else "• "
                 result.append(
-                    marker + _render(item, html=html, custom_emoji=custom_emoji, depth=depth + 1) + "\n"
+                    marker
+                    + _render(item, html=html, custom_emoji=custom_emoji, depth=depth + 1)
+                    + "\n"
                 )
         elif kind == "table":
             for row in node.get("rows", [])[:30]:

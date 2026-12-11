@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 from . import panel_entitlements
 from .db import Account, Device, Job, PanelEvent, PanelObservation, Product, Setting, Subscription, now, uid
@@ -61,8 +61,8 @@ def unique_object(pairs):
 
 def new_device_notice_content(product, subscription_name, device_name):
     """Snapshot the current catalog tariff title; personal subscription names stay stored."""
-    from sunrise_core.content import validate_content
-    from sunrise_core.telegram_content import render_classic, render_plain, telegram_html_to_content
+    from vless_shopbot_core.content import validate_content
+    from vless_shopbot_core.telegram_content import render_classic, render_plain, telegram_html_to_content
 
     from .catalog import validate_presentation
 

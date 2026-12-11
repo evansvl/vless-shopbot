@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 from shop_bot.integrations.payments import PROVIDERS
 from sqlalchemy import and_, func, or_, select, text
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from .db import (
     Account,
@@ -104,11 +104,11 @@ def _telegram_plain(body):
 
 def validate_telegram_content(title, body, nodes=None, *, max_units=4096, title_nodes=None):
     """Проверяет лимит текста после HTML entities, без усечения сообщения."""
-    from sunrise_core.telegram_content import render_classic
+    from vless_shopbot_core.telegram_content import render_classic
 
     rendered = render_classic(nodes, custom_emoji=True) if nodes else html.escape(body)
     if title_nodes:
-        from sunrise_core.content import validate_content
+        from vless_shopbot_core.content import validate_content
 
         validate_content(title_nodes)
     result = (
@@ -223,7 +223,7 @@ class NotificationService:
             raise DomainError("notification_invalid", "Некорректное уведомление.", 400)
         target = safe_target(target)
         if nodes:
-            from sunrise_core.content import validate_content
+            from vless_shopbot_core.content import validate_content
 
             validate_content(nodes)
         session.execute(
@@ -899,7 +899,7 @@ class NotificationService:
 
     @staticmethod
     def _notice_presentation(theme, payload):
-        from sunrise_core.content import validate_content
+        from vless_shopbot_core.content import validate_content
 
         icons = theme.get("icons", {}) if isinstance(theme, dict) else {}
         if not isinstance(icons, dict):
@@ -1104,7 +1104,7 @@ class NotificationService:
         return rows
 
     def _owner_device_buttons(self, payload):
-        from sunrise_core.notice_callbacks import owner_notice_callback
+        from vless_shopbot_core.notice_callbacks import owner_notice_callback
 
         if payload.get("kind") != "device_unlink" or payload.get("audience") != "owner":
             return []

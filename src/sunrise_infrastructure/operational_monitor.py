@@ -8,8 +8,8 @@ from types import SimpleNamespace
 from shop_bot.integrations.payments import PROVIDERS
 from shop_bot.port.models import Checkout, CheckoutEvent
 from sqlalchemy import BigInteger, String, and_, case, cast, func, or_, select, text
-from sunrise_core.operations import KIND_LABELS, STATE_LABELS, age_label, since_param
-from sunrise_core.telegram_content import safe_url
+from vless_shopbot_core.operations import KIND_LABELS, STATE_LABELS, age_label, since_param
+from vless_shopbot_core.telegram_content import safe_url
 
 from .db import (
     Account,

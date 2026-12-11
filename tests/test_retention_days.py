@@ -100,8 +100,8 @@ def test_fractional_days_are_rejected():
 
 
 def test_owner_saves_days_with_a_clear_error_for_invalid_input():
-    from sunrise_core.errors import DomainError
     from sunrise_infrastructure.admin import Admin
+    from vless_shopbot_core.errors import DomainError
 
     saved = []
     admin = SimpleNamespace(_save_setting=lambda *args: saved.append(args) or args[2])
@@ -366,7 +366,7 @@ def test_state_scheduled_by_3_0_1_without_days_still_validates_and_deletes(jobs,
 
 
 def test_state_deadline_must_match_the_days_it_remembers(jobs, monkeypatch):
-    from sunrise_core.errors import DomainError
+    from vless_shopbot_core.errors import DomainError
 
     scheduled(jobs, monkeypatch)
 
@@ -406,7 +406,7 @@ def test_state_deadline_must_match_the_days_it_remembers(jobs, monkeypatch):
     ],
 )
 def test_day_count_plural(count, text):
-    from sunrise_core.plural import day_count
+    from vless_shopbot_core.plural import day_count
 
     assert day_count(count) == text
 

@@ -14,8 +14,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from sunrise_core.notice_callbacks import owner_notice_callback
 from sunrise_infrastructure.db import Account, Device, DeviceUnlink, Subscription
+from vless_shopbot_core.notice_callbacks import owner_notice_callback
 
 from .drafts import refused_after_losing, stale_for_second_admin
 from .test_identity import OWNER, SECOND, STRANGER, Admin, message, press

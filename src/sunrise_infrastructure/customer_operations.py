@@ -5,7 +5,7 @@ import re
 from types import SimpleNamespace
 
 from sqlalchemy import select
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from .db import Device, Job, PanelObservation, Setting, uid
 from .moderation import DeviceModeration

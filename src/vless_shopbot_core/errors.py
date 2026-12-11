@@ -141,3 +141,8 @@ class TemporaryFailure(Exception):
     ):
         super().__init__(message)
         self.message, self.retry_after = message, retry_after
+
+
+def missing():
+    """The not-found error the engine raises (moved from the old `errors` alias module)."""
+    return DomainError("not_found", "Страница не найдена.", 404, next_action="back")

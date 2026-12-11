@@ -20,10 +20,10 @@ from urllib.parse import urlsplit
 from aiogram import Router
 from aiogram.types import CallbackQuery
 
-from sunrise_core.telegram_content import safe_url
 from vless_shopbot_core.conversations import Action, OnAction, OnStable
 from vless_shopbot_core.middleware import UpdateContext
 from vless_shopbot_core.models import Button
+from vless_shopbot_core.telegram_content import safe_url
 
 from . import calendar, texts
 from .broadcasts import LIST as BROADCASTS

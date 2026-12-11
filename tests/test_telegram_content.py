@@ -2,7 +2,7 @@
 the typed custom-emoji flag (row 3.8).
 
 Moved from tests/port_reference (test_catalog_description_content, test_presentation,
-test_owner_ui_round4, test_production_emoji_runtime): they check `sunrise_core.telegram_content`,
+test_owner_ui_round4, test_production_emoji_runtime): they check `vless_shopbot_core.telegram_content`,
 `sunrise_infrastructure.service_content`, `Commerce.catalog` and `sunrise_infrastructure.settings`,
 which the theme seed and the notices keep using, and need no old bot. The rich-message lines are
 dropped: rich messages are gone with the old bot's presenter.
@@ -16,11 +16,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from sunrise_core import telegram_content
-from sunrise_core.content import validate_content
-from sunrise_core.telegram_content import render_classic, render_plain
 from sunrise_infrastructure import settings
 from sunrise_infrastructure.commerce import Commerce
+from vless_shopbot_core import telegram_content
+from vless_shopbot_core.content import validate_content
+from vless_shopbot_core.telegram_content import render_classic, render_plain
 
 
 def convert(value):

@@ -20,8 +20,6 @@ from test_shipap_background_jobs import ACCOUNT, TELEGRAM
 from test_shipap_operational_monitor import add_delivery, alerts, at, checkout
 
 from shop_bot.port.models import Checkout
-from sunrise_core.errors import DomainError
-from sunrise_core.operations import OperationFilter, Resolution, since_param, to_json
 from sunrise_infrastructure.admin import Admin
 from sunrise_infrastructure.db import (
     Account,
@@ -39,6 +37,8 @@ from sunrise_infrastructure.db import (
 from sunrise_infrastructure.notifications import NotificationService
 from sunrise_infrastructure.operational_monitor import job_review_token, order_review_token
 from sunrise_infrastructure.operations_queue import StandaloneOperationsQueue
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.operations import OperationFilter, Resolution, since_param, to_json
 
 jobs, monitor = base.jobs, base.monitor  # the shared SQLite fixtures
 

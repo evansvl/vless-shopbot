@@ -35,7 +35,7 @@ def register(app, csrf, controller):
             if runtime := current():
                 if not runtime.commerce:
                     return "Not configured", 503
-                from sunrise_core.errors import DomainError
+                from vless_shopbot_core.errors import DomainError
 
                 try:
                     runtime.events.accept(request.get_data(), dict(request.headers))

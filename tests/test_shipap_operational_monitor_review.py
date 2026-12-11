@@ -12,9 +12,9 @@ from test_shipap_background_jobs import ACCOUNT
 from test_shipap_operational_monitor import add_delivery, alerts, at, checkout, review_job
 
 from shop_bot.port.models import Checkout, CheckoutEvent
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.admin import Admin
 from sunrise_infrastructure.db import Audit, Setting, now
+from vless_shopbot_core.errors import DomainError
 
 jobs, monitor = base.jobs, base.monitor  # the shared SQLite fixtures
 

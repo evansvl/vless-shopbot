@@ -19,13 +19,13 @@ import pytest
 from engine_fixtures import SYNTHETIC_DATABASE_URL, SyntheticSettings, isolated_database
 from sqlalchemy import select
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.accounts import Accounts
 from sunrise_infrastructure.admin import Admin
 from sunrise_infrastructure.bot_admin import BotAdmin
 from sunrise_infrastructure.commerce import Commerce
 from sunrise_infrastructure.db import Account, Session, Subscription, now
 from sunrise_infrastructure.security import RateGuard, digest
+from vless_shopbot_core.errors import DomainError
 
 CURRENT, OTHER, FOREIGN = (digest(value) for value in ("current-v11", "other-v11", "foreign-v11"))
 TG, OWNER_TG = 70000000000000002, 70000000000000003

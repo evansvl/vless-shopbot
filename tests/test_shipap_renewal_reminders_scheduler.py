@@ -15,7 +15,6 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import event, func, select
 
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.commerce import Commerce
 from sunrise_infrastructure.db import (
     Account,
@@ -32,6 +31,7 @@ from sunrise_infrastructure.db import (
 )
 from sunrise_infrastructure.notifications import NotificationService
 from sunrise_infrastructure.scheduler import Scheduler
+from vless_shopbot_core.errors import DomainError
 
 ACCOUNTS = {1: 456, 2: 789}
 

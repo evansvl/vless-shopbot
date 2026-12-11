@@ -12,8 +12,8 @@ from decimal import Decimal
 
 from shop_bot.port.models import Checkout
 from sqlalchemy import select
-from sunrise_core.errors import DomainError, missing
-from sunrise_core.operations import (
+from vless_shopbot_core.errors import DomainError, missing
+from vless_shopbot_core.operations import (
     KINDS,
     OperationDetail,
     OperationFilter,

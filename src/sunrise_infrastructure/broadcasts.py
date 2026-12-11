@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sunrise_core.content import validate_content
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.content import validate_content
+from vless_shopbot_core.errors import DomainError, missing
 
 from .db import Account, Alias, Job, Notification, NotificationDelivery, StaffRole, uid
 from .instance_config import configured_instance

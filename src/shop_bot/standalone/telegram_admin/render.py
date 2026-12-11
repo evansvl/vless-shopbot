@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
 
-from sunrise_core.telegram_content import render_classic
+from vless_shopbot_core.telegram_content import render_classic
 from vless_shopbot_core.texts import Html, html_escape
 
 from .texts import ICONS, UNKNOWN_MONEY

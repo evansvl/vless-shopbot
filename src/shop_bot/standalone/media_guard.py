@@ -14,7 +14,7 @@ from time import monotonic
 import aiohttp
 from aiogram.types import BufferedInputFile
 
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 
 def _deny():

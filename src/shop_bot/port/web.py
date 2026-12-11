@@ -376,8 +376,8 @@ class Web:
     def broadcast(self, identifier, payload):
         from uuid import UUID
 
-        from sunrise_core.telegram_content import telegram_html_to_content
         from sunrise_infrastructure.broadcasts import BroadcastService
+        from vless_shopbot_core.telegram_content import telegram_html_to_content
 
         identifier = str(UUID(identifier))
         service = BroadcastService(self.runtime.commerce, self.runtime.settings)

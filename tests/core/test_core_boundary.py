@@ -127,12 +127,22 @@ def test_probe_catches_a_forbidden_import():
     assert "запрещённый модуль vless_shopbot_core" in result.stderr
 
 
-def test_old_names_point_to_the_core():
-    import sunrise_core.errors
-    import sunrise_core.operations
-    import vless_shopbot_core.errors
-    import vless_shopbot_core.operations
+def test_the_old_engine_core_package_moved_into_the_core():
+    """Row 3.9: `sunrise_core` is gone; its pure modules live in the core under the same names and
+    its `errors` alias with `missing()` is `vless_shopbot_core.errors`."""
+    import importlib.util
 
-    assert sunrise_core.operations is vless_shopbot_core.operations
-    assert sunrise_core.errors.DomainError is vless_shopbot_core.errors.DomainError
-    assert isinstance(sunrise_core.errors.missing(), vless_shopbot_core.errors.DomainError)
+    from vless_shopbot_core.errors import DomainError, missing
+
+    assert importlib.util.find_spec("sunrise_core") is None
+    for name in ("content", "devices", "notice_callbacks", "plural", "pricing", "refunds"):
+        assert importlib.util.find_spec(f"vless_shopbot_core.{name}") is not None
+    assert importlib.util.find_spec("vless_shopbot_core.telegram_content") is not None
+    error = missing()
+    assert type(error) is DomainError
+    assert (error.code, error.message, error.status, error.next_action) == (
+        "not_found",
+        "Страница не найдена.",
+        404,
+        "back",
+    )

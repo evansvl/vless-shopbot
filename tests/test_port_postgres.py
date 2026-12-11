@@ -315,10 +315,10 @@ def test_concurrent_upgrade_attempts_serialize(postgres):
 
 
 def test_account_merge_with_two_subscriptions_is_rejected_before_mutation(postgres):
-    from sunrise_core.errors import DomainError
     from sunrise_infrastructure.accounts import Accounts
     from sunrise_infrastructure.db import MergeProof
     from sunrise_infrastructure.security import digest
+    from vless_shopbot_core.errors import DomainError
 
     upgrade(postgres)
     db = Database(postgres.url)
@@ -357,8 +357,8 @@ def test_account_merge_with_two_subscriptions_is_rejected_before_mutation(postgr
 
 
 def test_existing_subscription_rejects_another_purchase_quote(postgres):
-    from sunrise_core.errors import DomainError
     from sunrise_infrastructure.commerce import Commerce
+    from vless_shopbot_core.errors import DomainError
 
     upgrade(postgres)
     db = Database(postgres.url)
@@ -454,9 +454,9 @@ def test_second_first_purchase_payment_is_retained_for_review_and_replay_is_safe
 
 
 def test_native_settlement_external_ids_are_scoped_to_provider(postgres):
-    from sunrise_core.errors import DomainError
     from sunrise_infrastructure.billing import Billing
     from sunrise_infrastructure.commerce import Commerce
+    from vless_shopbot_core.errors import DomainError
 
     upgrade(postgres)
     db = Database(postgres.url)

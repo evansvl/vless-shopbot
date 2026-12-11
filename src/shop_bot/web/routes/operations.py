@@ -1,6 +1,6 @@
 """Очередь операций в веб-админке: страница `/operations` и её JSON API.
 
-Форму ответа API задаёт ядро (`sunrise_core.operations.to_json`), страница строится из того же
+Форму ответа API задаёт ядро (`vless_shopbot_core.operations.to_json`), страница строится из того же
 JSON. Кабинет vpn.supply отдаёт тот же формат от своей реализации `OperationsQueue`.
 """
 
@@ -12,8 +12,9 @@ from shop_bot.core.exceptions import ServiceError
 from shop_bot.standalone.jobs import CombinedOperationsQueue, StoredOperationsQueue
 from shop_bot.web.routes.commerce_admin import _common, _configured_runtime
 from shop_bot.web.security import api_login_required, login_required
-from sunrise_core.errors import DomainError
-from sunrise_core.operations import (
+from sunrise_infrastructure.operations_queue import StandaloneOperationsQueue
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.operations import (
     KIND_LABELS,
     STATE_GROUPS,
     OperationFilter,
@@ -22,7 +23,6 @@ from sunrise_core.operations import (
     short_id,
     to_json,
 )
-from sunrise_infrastructure.operations_queue import StandaloneOperationsQueue
 
 FILTER_KEYS = ("kind", "state", "since")
 

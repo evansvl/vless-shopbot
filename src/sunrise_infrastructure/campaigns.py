@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from urllib.parse import urlencode
 
 from sqlalchemy import func, select, text
-from sunrise_core.errors import DomainError, missing
+from vless_shopbot_core.errors import DomainError, missing
 
 from .db import Alias, Audit, CampaignVisit, Job, Payment, Setting, now, uid
 from .staff_permissions import StaffPermissions

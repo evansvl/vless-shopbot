@@ -15,7 +15,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 MIMES = {"image/png": ("PNG", "png"), "image/jpeg": ("JPEG", "jpg"), "video/mp4": (None, "mp4")}
 REFERENCE_FIELDS = {"asset_id", "sha256", "mime", "size_bytes", "proof"}

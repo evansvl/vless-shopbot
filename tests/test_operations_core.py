@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from werkzeug.datastructures import MultiDict
 
-from sunrise_core.errors import DomainError
-from sunrise_core.operations import (
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.operations import (
     KINDS,
     STATE_GROUPS,
     OperationDetail,

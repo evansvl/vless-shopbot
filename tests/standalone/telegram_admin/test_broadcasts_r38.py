@@ -27,10 +27,10 @@ from aiogram.types import BufferedInputFile, File
 from shop_bot.standalone import media_guard
 from shop_bot.standalone.context import SystemClock
 from shop_bot.standalone.media_guard import BotMediaGuard
-from sunrise_core.errors import DomainError
-from sunrise_core.telegram_content import render_plain
 from sunrise_infrastructure import broadcast_media_registry
 from sunrise_infrastructure.broadcast_media import BroadcastMediaStore
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.telegram_content import render_plain
 
 from .test_broadcasts import Client, broadcasts, compose, jpeg, last, photo_message
 from .test_identity import OWNER, Admin, message, press

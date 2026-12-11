@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import pytest
 
 from shop_bot.integrations.payments import CHECKOUT_PROVIDERS, PROVIDERS, WEBHOOK_PROVIDERS
-from sunrise_core.errors import DomainError
 from sunrise_infrastructure.billing import Billing, VerifiedPayment
 from sunrise_infrastructure.commerce import Commerce, validate_payment_methods
 from sunrise_infrastructure.providers import provider_checkout_url
 from sunrise_infrastructure.settings import Settings, validate_payment_hosts
+from vless_shopbot_core.errors import DomainError
 
 
 def methods():

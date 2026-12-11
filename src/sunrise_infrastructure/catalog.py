@@ -2,10 +2,10 @@
 
 from decimal import Decimal, InvalidOperation
 
-from sunrise_core.content import validate_content
-from sunrise_core.devices import device_surcharge, validate_device_rules
-from sunrise_core.errors import DomainError
-from sunrise_core.pricing import money
+from vless_shopbot_core.content import validate_content
+from vless_shopbot_core.devices import device_surcharge, validate_device_rules
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.pricing import money
 
 PRESENTATION_FIELDS = {
     "semantic_role",

@@ -22,8 +22,8 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from sqlalchemy import event, or_, select, text
-from sunrise_core.errors import DomainError
-from sunrise_core.plural import day_count
+from vless_shopbot_core.errors import DomainError
+from vless_shopbot_core.plural import day_count
 
 from .db import Account, Database, Setting, Subscription, now
 from .panel_v3 import instant

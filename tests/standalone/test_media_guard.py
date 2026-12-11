@@ -24,7 +24,7 @@ from telegram_fakes import TOKEN
 from shop_bot.standalone.media_guard import BotMediaGuard
 from shop_bot.standalone.safety import BotSafety, GuardedSession
 from shop_bot.standalone.telegram_admin.broadcasts import UploadDraft
-from sunrise_core.errors import DomainError
+from vless_shopbot_core.errors import DomainError
 
 
 def photo():

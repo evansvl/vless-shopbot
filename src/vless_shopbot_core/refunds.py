@@ -21,7 +21,8 @@ def paid_entitlement_matches(segment, snapshot):
         return (
             segment.product_id == snapshot["product_id"]
             and segment.devices == snapshot["devices_limit"]
-            and segment.paid_value == Decimal(snapshot["base_amount"]) - Decimal(snapshot["discount_amount"])
+            and segment.paid_value
+            == Decimal(snapshot["base_amount"]) - Decimal(snapshot["discount_amount"])
             and segment.starts_at == datetime.fromisoformat(snapshot["starts_at"])
             and segment.ends_at == datetime.fromisoformat(snapshot["resulting_expires_at"])
         )
