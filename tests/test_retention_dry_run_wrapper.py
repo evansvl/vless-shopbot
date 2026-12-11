@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -26,6 +27,9 @@ def test_the_old_module_runs_as_a_command():
         [sys.executable, "-m", "sunrise_infrastructure.retention_dry_run", "--help"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        # The help text is Russian; Windows CI pipes default to cp1252. The command itself runs in Docker.
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
