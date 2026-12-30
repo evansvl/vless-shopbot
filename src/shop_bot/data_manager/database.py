@@ -112,6 +112,8 @@ def initialize_db():
                 "heleket_api_key": None,
                 "domain": None,
                 "ton_wallet_address": None,
+                "nano_wallet_address": None,
+                "nano_node_url": None,
                 "tonapi_key": None,
                 "android_url": "https://telegra.ph/Instrukciya-Android-11-09",
                 "windows_url": "https://telegra.ph/Instrukciya-Windows-11-09",
@@ -514,6 +516,70 @@ def find_and_complete_ton_transaction(payment_id: str, amount_ton: float) -> dic
     except sqlite3.Error as e:
         logging.error(f"Failed to complete TON transaction {payment_id}: {e}")
         return None
+
+def get_pending_nano_transactions() -> list[dict]:
+    """Open Nano invoices: payment_id plus the nano_* fields of their metadata."""
+    invoices = []
+    try:
+        with sqlite3.connect(DB_FILE) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("SELECT payment_id, metadata FROM transactions WHERE status = 'pending'")
+            for row in cursor.fetchall():
+                try:
+                    metadata = json.loads(row['metadata'] or '{}')
+                except ValueError:
+                    continue
+                if metadata.get('payment_method') != 'Nano' or not metadata.get('nano_raw'):
+                    continue
+                invoices.append({
+                    'payment_id': row['payment_id'],
+                    'raw': int(metadata['nano_raw']),
+                    'created': int(metadata['nano_created']),
+                    'expires': int(metadata['nano_expires']),
+                })
+    except sqlite3.Error as e:
+        logging.error(f"Failed to read pending Nano transactions: {e}")
+    return invoices
+
+def complete_nano_transaction(payment_id: str, block_hash: str, amount_xno: float) -> dict | None:
+    """Mark a Nano invoice paid by one send block. A block pays one invoice only."""
+    try:
+        with sqlite3.connect(DB_FILE) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("CREATE TABLE IF NOT EXISTS nano_blocks (block_hash TEXT PRIMARY KEY, payment_id TEXT NOT NULL)")
+            cursor.execute("BEGIN IMMEDIATE")
+            cursor.execute("SELECT metadata FROM transactions WHERE payment_id = ? AND status = 'pending'", (payment_id,))
+            transaction = cursor.fetchone()
+            if not transaction:
+                conn.rollback()
+                return None
+            try:
+                cursor.execute("INSERT INTO nano_blocks (block_hash, payment_id) VALUES (?, ?)", (block_hash.upper(), payment_id))
+            except sqlite3.IntegrityError:
+                conn.rollback()
+                logger.warning(f"Nano: block {block_hash} already paid another invoice, not used for {payment_id}")
+                return None
+            metadata = json.loads(transaction['metadata'])
+            metadata['nano_block'] = block_hash.upper()
+            cursor.execute(
+                "UPDATE transactions SET status = 'paid', amount_currency = ?, currency_name = 'XNO', payment_method = 'Nano', metadata = ? WHERE payment_id = ?",
+                (amount_xno, json.dumps(metadata), payment_id)
+            )
+            conn.commit()
+            return metadata
+    except sqlite3.Error as e:
+        logging.error(f"Failed to complete Nano transaction {payment_id}: {e}")
+        return None
+
+def expire_nano_transaction(payment_id: str):
+    try:
+        with sqlite3.connect(DB_FILE) as conn:
+            conn.execute("UPDATE transactions SET status = 'expired' WHERE payment_id = ? AND status = 'pending'", (payment_id,))
+            conn.commit()
+    except sqlite3.Error as e:
+        logging.error(f"Failed to expire Nano transaction {payment_id}: {e}")
 
 def log_transaction(username: str, transaction_id: str | None, payment_id: str | None, user_id: int, status: str, amount_rub: float, amount_currency: float | None, currency_name: str | None, payment_method: str, metadata: str):
     try:

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 
 from datetime import datetime, timedelta
 
@@ -9,9 +10,11 @@ from aiogram import Bot
 from shop_bot.bot_controller import BotController
 from shop_bot.data_manager import database
 from shop_bot.modules import xui_api
+from shop_bot.modules import nano
 from shop_bot.bot import keyboards
 
 CHECK_INTERVAL_SECONDS = 300
+NANO_CHECK_INTERVAL_SECONDS = 20
 NOTIFY_BEFORE_HOURS = {72, 48, 24, 1}
 notified_users = {}
 
@@ -208,3 +211,41 @@ async def periodic_subscription_check(bot_controller: BotController):
             
         logger.info(f"Scheduler: Cycle finished. Next check in {CHECK_INTERVAL_SECONDS} seconds.")
         await asyncio.sleep(CHECK_INTERVAL_SECONDS)
+
+
+async def check_nano_payments(bot: Bot):
+    invoices = database.get_pending_nano_transactions()
+    if not invoices:
+        return
+    address = database.get_setting("nano_wallet_address")
+    if not nano.is_valid_address(address or ""):
+        return
+
+    found = await nano.find_payments(invoices, address, database.get_setting("nano_node_url"))
+
+    from shop_bot.bot.handlers import process_successful_payment
+    now = time.time()
+    for invoice in invoices:
+        block_hash = found.get(invoice['payment_id'])
+        if block_hash:
+            amount_xno = float(nano.raw_to_xno(invoice['raw']))
+            metadata = database.complete_nano_transaction(invoice['payment_id'], block_hash, amount_xno)
+            if metadata:
+                logger.info(f"Nano: invoice {invoice['payment_id']} paid by block {block_hash}")
+                await process_successful_payment(bot, metadata)
+        elif now > invoice['expires'] + nano.LATE_GRACE_SECONDS:
+            database.expire_nano_transaction(invoice['payment_id'])
+            logger.info(f"Nano: invoice {invoice['payment_id']} expired unpaid")
+
+
+async def periodic_nano_check(bot_controller: BotController):
+    await asyncio.sleep(15)
+    while True:
+        try:
+            if bot_controller.get_status().get("is_running"):
+                bot = bot_controller.get_bot_instance()
+                if bot:
+                    await check_nano_payments(bot)
+        except Exception as e:
+            logger.error(f"Nano: payment check failed: {e}", exc_info=True)
+        await asyncio.sleep(NANO_CHECK_INTERVAL_SECONDS)
