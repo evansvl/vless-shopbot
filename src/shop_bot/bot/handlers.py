@@ -33,13 +33,14 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from shop_bot.bot import keyboards
 from shop_bot.modules import xui_api
+from shop_bot.modules import nano
 from shop_bot.data_manager.database import (
     get_user, add_new_key, get_user_keys, update_user_stats,
     register_user_if_not_exists, get_next_key_number, get_key_by_id,
     update_key_info, set_trial_used, set_terms_agreed, get_setting, get_all_hosts,
     get_plans_for_host, get_plan_by_id, log_transaction, get_referral_count,
     add_to_referral_balance, create_pending_transaction, get_all_users,
-    set_referral_balance, set_referral_balance_all
+    set_referral_balance, set_referral_balance_all, get_pending_nano_transactions
 )
 
 from shop_bot.config import (
@@ -1226,6 +1227,69 @@ def get_user_router() -> Router:
                 await message.answer("Такой команды не существует. Попробуйте /start.")
             else:
                 await message.answer("Я не понимаю эту команду. Пожалуйста, используйте кнопки меню.")
+
+    @user_router.callback_query(PaymentProcess.waiting_for_payment_method, F.data == "pay_nano")
+    async def create_nano_invoice_handler(callback: types.CallbackQuery, state: FSMContext):
+        data = await state.get_data()
+        user_id = callback.from_user.id
+        wallet_address = get_setting("nano_wallet_address")
+        plan = get_plan_by_id(data.get('plan_id'))
+
+        if not nano.is_valid_address(wallet_address or "") or not plan:
+            await callback.message.edit_text("❌ Оплата через Nano временно недоступна.")
+            await state.clear()
+            return
+
+        await callback.answer("Создаю счет в Nano...")
+
+        price_rub = Decimal(str(data.get('final_price', plan['price'])))
+        usdt_rub_rate = await get_usdt_rub_rate()
+        xno_usdt_rate = await get_xno_usdt_rate()
+        if not usdt_rub_rate or not xno_usdt_rate:
+            await callback.message.edit_text("❌ Не удалось получить курс XNO. Попробуйте позже.")
+            await state.clear()
+            return
+
+        price_xno = price_rub / usdt_rub_rate / xno_usdt_rate
+        taken = {invoice['raw'] for invoice in get_pending_nano_transactions()}
+        amount_raw = nano.quote_raw(price_xno, taken)
+        if amount_raw is None:
+            await callback.message.edit_text("❌ Слишком много открытых счетов Nano. Попробуйте через несколько минут.")
+            await state.clear()
+            return
+
+        payment_id = str(uuid.uuid4())
+        metadata = {
+            "user_id": user_id, "months": plan['months'], "price": float(price_rub),
+            "action": data.get('action'), "key_id": data.get('key_id'),
+            "host_name": data.get('host_name'), "plan_id": data.get('plan_id'),
+            "customer_email": data.get('customer_email'), "payment_method": "Nano",
+            **nano.new_invoice_fields(amount_raw)
+        }
+        create_pending_transaction(payment_id, user_id, float(price_rub), metadata)
+
+        amount_xno = nano.raw_to_xno(amount_raw)
+        uri = nano.payment_uri(wallet_address, amount_raw)
+        qr_img = qrcode.make(uri)
+        bio = BytesIO()
+        qr_img.save(bio, "PNG")
+        qr_file = BufferedInputFile(bio.getvalue(), "nano_qr.png")
+
+        await callback.message.delete()
+        await callback.message.answer_photo(
+            photo=qr_file,
+            caption=(
+                f"⚡ <b>Оплата через Nano (XNO)</b>\n\n"
+                f"Сумма к оплате: <code>{amount_xno}</code> <b>XNO</b>\n"
+                f"Адрес: <code>{wallet_address}</code>\n\n"
+                f"Отсканируйте QR-код кошельком Nano или отправьте <b>ровно</b> эту сумму на адрес. "
+                f"Счет действует {nano.INVOICE_LIFETIME_SECONDS // 60} минут, оплата подтверждается автоматически в течение минуты.\n\n"
+                f"<code>{uri}</code>"
+            ),
+            parse_mode="HTML"
+        )
+        await state.clear()
+
     return user_router
 
 _user_connectors: Dict[int, TonConnect] = {}
@@ -1441,6 +1505,25 @@ async def get_ton_usdt_rate() -> Decimal | None:
                 return None
     except Exception as e:
         logger.error(f"Error getting TON USDT Binance rate: {e}", exc_info=True)
+        return None
+
+async def get_xno_usdt_rate() -> Decimal | None:
+    url = "https://api.binance.com/api/v3/ticker/price"
+    params = {"symbol": "XNOUSDT"}
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, params=params) as response:
+                response.raise_for_status()
+                data = await response.json()
+                price_str = data.get('price')
+                if price_str:
+                    logger.info(f"Got XNO USDT: {price_str}")
+                    return Decimal(price_str)
+                logger.error("Can't find 'price' in Binance response.")
+                return None
+    except Exception as e:
+        logger.error(f"Error getting XNO USDT Binance rate: {e}", exc_info=True)
         return None
 
 async def process_successful_payment(bot: Bot, metadata: dict):

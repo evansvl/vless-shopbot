@@ -10,6 +10,7 @@ from shop_bot.data_manager import database
 from shop_bot.bot.handlers import get_user_router
 from shop_bot.bot.middlewares import BanMiddleware
 from shop_bot.bot import handlers, support_handlers
+from shop_bot.modules import nano
 from shop_bot.bot.support_handlers import get_support_router
 
 logger = logging.getLogger(__name__)
@@ -99,6 +100,8 @@ class BotController:
             tonapi_key = database.get_setting("tonapi_key")
             tonconnect_enabled = bool(ton_wallet_address and tonapi_key)
 
+            nano_enabled = nano.is_valid_address(database.get_setting("nano_wallet_address") or "")
+
             if yookassa_enabled:
                 Configuration.account_id = yookassa_shop_id
                 Configuration.secret_key = yookassa_secret_key
@@ -107,7 +110,8 @@ class BotController:
                 "yookassa": yookassa_enabled,
                 "heleket": heleket_enabled,
                 "cryptobot": cryptobot_enabled,
-                "tonconnect": tonconnect_enabled
+                "tonconnect": tonconnect_enabled,
+                "nano": nano_enabled
             }
             handlers.TELEGRAM_BOT_USERNAME = bot_username
             handlers.ADMIN_ID = admin_id

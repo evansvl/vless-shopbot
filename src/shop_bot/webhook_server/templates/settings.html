@@ -386,6 +386,25 @@
 					/>
 					<button type="button" class="toggle-password">👁️</button>
 				</div>
+				<h2>Настройка Nano (XNO)</h2>
+				<div class="form-group">
+					<label for="nano_wallet_address">Адрес Nano (nano_...):</label>
+					<input
+						type="text"
+						id="nano_wallet_address"
+						name="nano_wallet_address"
+						value="{{ settings.nano_wallet_address or '' }}"
+					/>
+				</div>
+				<div class="form-group">
+					<label for="nano_node_url">Узел Nano RPC (необязательно, по умолчанию https://rainstorm.city/api):</label>
+					<input
+						type="text"
+						id="nano_node_url"
+						name="nano_node_url"
+						value="{{ settings.nano_node_url or '' }}"
+					/>
+				</div>
 			</section>
 
 			<section class="settings-section">

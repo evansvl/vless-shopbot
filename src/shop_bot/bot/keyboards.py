@@ -116,6 +116,8 @@ def create_payment_method_keyboard(payment_methods: dict, action: str, key_id: i
         callback_data_ton = "pay_tonconnect"
         logger.info(f"Creating TON button with callback_data: '{callback_data_ton}'")
         builder.button(text="🪙 TON Connect", callback_data=callback_data_ton)
+    if payment_methods and payment_methods.get("nano"):
+        builder.button(text="⚡ Nano (XNO)", callback_data="pay_nano")
 
     builder.button(text="⬅️ Назад", callback_data="back_to_email_prompt")
     builder.adjust(1)
